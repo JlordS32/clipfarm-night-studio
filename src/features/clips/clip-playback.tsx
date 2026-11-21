@@ -1,50 +1,131 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
-import { apiErrorMessage } from '../../shared/api'
-import { artifactUrl, clipQuery } from './api'
+import { ApiError } from '../../shared/api'
+import { CommandError, ReadError } from '../../shared/feedback'
+import { dateLabel, externalUrl, label } from '../../shared/presentation'
+import { runQuery } from '../runs'
+import { artifactUrl, clipCompleteState, clipQuery, reviewClip, type ClipDetail, type ReviewAction } from './api'
+
+const reviewLabels: Record<ReviewAction, string> = {
+  approve: 'Approve',
+  reject: 'Reject',
+  changes_requested: 'Request changes',
+}
+const conflicts = 409
 
 export function ClipPlayback() {
   const { runId } = useParams()
   if (!runId) return <p role="alert">Choose a clip from the library.</p>
-  return <ClipInspector runId={runId} />
+  return <ClipPage key={runId} runId={runId} />
 }
 
-function ClipInspector({ runId }: { runId: string }) {
+function ClipPage({ runId }: { runId: string }) {
   const query = useQuery(clipQuery(runId))
-  const current = query.data?.revisions.find((revision) => revision.id === query.data.current_revision_id)
-
   return (
     <section aria-labelledby="clip-heading">
       <Link className="text-sm font-semibold text-violet" to="/clips">Back to clips</Link>
-      <h1 id="clip-heading" className="my-4 text-3xl font-semibold tracking-tight">Clip playback</h1>
+      <h1 id="clip-heading" className="my-4 text-3xl font-semibold tracking-tight">Clip review</h1>
       {query.isPending && <p role="status" className="text-muted">Loading revision…</p>}
-      {query.isError && <div role="alert">
-        <p>{apiErrorMessage(query.error)}</p>
-        <button className="mt-3 font-semibold text-violet" type="button" onClick={() => void query.refetch()}>Try again</button>
-      </div>}
-      {query.isSuccess && !current && <p className="text-muted">There is no current revision to play.</p>}
-      {current && (
-        <div className="grid overflow-hidden rounded-xl border border-line bg-panel md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <ClipVideo key={current.artifact_id} id={current.artifact_id} />
-          <div className="p-6">
-            <h2 className="text-xl font-semibold">Revision {current.revision}</h2>
-            <p className="mt-2 text-muted">{query.data?.approved_revision_id === current.id ? 'Approved' : 'Current render'}</p>
-            <p className="mt-4 wrap-anywhere font-mono text-xs text-muted">Run {runId}</p>
-          </div>
-        </div>
-      )}
+      {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
+      {query.data && <ClipInspector clip={query.data} runId={runId} refresh={async () => (await query.refetch({ throwOnError: true })).data} />}
     </section>
   )
 }
 
-function ClipVideo({ id }: { id: string }) {
-  const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
+function ClipInspector({ clip, runId, refresh }: { clip: ClipDetail; runId: string; refresh: () => Promise<ClipDetail | undefined> }) {
+  const [opened, setOpened] = useState(clip.current_revision_id)
+  const [loadedRevision, setLoadedRevision] = useState<number>()
+  const [unconfirmed, setUnconfirmed] = useState(false)
+  const cache = useQueryClient()
+  const run = useQuery(runQuery(runId))
+  const decision = useMutation({
+    mutationFn: async (action: ReviewAction) => {
+      const latest = await refresh()
+      if (!latest || latest.current_revision_id !== opened || latest.state !== clipCompleteState) throw new ApiError(conflicts)
+      await reviewClip(runId, opened, action)
+    },
+    onError: (error) => {
+      if (!(error instanceof ApiError) || error.status >= 500) setUnconfirmed(true)
+    },
+    onSettled: async () => {
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: ['clips'] }),
+        cache.invalidateQueries({ queryKey: ['runs'] }),
+        cache.invalidateQueries({ queryKey: ['activity'] }),
+      ])
+    },
+  })
+  const revision = clip.revisions.find((item) => item.id === opened)
+  const current = clip.current_revision_id === opened
+  const credit = run.data?.source_metadata.credit
+  const source = externalUrl(credit?.original_url ?? run.data?.source_metadata.video_link?.url)
+  const lastReview = clip.reviews.findLast((review) => review.revision_id === opened)
 
   return (
+    <div className="grid overflow-hidden rounded-xl border border-line bg-panel md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      {revision ? <ClipVideo key={revision.id} id={revision.artifact_id} onReady={(ready) => setLoadedRevision(ready ? opened : undefined)} /> :
+        <p className="p-5 text-muted">This revision has no playable render.</p>}
+      <div className="grid gap-4 p-5 sm:p-6">
+        <div>
+          <h2 className="text-xl font-semibold">{revision?.decision?.title || 'Rendered clip'}</h2>
+          {credit?.creator && <p className="mt-1 text-sm text-muted">{credit.creator}</p>}
+          {source && <a className="mt-1 inline-block text-sm text-violet" href={source} target="_blank" rel="noreferrer">Open original source</a>}
+        </div>
+        <label className="text-sm">Opened revision<select className="field" value={opened} disabled={decision.isPending} onChange={(event) => {
+          setLoadedRevision(undefined)
+          setOpened(Number(event.target.value))
+          decision.reset()
+        }}>
+          {clip.revisions.map((item) => <option key={item.id} value={item.id}>Revision {item.revision}{item.id === clip.current_revision_id ? ' (current)' : ''}</option>)}
+        </select></label>
+        {!current && <div className="rounded-md border border-violet p-3 text-sm" role="status">
+          <p>The opened revision is older than the current render.</p>
+          <button type="button" className="mt-2 font-semibold text-violet" onClick={() => {
+            setLoadedRevision(undefined)
+            setOpened(clip.current_revision_id)
+            decision.reset()
+          }}>Open current revision</button>
+        </div>}
+        {revision?.decision && <div><h3 className="font-semibold">Editorial decision</h3><p className="text-sm capitalize text-cyan">{label(revision.decision.disposition)}{revision.decision.layout && ` · ${label(revision.decision.layout)}`}</p><p className="text-sm text-muted">{revision.decision.reason}</p></div>}
+        {revision?.assessment && <div><h3 className="font-semibold">Assessment</h3><p className="text-sm capitalize text-cyan">{label(revision.assessment.outcome)}</p><p className="text-sm text-muted">{revision.assessment.reason}</p></div>}
+        {revision?.technical && <details><summary className="cursor-pointer text-sm text-violet">Technical checks</summary><pre className="mt-2 whitespace-pre-wrap wrap-anywhere text-xs text-muted">{JSON.stringify(revision.technical, null, 2)}</pre></details>}
+        {clip.state !== clipCompleteState && <p className="text-sm text-muted">Review opens after the run completes assessment.</p>}
+        <div className="flex flex-wrap gap-2" aria-label="Owner decision">
+          {(Object.keys(reviewLabels) as ReviewAction[]).map((action) => <button
+            className={action === 'approve' ? 'action primary' : 'action'} type="button" key={action}
+            disabled={!current || clip.state !== clipCompleteState || loadedRevision !== opened || decision.isPending || unconfirmed || lastReview?.action === action}
+            onClick={() => decision.mutate(action)}
+          >{reviewLabels[action]}</button>)}
+        </div>
+        {decision.isSuccess && <p role="status" className="text-cyan">Decision saved.</p>}
+        {decision.error instanceof ApiError && decision.error.status === conflicts
+          ? <p role="alert" className="text-alert">The backend rejected the decision. Check the current revision and run state before reviewing again.</p>
+          : <CommandError error={decision.error} />}
+        {unconfirmed && <button type="button" className="action justify-self-start" onClick={() => {
+          void refresh().then(() => { setUnconfirmed(false); decision.reset() }, () => undefined)
+        }}>Refresh history before trying again</button>}
+        <div><h3 className="font-semibold">Review history</h3>
+          <ol className="mt-2 divide-y divide-line">
+            {clip.reviews.toReversed().map((entry) => <li className="py-2 text-sm" key={entry.id}>
+              {reviewLabels[entry.action as ReviewAction] ?? entry.action} · Revision {clip.revisions.find((item) => item.id === entry.revision_id)?.revision ?? entry.revision_id}
+              <span className="block text-xs text-muted">{dateLabel(entry.created_at)}</span>
+            </li>)}
+          </ol>
+          {clip.reviews.length === 0 && <p className="mt-2 text-sm text-muted">No owner decisions yet.</p>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ClipVideo({ id, onReady }: { id: string; onReady: (ready: boolean) => void }) {
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  return (
     <figure className="grid min-h-64 place-content-center bg-ground p-4">
-      <video key={attempt} className="max-h-[65dvh] max-w-full" aria-label="Current clip render" src={artifactUrl(id)} controls playsInline preload="metadata" onError={() => setFailed(true)} />
+      <video key={attempt} className="max-h-[65dvh] max-w-full" aria-label="Opened clip render" src={artifactUrl(id)} controls playsInline preload="metadata"
+        onLoadedMetadata={() => onReady(true)} onError={() => { setFailed(true); onReady(false) }} />
       {failed && <figcaption className="mt-3 text-center text-sm" role="alert">
         <p>The render could not be played. It may no longer be in storage.</p>
         <button className="mt-2 font-semibold text-violet" type="button" onClick={() => {

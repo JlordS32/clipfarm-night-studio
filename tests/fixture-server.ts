@@ -1,0 +1,158 @@
+import { createServer } from 'node:http'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { readFileSync } from 'node:fs'
+import { nightStudioServer } from '../server/night-studio-server.ts'
+import { localHost } from '../server/gateway.ts'
+
+const port = 4183
+const token = 'synthetic-owner-token-for-tests-only'
+const signInCode = 'clipfarmTestCode0123456789abcdef'
+const timestamp = '2026-11-21T00:00:00+00:00'
+const runId = 'sample-run'
+const url = 'https://www.youtube.com/watch?v=iatsOnNoLiI'
+const media = readFileSync(new URL('./fixture.mp4', import.meta.url))
+let revision = 1
+let revisionConflict = true
+let importKey: string | undefined
+let rejectImport = true
+const reviews: { id: number; revision_id: number; action: string; created_at: string }[] = []
+const run = {
+  id: runId, state: 'succeeded', disposition: 'keep', current_revision_id: 1, created_at: timestamp,
+  source_metadata: { credit: { creator: 'Fixture creator', original_url: url }, video_link: { start_ms: 0, end_ms: 10000, url } },
+  jobs: [{ id: 1, stage: 'assess', status: 'done', attempts: 1, revision: 0 }], invocations: [],
+}
+const artifact = 'b'.repeat(64)
+const scan = {
+  id: 'recording-one', state: 'partial', url, model: 'fixture-model', creator: 'Fixture recording',
+  reason: 'coverage_gaps', scanned_through_ms: 60000, scan_end_ms: 90000, candidate_count: 2,
+  coverage: [[0, 60000]], gaps: [{ start_ms: 60000, end_ms: 90000, reason: 'source_unavailable' }],
+}
+let picked = false
+let servedWaiting = false
+let createdScan = false
+let watch = {
+  id: 'watch-one', provider: 'youtube', channel_id: '@fixture', enabled: true, candidate_enabled: true,
+  observed_state: 'live', last_success_at: timestamp, stale: false, capture_intent: true,
+  config: { provider: 'youtube', channel_id: '@fixture', creator: 'Fixture watch', model: 'fixture-model', enabled: true,
+    candidate_enabled: true, allowed_categories: [], online_poll_seconds: 60, offline_confirmations: 2,
+    transition_grace_seconds: 120, stale_after_seconds: 180 },
+}
+let extraWatch: typeof watch | undefined
+
+function json(response: ServerResponse, body: unknown, status = 200) {
+  response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body))
+}
+
+async function body(request: IncomingMessage) {
+  const chunks: Buffer[] = []
+  for await (const chunk of request as AsyncIterable<Buffer>) chunks.push(chunk)
+  return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}
+}
+
+function artifactResponse(request: IncomingMessage, response: ServerResponse) {
+  const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '')
+  if (!range) return response.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': media.length, 'Accept-Ranges': 'bytes' }).end(media)
+  const start = Number(range[1])
+  const end = Math.min(range[2] ? Number(range[2]) : media.length - 1, media.length - 1)
+  if (start > end) return response.writeHead(416, { 'Content-Range': `bytes */${media.length}` }).end()
+  const bytes = media.subarray(start, end + 1)
+  return response.writeHead(206, { 'Content-Type': 'video/mp4', 'Content-Length': bytes.length,
+    'Content-Range': `bytes ${start}-${end}/${media.length}`, 'Accept-Ranges': 'bytes' }).end(bytes)
+}
+
+async function reads(path: string, request: IncomingMessage, response: ServerResponse) {
+  switch (path) {
+    case '/v1/clips': return json(response, [{ ...run, run_id: runId, current_revision_id: revision, approved_revision_id: null }])
+    case '/v1/clips/sample-run': return json(response, {
+      state: 'succeeded', current_revision_id: revision, approved_revision_id: null, reviews,
+      revisions: Array.from({ length: revision }, (_, index) => ({
+        id: index + 1, revision: index, artifact_id: artifact, decision: { title: 'Fixture clip', disposition: 'keep' },
+      })),
+    })
+    case '/v1/jobs': return json(response, [run])
+    case '/v1/jobs/sample-run': return json(response, run)
+    case '/v1/agent/status': return json(response, { state: 'ready', active_invocations: 0, editorial_enabled: true })
+    case '/v1/events': return json(response, [{ id: 1, run_id: runId, kind: 'run_created', created_at: timestamp }])
+    case '/v1/scans': return json(response, createdScan ? [scan] : [])
+    case '/v1/scans/recording-one': {
+      const waiting = picked && !servedWaiting
+      servedWaiting ||= waiting
+      const attachedRun = picked && !waiting ? { run_id: runId, run: { ...run } } : { run_id: null, run: null }
+      return json(response, { ...scan, candidates: [
+        { id: 1, start_ms: 1000, end_ms: 10000, evidence: { summary: 'Audio change' }, preview_url: url,
+          state: !picked ? 'available' : waiting ? 'requested' : 'queued', ...attachedRun },
+        { id: 2, start_ms: 30000, end_ms: 45000, evidence: { summary: 'Loud moment' }, preview_url: url,
+          state: 'available', run_id: null, run: null },
+      ] })
+    }
+    case '/v1/watches': return json(response, extraWatch ? [watch, extraWatch] : [watch])
+    case '/v1/live/status': return json(response, {
+      capacity: { recorder_slots: 1, node_slots: 1 }, capture_policy: { segment_seconds: 15 },
+      observer: { active: true, updated_at: timestamp }, chat_capability: 'unavailable',
+      sessions: [{ id: 'session-one', watch_id: 'watch-one', creator: watch.config.creator, epoch: 0,
+        state: watch.enabled ? 'recording' : 'draining', capture: { segments: { count: 1, bytes: media.length, latest_ms: 15000 } },
+        detector: { epoch: 0, through_ms: 14000, last_issue: null } }],
+    })
+    default: return path === `/v1/artifacts/${artifact}` ? artifactResponse(request, response) : json(response, {}, 404)
+  }
+}
+
+async function writes(path: string, request: IncomingMessage, response: ServerResponse) {
+  const input = await body(request)
+  switch (path) {
+    case '/v1/imports': {
+      const key = request.headers['idempotency-key']
+      if (typeof key !== 'string' || (importKey && key !== importKey)) return json(response, {}, 409)
+      importKey = key
+      if (rejectImport) {
+        rejectImport = false
+        return json(response, {}, 503)
+      }
+      return json(response, { id: runId }, 202)
+    }
+    case '/v1/clips/sample-run/reviews': {
+      if (revisionConflict) {
+        revisionConflict = false
+        revision = 2
+        return json(response, {}, 409)
+      }
+      if (input.expected_revision_id !== revision) return json(response, {}, 409)
+      const record = { id: reviews.length + 1, revision_id: revision, action: input.action, created_at: timestamp }
+      reviews.push(record)
+      return json(response, record)
+    }
+    case '/v1/scans':
+      if (!request.headers['idempotency-key']) return json(response, {}, 422)
+      createdScan = true
+      return json(response, { id: scan.id }, 202)
+    case '/v1/scans/recording-one/picks':
+      if (!input.candidate_ids.includes(1) || !input.candidate_ids.includes(2)) return json(response, {}, 422)
+      picked = true
+      return json(response, { results: [{ candidate_id: 1, status: 'waiting' }, { candidate_id: 2, status: 'failed' }] })
+    case '/v1/watches/watch-one/state':
+      if (input.scope === 'capture') watch = { ...watch, enabled: input.enabled, config: { ...watch.config, enabled: input.enabled } }
+      else if (input.scope === 'candidates') watch = { ...watch, candidate_enabled: input.enabled, config: { ...watch.config, candidate_enabled: input.enabled } }
+      else return json(response, {}, 422)
+      return json(response, watch)
+    case '/v1/watches':
+      if (input.channel_id === watch.channel_id) watch = { ...watch, config: input }
+      else extraWatch = { ...watch, id: 'watch-two', channel_id: input.channel_id, config: input, enabled: input.enabled, candidate_enabled: input.candidate_enabled }
+      return json(response, extraWatch ?? watch, 201)
+    default: return json(response, {}, 404)
+  }
+}
+
+const backend = createServer((request, response) => {
+  if (request.headers.authorization !== `Bearer ${token}`) {
+    json(response, {}, 401)
+    return
+  }
+  const path = (request.url ?? '/').split('?')[0]
+  const handler = request.method === 'POST' ? writes : reads
+  void Promise.resolve(handler(path, request, response)).catch(() => json(response, {}, 500))
+})
+backend.listen(0, localHost, () => {
+  const upstream = `http://${localHost}:${(backend.address() as AddressInfo).port}`
+  nightStudioServer({ port, token, upstream, code: signInCode }).listen(port, localHost)
+})

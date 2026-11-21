@@ -1,0 +1,84 @@
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { ApiError } from '../../shared/api'
+import { CommandError } from '../../shared/feedback'
+import { saveWatch, watchConfig, watchesQuery, watchTuning, type Watch, type WatchConfig } from './api'
+
+const tuningKeys = Object.keys(watchTuning) as (keyof typeof watchTuning)[]
+
+export function WatchForm({ watch, close }: { watch?: Watch; close: () => void }) {
+  const cache = useQueryClient()
+  const [validation, setValidation] = useState('')
+  const save = useMutation({
+    mutationFn: async (draft: WatchConfig) => {
+      const latest = await cache.fetchQuery({ ...watchesQuery, staleTime: 0 })
+      if (watch) {
+        const current = latest.find((entry) => entry.id === watch.id)
+        if (!current || JSON.stringify(current.config) !== JSON.stringify(watch.config)) throw new ApiError(409)
+        return saveWatch({ ...draft, enabled: current.enabled, candidate_enabled: current.candidate_enabled })
+      }
+      const channel = draft.channel_id.startsWith('@') ? draft.channel_id.toLowerCase() : draft.channel_id
+      if (latest.some((entry) => entry.provider === draft.provider && entry.channel_id === channel)) throw new ApiError(409)
+      return saveWatch(draft)
+    },
+    onSuccess: async () => {
+      await cache.invalidateQueries({ queryKey: ['sources'] })
+      close()
+    },
+  })
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (save.isPending) return
+    const fields = new FormData(event.currentTarget)
+    const result = watchConfig.safeParse({
+      provider: watch?.provider ?? fields.get('provider'),
+      channel_id: watch?.channel_id ?? fields.get('channel_id'),
+      creator: fields.get('creator'), model: fields.get('model'),
+      allowed_categories: String(fields.get('allowed_categories')).split(/\r?\n/).map((value) => value.trim()).filter(Boolean),
+      enabled: watch ? watch.enabled : fields.has('enabled'),
+      candidate_enabled: watch ? watch.candidate_enabled : fields.has('candidate_enabled'),
+      ...Object.fromEntries(tuningKeys.map((key) => [key, Number(fields.get(key))])),
+    })
+    if (!result.success) {
+      setValidation(result.error.issues[0].message)
+      return
+    }
+    setValidation('')
+    save.mutate(result.data)
+  }
+
+  return (
+    <form className="panel grid gap-4" onSubmit={submit}>
+      <h2 className="text-lg font-semibold">{watch ? `Edit ${watch.config.creator}` : 'Add watch'}</h2>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label>Provider<select className="field" name="provider" defaultValue={watch?.provider ?? 'youtube'} disabled={!!watch}>
+          <option value="youtube">YouTube</option><option value="twitch">Twitch</option>
+        </select></label>
+        <label>Channel ID or login<input className="field" name="channel_id" required maxLength={200} defaultValue={watch?.channel_id} readOnly={!!watch} /></label>
+        <label>Creator<input className="field" name="creator" required maxLength={200} defaultValue={watch?.config.creator} /></label>
+        <label>Model<input className="field" name="model" required maxLength={100} defaultValue={watch?.config.model} /></label>
+      </div>
+      <label>Allowed categories, one per line<textarea className="field min-h-20" name="allowed_categories" defaultValue={watch?.config.allowed_categories.join('\n')} /></label>
+      <details>
+        <summary className="cursor-pointer text-violet">Observation settings</summary>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {tuningKeys.map((key) => <label key={key}>{watchTuning[key].label}<input className="field" name={key} type="number" required
+            min={watchTuning[key].min} max={watchTuning[key].max} defaultValue={watch?.config[key] ?? watchTuning[key].value} /></label>)}
+        </div>
+      </details>
+      {!watch && <fieldset className="grid gap-2">
+        <legend className="mb-2 font-semibold">Initial state</legend>
+        <label><input className="me-2" type="checkbox" name="enabled" defaultChecked />Enable capture</label>
+        <label><input className="me-2" type="checkbox" name="candidate_enabled" defaultChecked />Allow new candidates</label>
+      </fieldset>}
+      {validation && <p className="text-alert" role="alert">{validation}</p>}
+      <CommandError error={save.error} />
+      <div className="flex gap-2">
+        <button className="action primary" type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save watch'}</button>
+        <button className="action" type="button" onClick={close} disabled={save.isPending}>Close editor</button>
+      </div>
+    </form>
+  )
+}

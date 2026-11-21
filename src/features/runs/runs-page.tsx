@@ -1,0 +1,168 @@
+import { useMutation, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useParams, useSearchParams } from 'react-router'
+import { ApiError } from '../../shared/api'
+import { CommandError, ReadError } from '../../shared/feedback'
+import { dateLabel, externalUrl, label, offset } from '../../shared/presentation'
+import { accountQuery, activityQuery, busyStates, changeRun, resumableStates, resumeAccount, retryStates, runPages, runQuery } from './api'
+import { ImportForm } from './import-form'
+
+export function RunsPage() {
+  const query = useInfiniteQuery(runPages)
+  const rows = [...new Map(query.data?.pages.flat().map((run) => [run.id, run])).values()]
+  return (
+    <div className="grid gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-semibold tracking-tight">Processing runs</h1>
+        <Link className="action" to="/recordings">Find moments</Link>
+      </div>
+      <AccountPanel />
+      <ImportForm />
+      <section className="panel">
+        <h2 className="font-semibold">Recent jobs</h2>
+        {query.isPending && <p role="status">Loading jobs…</p>}
+        {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
+        {query.isSuccess && rows.length === 0 && <p className="mt-2 text-muted">No processing runs yet.</p>}
+        <ul className="mt-2 divide-y divide-line">
+          {rows.map((run) => (
+            <li key={run.id}>
+              <Link className="grid gap-1 py-3 sm:grid-cols-[1fr_auto_auto] sm:gap-5 hover:text-violet" to={`/runs/${encodeURIComponent(run.id)}`}>
+                <span className="min-w-0 truncate">{run.source_metadata.credit?.creator ?? run.id}</span>
+                <span className="capitalize text-cyan">{label(run.state)}</span>
+                <span className="text-sm text-muted">{dateLabel(run.created_at)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        {query.hasNextPage && <button className="action mt-3" type="button" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>Load older runs</button>}
+        <p className="mt-3 text-xs text-muted">Runs with the same timestamp may be skipped between pages.</p>
+      </section>
+      <ActivityPanel />
+    </div>
+  )
+}
+
+export function RunDetailPage() {
+  const { runId } = useParams()
+  return runId ? <RunDetail key={runId} runId={runId} /> : null
+}
+
+function RunDetail({ runId }: { runId: string }) {
+  const cache = useQueryClient()
+  const query = useQuery(runQuery(runId))
+  const command = useMutation({
+    mutationFn: async (action: 'retry' | 'cancel') => {
+      const latest = await query.refetch({ throwOnError: true })
+      const eligible = action === 'retry' ? retryStates : busyStates
+      if (!latest.data || !eligible.has(latest.data.state)) throw new ApiError(409)
+      await changeRun(runId, action)
+    },
+    onSettled: () => Promise.all([
+      cache.invalidateQueries({ queryKey: ['runs'] }),
+      cache.invalidateQueries({ queryKey: ['activity'] }),
+    ]),
+  })
+  const run = query.data
+  const credit = run?.source_metadata.credit
+  const source = externalUrl(credit?.original_url ?? run?.source_metadata.video_link?.url)
+  const capture = run?.source_metadata.capture_context
+  const window = run?.source_metadata.video_link
+  const recording = run?.source_metadata.origin?.scan_id
+  return (
+    <section className="grid gap-4">
+      <Link className="text-violet" to="/runs">Back to runs</Link>
+      <h1 className="text-3xl font-semibold">{credit?.creator ?? 'Processing run'}</h1>
+      {query.isPending && <p role="status">Loading run…</p>}
+      {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
+      {run && <div className="panel grid gap-3">
+        <p className="wrap-anywhere font-mono text-xs text-muted">{run.id}</p>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
+          <dt>Status</dt><dd className="capitalize text-cyan">{label(run.state)}</dd>
+          <dt>Disposition</dt><dd className="capitalize">{label(run.disposition)}</dd>
+          <dt>Created</dt><dd>{dateLabel(run.created_at)}</dd>
+          {window && <><dt>Requested range</dt><dd>{offset(window.start_ms ?? 0)} to {window.end_ms == null ? 'automatic end' : offset(window.end_ms)}</dd></>}
+          {capture && <><dt>Capture window</dt><dd>{offset(capture.start_ms)} to {offset(capture.end_ms)} (capture-relative)</dd></>}
+        </dl>
+        <div className="flex flex-wrap gap-2">
+          {source && <a className="action" href={source} target="_blank" rel="noreferrer">Open source</a>}
+          {recording && <Link className="action" to={`/recordings/${encodeURIComponent(recording)}`}>Open recording scan</Link>}
+          {run.current_revision_id && <Link className="action primary" to={`/clips/${encodeURIComponent(runId)}`}>Open clip</Link>}
+          {retryStates.has(run.state) && <button className="action" type="button" disabled={command.isPending || run.invocations.some((invocation) => invocation.state === 'reserved' || invocation.state === 'ambiguous')} onClick={() => command.mutate('retry')}>Retry run</button>}
+          {busyStates.has(run.state) && <button className="action" type="button" disabled={command.isPending} onClick={() => command.mutate('cancel')}>Cancel run</button>}
+        </div>
+        <CommandError error={command.error} />
+        <h2 className="mt-2 font-semibold">Processing stages</h2>
+        {run.jobs.length === 0 && <p className="text-muted">No stages recorded yet.</p>}
+        <ol className="divide-y divide-line">
+          {run.jobs.map((job) => <li className="grid grid-cols-[1fr_1fr_auto] gap-2 py-2 text-sm" key={job.id}>
+            <span className="capitalize">{job.stage}</span><span className="capitalize">{label(job.status)}</span><span className="text-muted">Attempts {job.attempts}</span>
+          </li>)}
+        </ol>
+        {run.invocations.length > 0 && <p className="text-sm text-muted">Editorial invocations {run.invocations.map((item) => label(item.state)).join(', ')}</p>}
+      </div>}
+    </section>
+  )
+}
+
+export function AccountPanel({ compact = false }: { compact?: boolean }) {
+  const cache = useQueryClient()
+  const account = useQuery(accountQuery)
+  const command = useMutation({
+    mutationFn: async () => {
+      const latest = await account.refetch({ throwOnError: true })
+      if (!latest.data || !resumableStates.has(latest.data.state) || latest.data.active_invocations) throw new ApiError(409)
+      await resumeAccount()
+    },
+    onSettled: () => Promise.all([
+      cache.invalidateQueries({ queryKey: ['account'] }),
+      cache.invalidateQueries({ queryKey: ['runs'] }),
+      cache.invalidateQueries({ queryKey: ['activity'] }),
+    ]),
+  })
+  return (
+    <section className="panel" aria-label="Editorial worker">
+      <h2 className="font-semibold">Editorial worker</h2>
+      {account.isPending && <p role="status" className="text-muted">Loading account…</p>}
+      {account.isError && <ReadError error={account.error} retry={() => void account.refetch()} />}
+      {account.data && <div className="mt-2 grid gap-2 text-sm">
+        <p className="capitalize text-cyan">{label(account.data.state)}</p>
+        <p className="text-muted">{account.data.editorial_enabled ? 'Editorial enabled' : 'Editorial disabled'}</p>
+        {account.data.reason && <p className="text-muted capitalize">{label(account.data.reason)}</p>}
+        {account.data.reset_at && <p>Recorded retry time {dateLabel(account.data.reset_at)}</p>}
+        {!compact && resumableStates.has(account.data.state) && <>
+          <p className="text-muted">Restore sign-in or quota before resuming eligible runs. Use the backend CLI to reconcile ambiguous invocations.</p>
+          <button className="action justify-self-start" type="button" disabled={command.isPending || account.data.active_invocations > 0} onClick={() => command.mutate()}>Resume account</button>
+          <CommandError error={command.error} />
+        </>}
+      </div>}
+    </section>
+  )
+}
+
+export function ActivityPanel({ compact = false }: { compact?: boolean }) {
+  const query = useInfiniteQuery(activityQuery)
+  const [params, setParams] = useSearchParams()
+  const kind = compact ? '' : params.get('event') ?? ''
+  const events = [...new Map(query.data?.pages.flat().map((event) => [event.id, event])).values()]
+  const kinds = [...new Set(events.map((event) => event.kind))]
+  const matching = events.filter((event) => !kind || event.kind === kind)
+  return (
+    <section className="panel">
+      <h2 className="font-semibold">Activity</h2>
+      {query.isPending && <p role="status">Loading activity…</p>}
+      {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
+      {!compact && kinds.length > 0 && <label className="mt-3 block text-sm">Event type<select className="field" value={kind} onChange={(event) => setParams(event.target.value ? { event: event.target.value } : {})}>
+        <option value="">All events</option>
+        {kinds.map((value) => <option key={value} value={value}>{label(value)}</option>)}
+      </select></label>}
+      <ol className="mt-2 divide-y divide-line">
+        {(compact ? matching?.slice(0, 5) : matching)?.map((event) => <li className="py-2 text-sm" key={event.id}>
+          {event.run_id ? <Link className="capitalize text-violet" to={`/runs/${encodeURIComponent(event.run_id)}`}>{label(event.kind)}</Link> :
+            <span className="capitalize">{label(event.kind)}</span>}
+          <p className="text-xs text-muted">{dateLabel(event.created_at)}</p>
+        </li>)}
+      </ol>
+      {query.isSuccess && !matching?.length && <p className="text-sm text-muted">No matching events.</p>}
+      {!compact && query.hasNextPage && <button className="action mt-3" type="button" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>Load older events</button>}
+    </section>
+  )
+}

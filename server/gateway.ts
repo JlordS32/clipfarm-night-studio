@@ -1,0 +1,97 @@
+import { request as connect } from 'node:http'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+
+export const localHost = '127.0.0.1'
+export const backendOrigin = `http://${localHost}:8000`
+const minimumTokenLength = 32
+const identifier = '[a-zA-Z0-9_-]+'
+const route = (path: string) => new RegExp(`^${path}$`)
+const reads = [
+  route('/v1/(?:clips|jobs|events|scans|watches|agent/status|live/status)'),
+  route(`/v1/(?:clips|jobs|scans)/${identifier}`),
+  route('/v1/artifacts/[a-f0-9]{64}'),
+  route('/health/(?:live|ready)'),
+]
+const commands = [
+  route('/v1/(?:imports|scans|watches|operations/resume-account)'),
+  route(`/v1/clips/${identifier}/reviews`),
+  route(`/v1/jobs/${identifier}/(?:retry|cancel)`),
+  route(`/v1/scans/${identifier}/(?:picks|cancel)`),
+  route(`/v1/watches/${identifier}/state`),
+]
+const forwardedHeaders = ['content-type', 'content-length', 'range', 'if-range', 'idempotency-key']
+const returnedHeaders = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'content-disposition']
+const upstreamTimeoutMs = 30_000
+
+export function gateway({
+  port, token, upstream = backendOrigin, allowCommands = true,
+}: { port: number; token: string | undefined; upstream?: string; allowCommands?: boolean }) {
+  const authority = `${localHost}:${port}`
+  const origin = `http://${authority}`
+
+  return (request: IncomingMessage, response: ServerResponse, next: () => void) => {
+    const rawPath = request.url ?? ''
+    const path = rawPath.split('?')[0]
+    if (request.headers.host !== authority) {
+      response.writeHead(403).end()
+      return
+    }
+    if (!path.startsWith('/v1/') && !path.startsWith('/health/')) {
+      next()
+      return
+    }
+    response.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
+    response.setHeader('Cache-Control', 'no-store')
+
+    const write = request.method === 'POST'
+    const { origin: source, 'sec-fetch-site': site } = request.headers
+    if ((source && source !== origin) || (site && site !== 'same-origin' && site !== 'none') ||
+        (write && source !== origin)) {
+      response.writeHead(403).end()
+      return
+    }
+    if (write && !allowCommands) {
+      response.writeHead(405).end()
+      return
+    }
+    if (!(write ? commands : reads).some((pattern) => pattern.test(path)) ||
+        (!write && request.method !== 'GET')) {
+      response.writeHead(404).end()
+      return
+    }
+
+    const headers: Record<string, string> = {}
+    for (const name of forwardedHeaders) {
+      const value = request.headers[name]
+      if (typeof value === 'string') headers[name] = value
+    }
+    if (path.startsWith('/v1/')) {
+      if (!token || token.length < minimumTokenLength || !/^[!-~]+$/.test(token)) {
+        response.writeHead(401).end()
+        return
+      }
+      headers.authorization = `Bearer ${token}`
+    }
+
+    const upstreamRequest = connect(new URL(rawPath, upstream), {
+      method: request.method,
+      headers,
+      timeout: upstreamTimeoutMs,
+    }, (upstreamResponse) => {
+      for (const name of returnedHeaders) {
+        const value = upstreamResponse.headers[name]
+        if (value !== undefined) response.setHeader(name, value)
+      }
+      response.writeHead(upstreamResponse.statusCode ?? 502)
+      upstreamResponse.on('error', () => response.destroy())
+      upstreamResponse.pipe(response)
+    })
+    upstreamRequest.on('timeout', () => upstreamRequest.destroy())
+    upstreamRequest.on('error', () => {
+      if (response.headersSent) response.destroy()
+      else response.writeHead(502).end()
+    })
+    response.on('close', () => upstreamRequest.destroy())
+    request.pipe(upstreamRequest)
+  }
+}

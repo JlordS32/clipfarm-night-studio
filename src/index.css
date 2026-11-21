@@ -9,6 +9,7 @@
   --color-muted: #acaaba;
   --color-violet: #bd9bff;
   --color-cyan: #79efe1;
+  --color-alert: #ffa8ac;
   --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", Consolas, monospace;
 }
@@ -27,6 +28,10 @@
 }
 
 @layer components {
+  .panel { @apply rounded-lg border border-line bg-panel p-4; }
+  .action { @apply inline-flex min-h-10 items-center rounded-md border border-line px-3 py-2 text-sm font-semibold text-violet hover:border-violet disabled:cursor-not-allowed disabled:opacity-50; }
+  .primary { @apply border-violet bg-violet text-ground; }
+  .field { @apply mt-1 block w-full rounded-md border border-line bg-ground px-3 py-2 text-ink; }
   .brand-mark {
     position: relative;
     width: 1.5rem;

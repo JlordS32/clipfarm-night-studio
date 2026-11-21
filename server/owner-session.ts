@@ -1,0 +1,82 @@
+import { randomBytes, timingSafeEqual } from 'node:crypto'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { localHost } from './gateway.ts'
+
+const cookieName = 'clipfarm_session'
+const endpoint = '/sign-in'
+const maximumBodyBytes = 512
+const tokenBytes = 24
+const codePattern = /^[A-Za-z0-9_-]{32}$/
+const workspacePath = /^\/(?:clips|runs|recordings|sources)(?:\/[a-zA-Z0-9_-]+)?$/
+const signInPage = (destination: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in | ClipFarm</title>
+<style>body{color-scheme:dark;background:#0a0a11;color:#f4f2fc;font:16px system-ui;margin:10vh auto;padding:0 1rem;max-width:30rem}label,input,button{display:block;margin-top:1rem}input,button{padding:.6rem;font:inherit}input{box-sizing:border-box;width:100%}button{background:#bd9bff;color:#0a0a11;border:0;border-radius:4px}</style></head>
+<body><main><h1>ClipFarm Night Studio</h1><p>Enter the sign-in code shown in the Night Studio terminal.</p>
+<form action="/sign-in" method="post"><input type="hidden" name="destination" value="${destination}"><label for="code">Sign-in code</label><input id="code" name="code" type="password" required autofocus autocomplete="off"><button type="submit">Sign in</button></form></main></body></html>`
+
+function destination(path: string | null) {
+  return path && workspacePath.test(path) ? path : '/'
+}
+
+export function newSignInCode() {
+  return randomBytes(tokenBytes).toString('base64url')
+}
+
+export function ownerSession(port: number, code: string) {
+  const origin = `http://${localHost}:${port}`
+  const session = newSignInCode()
+  let codeUsed = false
+
+  function authenticated(request: IncomingMessage) {
+    return request.headers.cookie?.split(';').some((pair) => pair.trim() === `${cookieName}=${session}`) ?? false
+  }
+
+  return (request: IncomingMessage, response: ServerResponse, next: () => void) => {
+    const path = (request.url ?? '/').split('?')[0]
+    if (path === endpoint && request.method === 'POST') {
+      if (request.headers.origin !== origin || codeUsed) {
+        response.writeHead(403, { 'Cache-Control': 'no-store' }).end('Sign-in rejected. Restart Night Studio to get a new code.')
+        return
+      }
+      let body = ''
+      request.setEncoding('utf8')
+      request.on('error', () => response.destroy())
+      request.on('data', (chunk: string) => {
+        if (response.writableEnded) return
+        body += chunk
+        if (Buffer.byteLength(body) > maximumBodyBytes) response.writeHead(413).end()
+      })
+      request.on('end', () => {
+        if (response.writableEnded) return
+        const fields = new URLSearchParams(body)
+        const submitted = fields.get('code') ?? ''
+        if (codeUsed || !codePattern.test(submitted) || !timingSafeEqual(Buffer.from(submitted), Buffer.from(code))) {
+          response.writeHead(403, { 'Cache-Control': 'no-store' }).end('Sign-in rejected. Check the code and try again.')
+          return
+        }
+        codeUsed = true
+        response.writeHead(303, {
+          Location: destination(fields.get('destination')),
+          'Set-Cookie': `${cookieName}=${session}; HttpOnly; SameSite=Strict; Path=/`,
+          'Cache-Control': 'no-store',
+        }).end()
+      })
+      return
+    }
+
+    if (authenticated(request)) {
+      next()
+      return
+    }
+    if (request.method === 'GET' && !path.startsWith('/v1/') && !path.startsWith('/health/')) {
+      response.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+        'Cross-Origin-Resource-Policy': 'same-origin',
+        'Referrer-Policy': 'same-origin',
+      }).end(signInPage(destination(path)))
+      return
+    }
+    response.writeHead(401, { 'Cache-Control': 'no-store' }).end()
+  }
+}

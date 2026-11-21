@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "start": "node server/start.ts",
+    "test": "vitest run tests/contracts.test.ts",
+    "test:e2e": "npm run build && playwright test"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.2",
