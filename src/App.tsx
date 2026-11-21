@@ -19,7 +19,7 @@ function Workspace() {
   return (
     <>
       <header className="border-b border-line bg-panel">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-7 px-4 sm:px-8">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-7 px-4 sm:px-8">
           <Link className="inline-flex min-h-14 items-center gap-3 font-semibold" to="/">
             <span className="brand-mark" aria-hidden="true" />
             ClipFarm
@@ -33,7 +33,7 @@ function Workspace() {
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-6 sm:px-8" key={pathname}>
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-8" key={pathname}>
         <Routes>
           <Route index element={<RecordingsPage />} />
           <Route path="recordings" element={<RecordingsPage />} />

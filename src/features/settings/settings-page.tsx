@@ -28,7 +28,7 @@ export function SettingsPage() {
     onSuccess: (saved) => cache.setQueryData(settingsQuery.queryKey, saved),
   })
   return (
-    <section className="grid gap-6">
+    <section className="mx-auto grid max-w-3xl gap-6">
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
         <p className="mt-1 text-muted">Changes apply to the next scan or clip job. Work already queued keeps the settings it started with.</p>

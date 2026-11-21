@@ -32,7 +32,7 @@ export function apiErrorMessage(error: unknown) {
   if (error instanceof ApiError) {
     if (error.status === 401) return 'Check CLIPFARM_API_TOKEN in .env.local, then restart Night Studio.'
     if (error.status === 404) return 'This item is no longer available.'
-    if (error.status === 405) return 'Commands are disabled in this development session. Use the built app to make changes.'
+    if (error.status === 405) return 'The dev server (npm run dev) is read-only. Set CLIPFARM_DEV_COMMANDS=1 in .env.local and restart it, or use npm start.'
     if (error.status === 409) return 'The backend rejected the command in its current state. Refresh and check its status.'
     if (error.status === 422) return 'The backend rejected one or more fields. Check your inputs.'
   }

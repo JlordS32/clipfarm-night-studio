@@ -22,7 +22,12 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await expect(page).toHaveURL(/\/recordings\/recording-one$/)
   await expect(page.getByText('Partial coverage', { exact: false })).toBeVisible()
   await expect(page.getByText('Not scanned 00:01:00 to 00:01:30', { exact: false })).toBeVisible()
-  await expect(page.getByText('+12.4 dB')).toBeVisible()
+  await expect(page.getByText('+12.4 dB').first()).toBeVisible()
+  const player = page.locator('iframe[title^="Moment"]')
+  await expect(player).toHaveAttribute('src', /youtube-nocookie\.com\/embed\/iatsOnNoLiI\?start=1&end=10/)
+  await page.getByRole('button', { name: 'Play moment at 00:00:30' }).click()
+  await expect(player).toHaveAttribute('src', /start=30&end=45/)
+  await expect(page.getByRole('button', { name: 'Play moment at 00:00:30' })).toHaveAttribute('aria-pressed', 'true')
 
   await page.reload()
   await page.getByRole('button', { name: 'Select all' }).click()

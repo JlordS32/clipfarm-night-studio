@@ -34,3 +34,28 @@ export function production(candidate: Candidate): Production | undefined {
 export function strengthLabel(decibels: number) {
   return `+${decibels.toFixed(1)} dB`
 }
+
+const millisecondsPerSecond = 1_000
+
+// Embedded players play the moment in place. YouTube honours both bounds; Twitch only a start.
+export function embedUrl(recordingUrl: string, startMs: number, endMs: number) {
+  const url = URL.parse(recordingUrl)
+  if (!url) return undefined
+  const start = Math.floor(startMs / millisecondsPerSecond)
+  const end = Math.ceil(endMs / millisecondsPerSecond)
+  const youtubeId = url.hostname === 'www.youtube.com' ? url.searchParams.get('v') : null
+  if (youtubeId) {
+    const params = new URLSearchParams({ start: String(start), end: String(end), autoplay: '1', rel: '0' })
+    return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(youtubeId)}?${params}`
+  }
+  const twitchId = url.hostname === 'www.twitch.tv' ? /^\/videos\/(\d+)$/.exec(url.pathname)?.[1] : undefined
+  if (twitchId) {
+    const hours = Math.floor(start / 3_600)
+    const minutes = Math.floor(start / 60) % 60
+    const params = new URLSearchParams({
+      video: `v${twitchId}`, time: `${hours}h${minutes}m${start % 60}s`, parent: window.location.hostname, autoplay: 'true',
+    })
+    return `https://player.twitch.tv/?${params}`
+  }
+  return undefined
+}
