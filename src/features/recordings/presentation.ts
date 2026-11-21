@@ -1,5 +1,11 @@
 import type { Candidate } from './api'
 
+type Titled = { name?: string | null; creator?: string | null; url: string }
+
+export function recordingTitle(scan: Titled) {
+  return scan.name || scan.creator || scan.url
+}
+
 export type Tone = 'live' | 'wait' | 'active' | 'neutral'
 export type Production = { text: string; tone: Tone; clipReady: boolean }
 

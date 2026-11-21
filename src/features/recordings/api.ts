@@ -1,17 +1,21 @@
-import { queryOptions } from '@tanstack/react-query'
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 import { postJson, readJson } from '../../shared/api'
 import { statusRefreshMs } from '../../shared/presentation'
 import { recordingFields } from '../runs'
 
 const scansPath = '/v1/scans'
+const pageSize = 25
+const recentCount = 5
+export const maximumNameLength = 120
 const identifier = z.string().min(1)
 const time = z.number().int().nonnegative()
 const maybeText = z.string().nullish()
 const scan = z.object({
-  id: identifier, url: z.string(), model: z.string(), state: z.string(), reason: maybeText,
-  creator: maybeText, scanned_through_ms: time, scan_end_ms: time.nullable(),
+  id: identifier, url: z.string(), model: z.string(), name: maybeText, state: z.string(), reason: maybeText,
+  creator: maybeText, scanned_through_ms: time, scan_end_ms: time.nullable(), created_at: z.string(),
 })
+const scanSummary = scan.extend({ candidate_count: z.number() })
 const candidate = z.object({
   id: z.number().int().positive(), start_ms: time, end_ms: time, anchor_ms: time, strength: z.number(), state: z.string(),
   evidence: z.object({ summary: maybeText }), preview_url: maybeText, reason: maybeText,
@@ -28,15 +32,34 @@ const pickResult = z.object({
 })
 const scanUrl = (id: string) => `${scansPath}/${encodeURIComponent(id)}`
 
+export const scanFields = recordingFields.extend({
+  name: z.string().trim().max(maximumNameLength, `Keep the name to ${maximumNameLength} characters.`).optional(),
+})
+
 export type Candidate = z.infer<typeof candidate>
 export type PickResult = z.infer<typeof pickResult>
+export type ScanSummary = z.infer<typeof scanSummary>
 export const maximumPicks = 50
 export const activeScanStates = new Set(['queued', 'scanning'])
 const observingRunStates = new Set(['queued', 'running', 'waiting_quota', 'auth_required', 'blocked'])
 
-export const scansQuery = queryOptions({
-  queryKey: ['scans', 'list'],
-  queryFn: ({ signal }) => readJson(scansPath, z.array(scan.extend({ candidate_count: z.number() })), signal),
+function listScans(limit: number, before: string | null, signal: AbortSignal) {
+  const params = new URLSearchParams({ limit: String(limit) })
+  if (before) params.set('before', before)
+  return readJson(`${scansPath}?${params}`, z.array(scanSummary), signal)
+}
+
+export const recentScansQuery = queryOptions({
+  queryKey: ['scans', 'recent'],
+  queryFn: ({ signal }) => listScans(recentCount, null, signal),
+  refetchInterval: statusRefreshMs,
+})
+
+export const scanPages = infiniteQueryOptions({
+  queryKey: ['scans', 'pages'],
+  initialPageParam: null as string | null,
+  queryFn: ({ pageParam, signal }) => listScans(pageSize, pageParam, signal),
+  getNextPageParam: (page) => page.length === pageSize ? page.at(-1)?.created_at : undefined,
   refetchInterval: statusRefreshMs,
 })
 
@@ -50,8 +73,12 @@ export function scanQuery(id: string) {
   })
 }
 
-export function startScan(payload: z.infer<typeof recordingFields>, key: string) {
+export function startScan(payload: z.infer<typeof scanFields>, key: string) {
   return postJson(scansPath, z.object({ id: identifier }), payload, key)
+}
+
+export function renameScan(id: string, name: string | null) {
+  return postJson(`${scanUrl(id)}/name`, z.object({ id: identifier, name: maybeText }), { name })
 }
 
 export function cancelScan(id: string) {

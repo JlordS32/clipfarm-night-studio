@@ -26,7 +26,8 @@ const run = {
 const artifact = 'b'.repeat(64)
 const stillArtifact = 'c'.repeat(64)
 const scan = {
-  id: 'recording-one', state: 'partial', url, model: 'fixture-model', creator: 'Fixture recording',
+  id: 'recording-one', state: 'partial', url, model: 'fixture-model', creator: 'Fixture recording', name: null as string | null,
+  created_at: timestamp,
   reason: 'coverage_gaps', scanned_through_ms: 60000, scan_end_ms: 90000, candidate_count: 2,
   coverage: [[0, 60000]], gaps: [{ start_ms: 60000, end_ms: 90000, reason: 'source_unavailable' }],
 }
@@ -93,7 +94,11 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
     case '/v1/jobs': return json(response, [{ ...run, id: 'fixture-running', state: 'running' }, run])
     case '/v1/jobs/sample-run': return json(response, run)
     case '/v1/agent/status': return json(response, { state: 'waiting_quota', active_invocations: 0, editorial_enabled: true })
-    case '/v1/events': return json(response, [{ id: 1, run_id: runId, kind: 'run_created', created_at: timestamp }])
+    case '/v1/events': return json(response, [
+      { id: 3, run_id: null, kind: 'scan_finished', created_at: timestamp, data: { scan_id: 'recording-one', name: scan.name ?? scan.creator, state: 'partial', moments: 2 } },
+      { id: 2, run_id: runId, kind: 'claimed', created_at: timestamp, data: { stage: 'prepare' } },
+      { id: 1, run_id: runId, kind: 'completed', created_at: timestamp, data: { stage: 'render', next_stage: 'assess' } },
+    ])
     case '/v1/scans': return json(response, createdScan ? [scan] : [])
     case '/v1/scans/recording-one': {
       const waiting = picked && !servedWaiting
@@ -153,7 +158,12 @@ async function writes(path: string, request: IncomingMessage, response: ServerRe
     case '/v1/scans':
       if (!request.headers['idempotency-key']) return json(response, {}, 422)
       createdScan = true
+      scan.name = input.name ?? null
       return json(response, { id: scan.id }, 202)
+    case '/v1/scans/recording-one/name':
+      if (typeof input.name === 'string' && input.name.length > 120) return json(response, {}, 422)
+      scan.name = input.name ?? null
+      return json(response, { ...scan })
     case '/v1/scans/recording-one/picks':
       if (!input.candidate_ids.includes(1) || !input.candidate_ids.includes(2)) return json(response, {}, 422)
       picked = true

@@ -16,7 +16,7 @@ const commands = [
   route('/v1/(?:imports|scans|watches|settings|operations/resume-account)'),
   route(`/v1/clips/${identifier}/reviews`),
   route(`/v1/jobs/${identifier}/(?:retry|cancel)`),
-  route(`/v1/scans/${identifier}/(?:picks|cancel)`),
+  route(`/v1/scans/${identifier}/(?:picks|cancel|name)`),
   route(`/v1/watches/${identifier}/state`),
 ]
 const forwardedHeaders = ['content-type', 'content-length', 'range', 'if-range', 'idempotency-key']

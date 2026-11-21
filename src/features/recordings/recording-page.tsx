@@ -1,39 +1,17 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { ApiError } from '../../shared/api'
 import { CommandError, ReadError } from '../../shared/feedback'
 import { externalUrl, label, offset } from '../../shared/presentation'
-import { useCommandIdentity } from '../../shared/use-command-identity'
-import { recordingFields } from '../runs'
-import { activeScanStates, cancelScan, maximumPicks, pickCandidates, scanQuery, scansQuery, startScan, type Candidate, type PickResult } from './api'
-import { defaultEditorialModel, editorialModels, settingsQuery } from '../settings'
+import { activeScanStates, cancelScan, maximumNameLength, maximumPicks, pickCandidates, renameScan, scanQuery, type Candidate, type PickResult } from './api'
 import { MomentPlayer } from './player'
-import { production, scanLabels, strengthLabel, type Tone } from './presentation'
+import { production, recordingTitle, scanLabels, strengthLabel, type Tone } from './presentation'
 
-const modelStorageKey = 'clipfarm.model'
 const pickLabels: Record<string, string> = {
   failed: 'Could not queue this moment. Select it again.',
   unknown: 'This moment is no longer available.',
-}
-
-// The last model chosen in this browser wins; otherwise the owner's default from Settings.
-function rememberedModel(fallback: string) {
-  try {
-    const model = localStorage.getItem(modelStorageKey)
-    return model && editorialModels.some((item) => item.id === model) ? model : fallback
-  } catch {
-    return fallback
-  }
-}
-
-function rememberModel(model: string) {
-  try {
-    localStorage.setItem(modelStorageKey, model)
-  } catch {
-    // The form still works without a remembered model.
-  }
 }
 
 function StatusPill({ text, tone }: { text: string; tone: Tone }) {
@@ -42,67 +20,37 @@ function StatusPill({ text, tone }: { text: string; tone: Tone }) {
   </span>
 }
 
-export function RecordingsPage() {
-  const query = useQuery(scansQuery)
-  const configuredModel = useQuery(settingsQuery).data?.operational.default_model ?? defaultEditorialModel
+function RecordingName({ scanId, name, title }: { scanId: string; name: string | null | undefined; title: string }) {
+  const [editing, setEditing] = useState(false)
   const cache = useQueryClient()
-  const navigate = useNavigate()
-  const identity = useCommandIdentity('scan')
-  const [validation, setValidation] = useState('')
-  const creation = useMutation({
-    mutationFn: async (payload: Parameters<typeof startScan>[0]) => startScan(payload, await identity.keyFor(payload)),
-    onSuccess: (scan, payload) => {
-      identity.confirmed()
-      rememberModel(payload.model)
+  const rename = useMutation({
+    mutationFn: (value: string | null) => renameScan(scanId, value),
+    onSuccess: () => {
+      setEditing(false)
       void cache.invalidateQueries({ queryKey: ['scans'] })
-      void navigate(`/recordings/${encodeURIComponent(scan.id)}`)
     },
   })
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (creation.isPending) return
-    const fields = new FormData(event.currentTarget)
-    const result = recordingFields.safeParse({ url: String(fields.get('url')).trim(), model: fields.get('model') })
-    if (!result.success) {
-      setValidation(result.error.issues[0].message)
-      return
-    }
-    setValidation('')
-    creation.mutate(result.data)
+    const value = String(new FormData(event.currentTarget).get('name') ?? '').trim()
+    rename.mutate(value || null)
   }
 
+  if (!editing) {
+    return <div className="flex flex-wrap items-baseline gap-x-3">
+      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+      <button type="button" className="text-sm text-muted hover:text-ink" onClick={() => setEditing(true)}>Rename</button>
+    </div>
+  }
   return (
-    <section className="mx-auto grid max-w-3xl gap-6">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">Find moments</h1>
-        <p className="mt-1 text-muted">Paste a recording, pick the moments you like, and get clips to review.</p>
-      </div>
-      <form className="panel grid gap-3" onSubmit={submit}>
-        <label>Recording link<input className="field" name="url" type="url" required placeholder="https://www.youtube.com/watch?v=…" /></label>
-        <label>Editorial model<select key={configuredModel} className="field" name="model" required defaultValue={rememberedModel(configuredModel)}>
-          {editorialModels.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
-        </select></label>
-        <p className="-mt-1 text-xs text-muted">Chooses the cut and checks each clip. It must be available on your ChatGPT plan.</p>
-        {validation && <p className="text-alert" role="alert">{validation}</p>}
-        <CommandError error={creation.error} />
-        <button className="action primary justify-self-start" type="submit" disabled={creation.isPending}>{creation.isPending ? 'Submitting…' : 'Find moments'}</button>
-      </form>
-      <section>
-        <h2 className="mb-2 font-semibold">Your recordings</h2>
-        {query.isPending && <p role="status" className="text-muted">Loading recordings…</p>}
-        {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
-        {query.isSuccess && query.data.length === 0 && <p className="text-muted">No recordings yet. Paste a link above to start.</p>}
-        {query.isSuccess && query.data.length > 0 && <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-panel">
-          {query.data.map((scan) => <li key={scan.id}>
-            <Link className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 hover:bg-white/[0.03]" to={`/recordings/${encodeURIComponent(scan.id)}`}>
-              <span className="min-w-0 truncate font-medium">{scan.creator ?? scan.url}</span>
-              <span className="text-sm text-muted">{scanLabels[scan.state] ?? label(scan.state)} · {scan.candidate_count} moments</span>
-            </Link>
-          </li>)}
-        </ul>}
-      </section>
-    </section>
+    <form className="flex flex-wrap items-center gap-2" onSubmit={submit} aria-label="Rename recording">
+      <input className="field mt-0 w-full max-w-md text-lg" name="name" aria-label="Recording name" defaultValue={name ?? ''}
+        maxLength={maximumNameLength} placeholder="Leave blank to use the creator's name" autoFocus />
+      <button className="action primary" type="submit" disabled={rename.isPending}>{rename.isPending ? 'Saving…' : 'Save'}</button>
+      <button className="action" type="button" disabled={rename.isPending} onClick={() => { setEditing(false); rename.reset() }}>Cancel</button>
+      <CommandError error={rename.error} />
+    </form>
   )
 }
 
@@ -152,15 +100,16 @@ function RecordingDetail({ scanId }: { scanId: string }) {
 
   return (
     <section className="grid gap-5">
-      <Link className="text-sm text-muted hover:text-ink" to="/">← All recordings</Link>
+      <Link className="text-sm text-muted hover:text-ink" to="/recordings">← All recordings</Link>
       {query.isPending && <p role="status" className="text-muted">Loading recording…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
       {scan && <>
         <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div className="grid gap-2">
-            <h1 className="text-3xl font-semibold tracking-tight">{scan.creator ?? 'Recording'}</h1>
+            <RecordingName scanId={scanId} name={scan.name} title={recordingTitle(scan)} />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
               <StatusPill text={scanLabels[scan.state] ?? label(scan.state)} tone={scanning ? 'active' : scan.state === 'ready' ? 'live' : 'wait'} />
+              {scan.name && scan.creator && <span>{scan.creator}</span>}
               {source && <a className="hover:text-ink" href={source} target="_blank" rel="noreferrer">Open recording ↗</a>}
               <span>{picked.length} picked · {ready} clip{ready === 1 ? '' : 's'} ready</span>
             </div>

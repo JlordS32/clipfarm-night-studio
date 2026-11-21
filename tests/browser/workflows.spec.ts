@@ -10,7 +10,7 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
 
   // Only the core loop is in the navigation.
   const navigation = page.getByRole('navigation', { name: 'Workspace' })
-  await expect(navigation.getByRole('link')).toHaveText(['Find moments', 'Clips', 'Settings'])
+  await expect(navigation.getByRole('link')).toHaveText(['Find moments', 'Recordings', 'Clips', 'Settings'])
   await expect(page.getByRole('heading', { name: 'Find moments' })).toBeVisible()
   await expect(page.getByText('No recordings yet.', { exact: false })).toBeVisible()
   await expect(page.getByText('Not running:')).toHaveCount(0)
