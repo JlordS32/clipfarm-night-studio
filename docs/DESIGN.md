@@ -19,7 +19,7 @@ Use semantic color on compact status markers. Each marker has an adjacent text l
 
 ## Core layout
 
-- **Find moments (home).** A link field, an editorial model field that remembers the last model used, and the list of recordings with their scan state and moment count.
+- **Find moments (home).** A link field, an editorial model dropdown (Sol, Terra, Luna, Astra from the verified Codex catalog; remembers the last choice, defaults to Sol), and the list of recordings with their scan state and moment count.
 - **Recording.** Scan state, progress, coverage gaps and a link to the original. A sticky bar holds **Select all** and **Create N clips**. Each moment row shows its original timestamps, audio strength, the detector's reason and a preview link. Picked moments show their production status in plain words (queued, in production, paused, clip ready, editor skipped, editor unsure) with **Watch and review** once a clip exists.
 - **Clip.** Native playback with exact-revision review controls and a link back to the recording the clip came from.
 - **Clips.** The library of every rendered clip, with filters and search scoped to loaded clips.

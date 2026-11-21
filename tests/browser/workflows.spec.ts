@@ -16,7 +16,8 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(9, 9, 11)')
 
   await page.getByLabel('Recording link').fill('https://youtu.be/iatsOnNoLiI')
-  await page.getByLabel('Editorial model').fill('fixture-model')
+  await expect(page.getByLabel('Editorial model')).toHaveValue('gpt-5.6-sol')
+  await page.getByLabel('Editorial model').selectOption('gpt-5.6-terra')
   await page.getByRole('button', { name: 'Find moments' }).click()
   await expect(page).toHaveURL(/\/recordings\/recording-one$/)
   await expect(page.getByText('Partial coverage', { exact: false })).toBeVisible()
@@ -56,7 +57,7 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await page.getByRole('link', { name: 'Back to recording' }).click()
   await expect(page).toHaveURL(/\/recordings\/recording-one$/)
   await navigation.getByRole('link', { name: 'Find moments' }).click()
-  await expect(page.getByLabel('Editorial model')).toHaveValue('fixture-model')
+  await expect(page.getByLabel('Editorial model')).toHaveValue('gpt-5.6-terra')
   await expect(page.getByRole('link', { name: /Fixture recording/ })).toBeVisible()
 
   await navigation.getByRole('link', { name: 'Clips' }).click()

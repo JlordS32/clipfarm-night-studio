@@ -8,7 +8,7 @@ import { externalUrl, label, offset } from '../../shared/presentation'
 import { useCommandIdentity } from '../../shared/use-command-identity'
 import { recordingFields } from '../runs'
 import { activeScanStates, cancelScan, maximumPicks, pickCandidates, scanQuery, scansQuery, startScan, type Candidate, type PickResult } from './api'
-import { production, scanLabels, strengthLabel, type Tone } from './presentation'
+import { defaultEditorialModel, editorialModels, production, scanLabels, strengthLabel, type Tone } from './presentation'
 
 const modelStorageKey = 'clipfarm.model'
 const pickLabels: Record<string, string> = {
@@ -18,9 +18,10 @@ const pickLabels: Record<string, string> = {
 
 function rememberedModel() {
   try {
-    return localStorage.getItem(modelStorageKey) ?? ''
+    const model = localStorage.getItem(modelStorageKey)
+    return editorialModels.some((item) => item.id === model) ? model! : defaultEditorialModel
   } catch {
-    return ''
+    return defaultEditorialModel
   }
 }
 
@@ -75,7 +76,10 @@ export function RecordingsPage() {
       </div>
       <form className="panel grid gap-3" onSubmit={submit}>
         <label>Recording link<input className="field" name="url" type="url" required placeholder="https://www.youtube.com/watch?v=…" /></label>
-        <label>Editorial model<input className="field" name="model" required maxLength={100} defaultValue={rememberedModel()} placeholder="gpt-5.6-sol" /></label>
+        <label>Editorial model<select className="field" name="model" required defaultValue={rememberedModel()}>
+          {editorialModels.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
+        </select></label>
+        <p className="-mt-1 text-xs text-muted">Chooses the cut and checks each clip. It must be available on your ChatGPT plan.</p>
         {validation && <p className="text-alert" role="alert">{validation}</p>}
         <CommandError error={creation.error} />
         <button className="action primary justify-self-start" type="submit" disabled={creation.isPending}>{creation.isPending ? 'Submitting…' : 'Find moments'}</button>
