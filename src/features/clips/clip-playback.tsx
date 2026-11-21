@@ -23,9 +23,12 @@ export function ClipPlayback() {
 
 function ClipPage({ runId }: { runId: string }) {
   const query = useQuery(clipQuery(runId))
+  const recording = useQuery(runQuery(runId)).data?.source_metadata.origin?.scan_id
   return (
     <section aria-labelledby="clip-heading">
-      <Link className="text-sm font-semibold text-ink" to="/clips">Back to clips</Link>
+      {recording
+        ? <Link className="text-sm text-muted hover:text-ink" to={`/recordings/${encodeURIComponent(recording)}`}>← Back to recording</Link>
+        : <Link className="text-sm text-muted hover:text-ink" to="/clips">← All clips</Link>}
       <h1 id="clip-heading" className="my-4 text-3xl font-semibold tracking-tight">Clip review</h1>
       {query.isPending && <p role="status" className="text-muted">Loading revision…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}

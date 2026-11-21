@@ -1,6 +1,6 @@
 # ClipFarm frontend design
 
-Night Studio is a local media workspace for deciding what to review and seeing what is recording or processing. The Overview puts the next action and the clip library first. Its styling uses the restrained surfaces and dense, legible controls of a desktop media tool.
+Night Studio is a local media workspace focused on one loop: find moments in a recording, pick them, and review the clips made from the picks. Navigation has two entries, **Find moments** and **Clips**. Its styling uses the restrained surfaces and dense, legible controls of a desktop media tool.
 
 ## Color and typography
 
@@ -17,12 +17,14 @@ Night Studio is a local media workspace for deciding what to review and seeing w
 
 Use semantic color on compact status markers. Each marker has an adjacent text label. The interface uses Segoe UI Variable where available, with a system fallback. Time, duration, count, and run references use tabular numerals. Keep technical labels and secondary copy muted but legible.
 
-## Overview layout
+## Core layout
 
-- **Review strip.** The count and next clip title sit on the left. The white **Review next clip →** action sits on the right and wraps below the text when space is tight. Show a loading, unavailable, or empty message when there is no actionable clip. Counts reflect clips loaded in the current queue.
-- **Telemetry.** Capture session, AI Editor, and Active runs use a borderless strip separated by dividers. On narrow screens, stack the metrics with horizontal dividers. Active job counts reflect the loaded recent runs.
-- **Clip library.** The media frame dominates each card. Overlay the review state at the top left and the play duration or still badge at the bottom right. Place the title and variant metadata below the frame. Make the entire card a link and brighten its border on hover. Keep filters and search scoped to loaded clips, with their values in the URL.
-- **Activity and source monitor.** Use muted timestamps on a continuous timeline. The source monitor uses terms such as **Feed status** and **Auto-clipping**, and distinguishes a live feed from an outdated observation. Compact drill-downs use a right chevron. At narrow widths, the side panels follow the library.
+- **Find moments (home).** A link field, an editorial model field that remembers the last model used, and the list of recordings with their scan state and moment count.
+- **Recording.** Scan state, progress, coverage gaps and a link to the original. A sticky bar holds **Select all** and **Create N clips**. Each moment row shows its original timestamps, audio strength, the detector's reason and a preview link. Picked moments show their production status in plain words (queued, in production, paused, clip ready, editor skipped, editor unsure) with **Watch and review** once a clip exists.
+- **Clip.** Native playback with exact-revision review controls and a link back to the recording the clip came from.
+- **Clips.** The library of every rendered clip, with filters and search scoped to loaded clips.
+
+The earlier Overview dashboard, Runs list and Sources pages are out of navigation for now; their feature modules remain for later use. Run details stay reachable from a moment's **Details** link.
 
 ## Media and interaction
 
@@ -32,4 +34,4 @@ Show one-based revision labels to the owner and keep the database revision ID fo
 
 Keep controls keyboard-accessible with a visible neutral focus outline. Use native links for navigation and native media controls on the clip inspector. Keep status and error copy available as text.
 
-Shared Tailwind tokens and focus styles live in [src/index.css](../src/index.css). Browser coverage includes the action strip, video and still badges, source labels, and responsive navigation. [Overview workflow test](../tests/browser/workflows.spec.ts)
+Shared Tailwind tokens and focus styles live in [src/index.css](../src/index.css). Browser coverage walks the core loop: scan submission, picking with waiting and failed picks, clip review, the clip library and responsive layout. [Core workflow test](../tests/browser/workflows.spec.ts)

@@ -8,15 +8,34 @@ import { externalUrl, label, offset } from '../../shared/presentation'
 import { useCommandIdentity } from '../../shared/use-command-identity'
 import { recordingFields } from '../runs'
 import { activeScanStates, cancelScan, maximumPicks, pickCandidates, scanQuery, scansQuery, startScan, type Candidate, type PickResult } from './api'
+import { production, scanLabels, strengthLabel, type Tone } from './presentation'
 
-const scanLabels: Record<string, string> = {
-  queued: 'Queued', scanning: 'Scanning recording', ready: 'Awaiting your picks',
-  no_candidates: 'Scan finished with no candidates', partial: 'Partial coverage',
-  failed: 'Scan failed', cancelled: 'Scan cancelled',
-}
+const modelStorageKey = 'clipfarm.model'
 const pickLabels: Record<string, string> = {
-  queued: 'Clip queued', existing: 'Existing run reused', waiting: 'Waiting for queue capacity',
-  failed: 'Pick failed. You can select it again.', unknown: 'Candidate no longer available',
+  failed: 'Could not queue this moment. Select it again.',
+  unknown: 'This moment is no longer available.',
+}
+
+function rememberedModel() {
+  try {
+    return localStorage.getItem(modelStorageKey) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function rememberModel(model: string) {
+  try {
+    localStorage.setItem(modelStorageKey, model)
+  } catch {
+    // The form still works without a remembered model.
+  }
+}
+
+function StatusPill({ text, tone }: { text: string; tone: Tone }) {
+  return <span className="inline-flex items-center gap-1.5 text-sm text-muted">
+    <span className="status-dot" data-tone={tone} aria-hidden="true" />{text}
+  </span>
 }
 
 export function RecordingsPage() {
@@ -27,8 +46,9 @@ export function RecordingsPage() {
   const [validation, setValidation] = useState('')
   const creation = useMutation({
     mutationFn: async (payload: Parameters<typeof startScan>[0]) => startScan(payload, await identity.keyFor(payload)),
-    onSuccess: (scan) => {
+    onSuccess: (scan, payload) => {
       identity.confirmed()
+      rememberModel(payload.model)
       void cache.invalidateQueries({ queryKey: ['scans'] })
       void navigate(`/recordings/${encodeURIComponent(scan.id)}`)
     },
@@ -48,33 +68,32 @@ export function RecordingsPage() {
   }
 
   return (
-    <section className="grid gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="grid gap-6">
+      <div>
         <h1 className="text-3xl font-semibold tracking-tight">Find moments</h1>
-        <Link className="action" to="/runs">Clip a known range</Link>
+        <p className="mt-1 text-muted">Paste a recording, pick the moments you like, and get clips to review.</p>
       </div>
       <form className="panel grid gap-3" onSubmit={submit}>
-        <label>Recording URL<input className="field" name="url" type="url" required /></label>
-        <label>Model for selected clips<input className="field" name="model" required maxLength={100} /></label>
-        <p className="text-sm text-muted">The scanner checks audio for candidates. You choose which moments become clips.</p>
+        <label>Recording link<input className="field" name="url" type="url" required placeholder="https://www.youtube.com/watch?v=…" /></label>
+        <label>Editorial model<input className="field" name="model" required maxLength={100} defaultValue={rememberedModel()} placeholder="gpt-5.6-sol" /></label>
         {validation && <p className="text-alert" role="alert">{validation}</p>}
         <CommandError error={creation.error} />
-        <button className="action primary justify-self-start" type="submit" disabled={creation.isPending}>{creation.isPending ? 'Submitting…' : 'Scan recording'}</button>
+        <button className="action primary justify-self-start" type="submit" disabled={creation.isPending}>{creation.isPending ? 'Submitting…' : 'Find moments'}</button>
       </form>
-      <div className="panel">
-        <h2 className="font-semibold">Recent recording scans</h2>
-        {query.isPending && <p role="status">Loading recordings…</p>}
+      <section>
+        <h2 className="mb-2 font-semibold">Your recordings</h2>
+        {query.isPending && <p role="status" className="text-muted">Loading recordings…</p>}
         {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
-        {query.isSuccess && query.data.length === 0 && <p className="mt-2 text-muted">No recording scans yet.</p>}
-        <ul className="divide-y divide-line">
-          {query.data?.map((scan) => <li key={scan.id}>
-            <Link className="block py-3 hover:text-white" to={`/recordings/${encodeURIComponent(scan.id)}`}>
-              <span className="block truncate">{scan.creator ?? scan.url}</span>
-              <span className="text-sm text-muted">{scanLabels[scan.state] ?? label(scan.state)} · {scan.candidate_count} candidates</span>
+        {query.isSuccess && query.data.length === 0 && <p className="text-muted">No recordings yet. Paste a link above to start.</p>}
+        {query.isSuccess && query.data.length > 0 && <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-panel">
+          {query.data.map((scan) => <li key={scan.id}>
+            <Link className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 hover:bg-white/[0.03]" to={`/recordings/${encodeURIComponent(scan.id)}`}>
+              <span className="min-w-0 truncate font-medium">{scan.creator ?? scan.url}</span>
+              <span className="text-sm text-muted">{scanLabels[scan.state] ?? label(scan.state)} · {scan.candidate_count} moments</span>
             </Link>
           </li>)}
-        </ul>
-      </div>
+        </ul>}
+      </section>
     </section>
   )
 }
@@ -89,11 +108,13 @@ function RecordingDetail({ scanId }: { scanId: string }) {
   const cache = useQueryClient()
   const query = useQuery(scanQuery(scanId))
   const scan = query.data
-  const canCancel = scan && activeScanStates.has(scan.state)
-  const selected = selection.filter((id) => scan?.candidates.some((item) => item.id === id && item.state === 'available'))
+  const available = scan?.candidates.filter((item) => item.state === 'available') ?? []
+  const selected = selection.filter((id) => available.some((item) => item.id === id))
+  const picked = scan?.candidates.filter((item) => item.state !== 'available') ?? []
+  const ready = picked.filter((item) => production(item)?.clipReady).length
   const update = () => Promise.all([
     cache.invalidateQueries({ queryKey: ['scans'] }),
-    cache.invalidateQueries({ queryKey: ['runs'] }),
+    cache.invalidateQueries({ queryKey: ['clips'] }),
   ])
   const picks = useMutation({
     mutationFn: async (ids: number[]) => {
@@ -113,73 +134,100 @@ function RecordingDetail({ scanId }: { scanId: string }) {
   })
   const pending = picks.isPending || cancel.isPending
   const results = new Map(picks.data?.results.map((item) => [item.candidate_id, item]))
+  const source = externalUrl(scan?.url)
+  const scanning = scan !== undefined && activeScanStates.has(scan.state)
+  const selectable = available.slice(0, maximumPicks)
+  const allSelected = selectable.length > 0 && selected.length === selectable.length
 
   return (
-    <section className="grid gap-4">
-      <Link className="text-ink" to="/recordings">Back to recordings</Link>
-      <h1 className="text-3xl font-semibold tracking-tight">{scan?.creator ?? 'Recording scan'}</h1>
-      {query.isPending && <p role="status">Loading scan…</p>}
+    <section className="grid gap-5">
+      <Link className="text-sm text-muted hover:text-ink" to="/">← All recordings</Link>
+      {query.isPending && <p role="status" className="text-muted">Loading recording…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
       {scan && <>
-        <section className="panel grid gap-3" aria-label="Scan coverage">
-          <p className="text-lg font-semibold text-muted">{scanLabels[scan.state] ?? label(scan.state)}</p>
-          {scan.reason && <p className="capitalize text-muted">{label(scan.reason)}</p>}
-          <p>Scanned through {offset(scan.scanned_through_ms)}{scan.scan_end_ms !== null && ` of ${offset(scan.scan_end_ms)}`}</p>
-          {scan.scan_end_ms !== null && scan.scan_end_ms > 0 && <progress className="w-full accent-violet" aria-label="Scan progress" value={scan.scanned_through_ms} max={scan.scan_end_ms} />}
-          {scan.coverage.length > 0 && <p className="text-sm text-muted">Covered {scan.coverage.map(([start, end]) => `${offset(start)} to ${offset(end)}`).join(', ')}</p>}
+        <header className="grid gap-2">
+          <h1 className="text-3xl font-semibold tracking-tight">{scan.creator ?? 'Recording'}</h1>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+            <StatusPill text={scanLabels[scan.state] ?? label(scan.state)} tone={scanning ? 'active' : scan.state === 'ready' ? 'live' : 'wait'} />
+            {source && <a className="hover:text-ink" href={source} target="_blank" rel="noreferrer">Open recording ↗</a>}
+            <span>{picked.length} picked · {ready} clip{ready === 1 ? '' : 's'} ready</span>
+          </div>
+        </header>
+
+        <section className="panel grid gap-2" aria-label="Scan progress">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span>Scanned {offset(scan.scanned_through_ms)}{scan.scan_end_ms !== null && ` of ${offset(scan.scan_end_ms)}`}</span>
+            {scanning && <button className="action" type="button" disabled={pending} onClick={() => cancel.mutate()}>Stop scan</button>}
+          </div>
+          {scan.scan_end_ms !== null && scan.scan_end_ms > 0 && <progress className="w-full accent-white" aria-label="Scan progress" value={scan.scanned_through_ms} max={scan.scan_end_ms} />}
+          {scan.reason && scan.state !== 'ready' && <p className="text-sm capitalize text-muted">{label(scan.reason)}</p>}
           {scan.gaps.length > 0 && <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
-            {scan.gaps.map((gap) => <li key={`${gap.start_ms}-${gap.end_ms}-${gap.reason}`}>{offset(gap.start_ms)} to {offset(gap.end_ms)} · {label(gap.reason)}</li>)}
+            {scan.gaps.map((gap) => <li key={`${gap.start_ms}-${gap.end_ms}-${gap.reason}`}>Not scanned {offset(gap.start_ms)} to {offset(gap.end_ms)} · {label(gap.reason)}</li>)}
           </ul>}
-          {canCancel && <button className="action justify-self-start" type="button" disabled={pending} onClick={() => cancel.mutate()}>Cancel scan</button>}
           <CommandError error={cancel.error} />
         </section>
-        <section className="panel">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-semibold">Candidate moments</h2>
-            <button className="action primary" type="button" disabled={pending || selected.length === 0} onClick={() => picks.mutate(selected)}>
-              {selected.length > 0 ? `Create clips (${selected.length})` : 'Create clips'}
-            </button>
+
+        <section className="grid gap-3">
+          <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-ground py-3">
+            <div>
+              <h2 className="font-semibold">Moments</h2>
+              <p className="text-sm text-muted">Tick the moments you want. Each becomes a clip if the editor finds a real setup and payoff.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {selectable.length > 1 && <button className="action" type="button" disabled={pending} onClick={() =>
+                setSelection(allSelected ? [] : selectable.map((item) => item.id))}>
+                {allSelected ? 'Clear selection' : 'Select all'}
+              </button>}
+              <button className="action primary" type="button" disabled={pending || selected.length === 0} onClick={() => picks.mutate(selected)}>
+                {picks.isPending ? 'Creating…' : selected.length > 0 ? `Create ${selected.length} clip${selected.length === 1 ? '' : 's'}` : 'Create clips'}
+              </button>
+            </div>
           </div>
           <CommandError error={picks.error} />
-          {scan.candidates.length === 0 && <p className="mt-2 text-muted">No candidates to show.</p>}
-          <ul className="mt-3 divide-y divide-line">
-            {scan.candidates.map((item) => <CandidateRow
-              key={item.id} item={item} result={results.get(item.id)}
-              checked={selected.includes(item.id)} disabled={pending || (!selected.includes(item.id) && selected.length >= maximumPicks)}
+          {scan.candidates.length === 0 && <p className="text-muted">{scanning ? 'Moments appear here as the scan finds them.' : 'No moments to show.'}</p>}
+          {scan.candidates.length > 0 && <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-panel">
+            {scan.candidates.map((item) => <MomentRow
+              key={item.id} item={item} result={results.get(item.id)} checked={selected.includes(item.id)}
+              disabled={pending || (!selected.includes(item.id) && selected.length >= maximumPicks)}
               toggle={() => setSelection(selected.includes(item.id) ? selected.filter((id) => id !== item.id) : [...selected, item.id])}
             />)}
-          </ul>
+          </ul>}
         </section>
       </>}
     </section>
   )
 }
 
-function CandidateRow({ item, result, checked, disabled, toggle }: {
+function MomentRow({ item, result, checked, disabled, toggle }: {
   item: Candidate; result: PickResult | undefined; checked: boolean; disabled: boolean; toggle: () => void;
 }) {
   const start = offset(item.start_ms)
-  const end = offset(item.end_ms)
-  const source = externalUrl(item.preview_url)
+  const preview = externalUrl(item.preview_url)
+  const status = production(item)
   const run = item.run_id ?? result?.run_id
+  const pickProblem = result && item.state === 'available' ? pickLabels[result.status] : undefined
+
   return (
-    <li className="grid gap-2 py-3 text-sm">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <label className="flex items-center gap-2 font-semibold">
-          {item.state === 'available' && <input type="checkbox" checked={checked} disabled={disabled} onChange={toggle} aria-label={`Select moment at ${start}`} />}
-          {start} to {end}
-        </label>
-        {source && <a className="text-ink" href={source} target="_blank" rel="noreferrer">Preview recording</a>}
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 px-4 py-3 text-sm">
+      <div className="pt-0.5">
+        {item.state === 'available'
+          ? <input type="checkbox" className="size-4" checked={checked} disabled={disabled} onChange={toggle} aria-label={`Select moment at ${start}`} />
+          : <span className="status-dot mt-1.5" data-tone={status?.tone ?? 'neutral'} aria-hidden="true" />}
       </div>
-      {item.evidence.summary && <p className="text-muted">{item.evidence.summary}</p>}
-      {result && (result.status !== 'waiting' || !run && item.state !== 'requested') && <p role="status">{pickLabels[result.status] ?? label(result.status)}</p>}
-      {item.state === 'requested' && <p className="text-muted">Waiting for queue capacity</p>}
-      {item.reason && !result && item.state !== 'requested' && <p className="capitalize text-muted">{label(item.reason)}</p>}
-      {run && <div className="flex flex-wrap items-center gap-3">
-        <Link className="text-ink" to={`/runs/${encodeURIComponent(run)}`}>Open run</Link>
-        {item.run && <span className="capitalize text-muted">{label(item.run.state)}{item.run.disposition && ` · ${label(item.run.disposition)}`}</span>}
-        {item.run?.current_revision_id && <Link className="text-ink" to={`/clips/${encodeURIComponent(run)}`}>Review clip</Link>}
-      </div>}
+      <div className="grid gap-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <span className="font-medium">{start} to {offset(item.end_ms)}<span className="ml-2 font-mono text-xs text-muted">{strengthLabel(item.strength)}</span></span>
+          {preview && <a className="text-muted hover:text-ink" href={preview} target="_blank" rel="noreferrer">Preview ↗</a>}
+        </div>
+        {item.evidence.summary && <p className="text-muted">{item.evidence.summary}</p>}
+        {pickProblem && <p className="text-alert" role="status">{pickProblem}</p>}
+        {item.reason && item.state === 'available' && !pickProblem && <p className="capitalize text-muted">{label(item.reason)}</p>}
+        {status && <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span role="status">{status.text}</span>
+          {status.clipReady && run && <Link className="font-semibold text-ink underline-offset-4 hover:underline" to={`/clips/${encodeURIComponent(run)}`}>Watch and review →</Link>}
+          {!status.clipReady && run && <Link className="text-muted hover:text-ink" to={`/runs/${encodeURIComponent(run)}`}>Details</Link>}
+        </div>}
+      </div>
     </li>
   )
 }

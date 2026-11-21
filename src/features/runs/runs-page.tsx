@@ -70,7 +70,7 @@ function RunDetail({ runId }: { runId: string }) {
   const recording = run?.source_metadata.origin?.scan_id
   return (
     <section className="grid gap-4">
-      <Link className="text-ink" to="/runs">Back to runs</Link>
+      <Link className="text-sm text-muted hover:text-ink" to={run?.source_metadata.origin?.scan_id ? `/recordings/${encodeURIComponent(run.source_metadata.origin.scan_id)}` : '/'}>← Back to recording</Link>
       <h1 className="text-3xl font-semibold">{credit?.creator ?? 'Processing run'}</h1>
       {query.isPending && <p role="status">Loading run…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}

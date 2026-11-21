@@ -20,7 +20,7 @@ let rejectImport = true
 const reviews: { id: number; revision_id: number; action: string; created_at: string }[] = []
 const run = {
   id: runId, state: 'succeeded', disposition: 'keep', current_revision_id: 1, created_at: timestamp,
-  source_metadata: { credit: { creator: 'Fixture creator', original_url: url }, video_link: { start_ms: 0, end_ms: 10000, url } },
+  source_metadata: { credit: { creator: 'Fixture creator', original_url: url }, video_link: { start_ms: 0, end_ms: 10000, url }, origin: { scan_id: 'recording-one' } },
   jobs: [{ id: 1, stage: 'assess', status: 'done', attempts: 1, revision: 0 }], invocations: [],
 }
 const artifact = 'b'.repeat(64)
@@ -91,9 +91,9 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
       servedWaiting ||= waiting
       const attachedRun = picked && !waiting ? { run_id: runId, run: { ...run } } : { run_id: null, run: null }
       return json(response, { ...scan, candidates: [
-        { id: 1, start_ms: 1000, end_ms: 10000, evidence: { summary: 'Audio change' }, preview_url: url,
+        { id: 1, start_ms: 1000, end_ms: 10000, anchor_ms: 4000, strength: 12.4, evidence: { summary: 'Audio change' }, preview_url: url,
           state: !picked ? 'available' : waiting ? 'requested' : 'queued', ...attachedRun },
-        { id: 2, start_ms: 30000, end_ms: 45000, evidence: { summary: 'Loud moment' }, preview_url: url,
+        { id: 2, start_ms: 30000, end_ms: 45000, anchor_ms: 36000, strength: 8.1, evidence: { summary: 'Loud moment' }, preview_url: url,
           state: 'available', run_id: null, run: null },
       ] })
     }

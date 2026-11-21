@@ -13,7 +13,7 @@ const scan = z.object({
   creator: maybeText, scanned_through_ms: time, scan_end_ms: time.nullable(),
 })
 const candidate = z.object({
-  id: z.number().int().positive(), start_ms: time, end_ms: time, state: z.string(),
+  id: z.number().int().positive(), start_ms: time, end_ms: time, anchor_ms: time, strength: z.number(), state: z.string(),
   evidence: z.object({ summary: maybeText }), preview_url: maybeText, reason: maybeText,
   run_id: identifier.nullable(),
   run: z.object({ state: z.string(), disposition: maybeText, current_revision_id: z.number().nullable() }).nullable(),

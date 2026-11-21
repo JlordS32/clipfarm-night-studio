@@ -1,6 +1,6 @@
 # ClipFarm Night Studio
 
-A local owner dashboard for clip review, recording imports and scans, and live capture controls.
+A local owner app for finding moments in recordings and reviewing the clips made from them.
 
 ## Run on Windows
 
@@ -16,12 +16,13 @@ Open [Night Studio](http://127.0.0.1:4173) and enter the one-time code printed i
 
 Use `npm run dev` for Vite hot reload at [the development address](http://127.0.0.1:5173). The development gateway uses the configured token server-side and defaults to read-only. Set `CLIPFARM_DEV_COMMANDS=1` when testing commands with an isolated backend on a trusted machine. Use the built app and its sign-in step for normal operation.
 
-| Workflow | Required backend processes |
+Night Studio currently focuses on the core loop: paste a recording link, pick moments, review the clips.
+
+| Step | Required backend processes |
 | --- | --- |
-| Browse and review existing renders | API, PostgreSQL, and accessible artifact storage |
-| Clip a known time range | API and processing worker. Editorial must be enabled for model-assisted render stages. |
-| Find moments and create clips | API and scanner. Selected moments need the processing worker to produce renders. |
-| Monitor watches and control capture | API and enabled live services. The observer and recorder report progress independently. |
+| Find moments in a recording | API (`clipfarm start`) and scanner (`clipfarm scanner`) |
+| Turn picked moments into clips | Processing worker (`clipfarm worker`) with editorial enabled |
+| Watch and review clips | API, PostgreSQL and accessible artifact storage |
 
 The UI accepts an available model identifier supplied by the owner. A change request records a review decision. Run recovery depends on the backend's stage budget and account state.
 
