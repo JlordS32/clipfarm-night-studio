@@ -108,6 +108,7 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
     }
     case '/v1/watches': return json(response, extraWatch ? [watch, extraWatch] : [watch])
     case '/v1/settings': return json(response, { operational, environment })
+    case '/v1/processes': return json(response, { processes: [], scanners_online: 1, workers_online: createdScan ? 0 : 1 })
     case '/v1/live/status': return json(response, {
       capacity: { recorder_slots: 1, node_slots: 1 }, capture_policy: { segment_seconds: 15 },
       observer: { active: true, updated_at: timestamp }, chat_capability: 'unavailable',

@@ -1,0 +1,21 @@
+import { useQuery } from '@tanstack/react-query'
+import { processesQuery } from './api'
+
+// Without a scanner or worker, requests are accepted but sit queued; say so instead of waiting silently.
+export function ProcessBanner() {
+  const { data } = useQuery(processesQuery)
+  if (!data) return null
+  const missing = [
+    data.scanners_online === 0 && 'scanner (new scans stay queued)',
+    data.workers_online === 0 && 'worker (picked moments are not turned into clips)',
+  ].filter(Boolean)
+  if (missing.length === 0) return null
+  return (
+    <div role="alert" className="border-b border-status-wait/40 bg-status-wait/10">
+      <p className="mx-auto max-w-7xl px-4 py-2 text-sm sm:px-8">
+        <span className="font-semibold text-status-wait">Not running:</span> {missing.join(' and ')}.
+        Start the backend with <code className="font-mono">clipfarm start</code>.
+      </p>
+    </div>
+  )
+}

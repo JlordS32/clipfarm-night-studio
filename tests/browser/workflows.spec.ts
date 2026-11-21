@@ -13,6 +13,7 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await expect(navigation.getByRole('link')).toHaveText(['Find moments', 'Clips', 'Settings'])
   await expect(page.getByRole('heading', { name: 'Find moments' })).toBeVisible()
   await expect(page.getByText('No recordings yet.', { exact: false })).toBeVisible()
+  await expect(page.getByText('Not running:')).toHaveCount(0)
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(9, 9, 11)')
 
   await page.getByLabel('Recording link').fill('https://youtu.be/iatsOnNoLiI')
@@ -21,6 +22,7 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await page.getByRole('button', { name: 'Find moments' }).click()
   await expect(page).toHaveURL(/\/recordings\/recording-one$/)
   await expect(page.getByText('Partial coverage', { exact: false })).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: 'Not running:' })).toContainText('worker (picked moments are not turned into clips)', { timeout: 15_000 })
   await expect(page.getByText('Not scanned 00:01:00 to 00:01:30', { exact: false })).toBeVisible()
   await expect(page.getByText('+12.4 dB').first()).toBeVisible()
   const player = page.locator('iframe[title^="Moment"]')

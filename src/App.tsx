@@ -3,6 +3,7 @@ import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-
 import { ClipLibrary, ClipPlayback } from './features/clips'
 import { RunDetailPage } from './features/runs'
 import { RecordingPage, RecordingsPage } from './features/recordings'
+import { ProcessBanner } from './features/processes'
 import { SettingsPage } from './features/settings'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -33,6 +34,7 @@ function Workspace() {
           </nav>
         </div>
       </header>
+      <ProcessBanner />
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-8" key={pathname}>
         <Routes>
           <Route index element={<RecordingsPage />} />
