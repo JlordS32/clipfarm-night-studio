@@ -12,6 +12,7 @@ const timestamp = '2026-11-21T00:00:00+00:00'
 const runId = 'sample-run'
 const url = 'https://www.youtube.com/watch?v=iatsOnNoLiI'
 const media = readFileSync(new URL('./fixture.mp4', import.meta.url))
+const still = readFileSync(new URL('./fixture.jpg', import.meta.url))
 let revision = 1
 let revisionConflict = true
 let importKey: string | undefined
@@ -23,6 +24,7 @@ const run = {
   jobs: [{ id: 1, stage: 'assess', status: 'done', attempts: 1, revision: 0 }], invocations: [],
 }
 const artifact = 'b'.repeat(64)
+const stillArtifact = 'c'.repeat(64)
 const scan = {
   id: 'recording-one', state: 'partial', url, model: 'fixture-model', creator: 'Fixture recording',
   reason: 'coverage_gaps', scanned_through_ms: 60000, scan_end_ms: 90000, candidate_count: 2,
@@ -63,16 +65,25 @@ function artifactResponse(request: IncomingMessage, response: ServerResponse) {
 
 async function reads(path: string, request: IncomingMessage, response: ServerResponse) {
   switch (path) {
-    case '/v1/clips': return json(response, [{ ...run, run_id: runId, current_revision_id: revision, approved_revision_id: null }])
+    case '/v1/clips': return json(response, [
+      { ...run, run_id: runId, current_revision_id: revision, approved_revision_id: null, artifact_id: artifact,
+        decision: { title: 'Fixture clip', layout: 'react' }, technical: { duration_ms: 8000 } },
+      { ...run, run_id: 'fixture-still', current_revision_id: 3, approved_revision_id: 3, artifact_id: stillArtifact,
+        decision: { title: 'Fixture still', layout: 'fill' } },
+    ])
+    case '/v1/clips/fixture-still': return json(response, {
+      state: 'succeeded', current_revision_id: 3, approved_revision_id: 3, reviews: [],
+      revisions: [{ id: 3, revision: 0, artifact_id: stillArtifact }],
+    })
     case '/v1/clips/sample-run': return json(response, {
       state: 'succeeded', current_revision_id: revision, approved_revision_id: null, reviews,
       revisions: Array.from({ length: revision }, (_, index) => ({
         id: index + 1, revision: index, artifact_id: artifact, decision: { title: 'Fixture clip', disposition: 'keep' },
       })),
     })
-    case '/v1/jobs': return json(response, [run])
+    case '/v1/jobs': return json(response, [{ ...run, id: 'fixture-running', state: 'running' }, run])
     case '/v1/jobs/sample-run': return json(response, run)
-    case '/v1/agent/status': return json(response, { state: 'ready', active_invocations: 0, editorial_enabled: true })
+    case '/v1/agent/status': return json(response, { state: 'waiting_quota', active_invocations: 0, editorial_enabled: true })
     case '/v1/events': return json(response, [{ id: 1, run_id: runId, kind: 'run_created', created_at: timestamp }])
     case '/v1/scans': return json(response, createdScan ? [scan] : [])
     case '/v1/scans/recording-one': {
@@ -94,7 +105,9 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
         state: watch.enabled ? 'recording' : 'draining', capture: { segments: { count: 1, bytes: media.length, latest_ms: 15000 } },
         detector: { epoch: 0, through_ms: 14000, last_issue: null } }],
     })
-    default: return path === `/v1/artifacts/${artifact}` ? artifactResponse(request, response) : json(response, {}, 404)
+    case `/v1/artifacts/${artifact}`: return artifactResponse(request, response)
+    case `/v1/artifacts/${stillArtifact}`: return response.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': still.length }).end(still)
+    default: return json(response, {}, 404)
   }
 }
 

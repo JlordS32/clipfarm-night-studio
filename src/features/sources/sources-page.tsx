@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router'
 import { ApiError } from '../../shared/api'
 import { CommandError, ReadError } from '../../shared/feedback'
 import { dateLabel, externalUrl, label, offset } from '../../shared/presentation'
+import { DrillDown, Metric } from '../../shared/telemetry'
 import { changeWatch, liveQuery, watchesQuery, type CaptureSession, type Watch, type WatchScope } from './api'
 import { WatchForm } from './watch-form'
 
@@ -17,14 +17,40 @@ const newWatch = 'new'
 
 export function CaptureOverview() {
   const query = useQuery(liveQuery)
-  const active = query.data?.sessions.filter((session) => recordingStates.has(session.state))
+  const recording = query.data?.sessions.filter((session) => session.state === 'recording').length ?? 0
+  const draining = query.data?.sessions.filter((session) => session.state === 'draining').length ?? 0
+  const value = query.isPending ? 'Checking…' : query.isError ? 'Unavailable' :
+    recording ? 'Recording' : draining ? 'Wrapping up' : 'Idle'
+  const detail = query.isSuccess && recording ? `${recording} live session${recording === 1 ? '' : 's'}` : undefined
+  return <Metric title="Capture session" value={value} detail={detail} tone={query.isSuccess && recording ? 'live' : undefined} to="/sources#service-health" link="Service health" />
+}
+
+function feedStatus(watch: Watch) {
+  if (watch.stale) {
+    if (!watch.last_success_at) return 'Awaiting first check'
+    return watch.observed_state === 'live' ? 'Last seen live · status out of date' : 'Status out of date'
+  }
+  if (watch.observed_state === 'live') return 'Live'
+  if (watch.observed_state === 'offline') return 'Offline'
+  return 'Unknown'
+}
+
+export function SourceMonitor() {
+  const query = useQuery(watchesQuery)
+  const watch = query.data?.find((item) => !item.stale && item.observed_state === 'live') ?? query.data?.[0]
   return (
     <section className="panel">
-      <h2 className="font-semibold">Capture session</h2>
-      {query.isPending && <p className="text-muted" role="status">Loading capture…</p>}
-      {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
-      {query.data && <p className="mt-2 text-sm text-cyan">{active?.length || 'No'} active {active?.length === 1 ? 'session' : 'sessions'}</p>}
-      <Link className="mt-2 inline-block text-sm text-violet" to="/sources">Open source monitor</Link>
+      <div className="flex items-baseline justify-between gap-3"><h2 className="font-semibold">Source monitor</h2><DrillDown to="/sources">Sources</DrillDown></div>
+      {query.isPending && <p className="mt-2 text-sm text-muted" role="status">Checking sources…</p>}
+      {query.isError && <p className="mt-2 text-sm text-muted">Sources unavailable.</p>}
+      {query.isSuccess && !watch && <p className="mt-2 text-sm text-muted">No watched sources.</p>}
+      {watch && !query.isError && <>
+        <p className="mt-3 text-sm font-medium">{watch.config.creator}</p>
+        <dl className="mt-2 space-y-1.5 text-xs">
+          <div className="flex justify-between gap-3"><dt className="text-muted">Feed status</dt><dd className="text-right">{feedStatus(watch)}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="text-muted">Auto-clipping</dt><dd>{watch.candidate_enabled ? 'On' : 'Off'}</dd></div>
+        </dl>
+      </>}
     </section>
   )
 }
@@ -40,7 +66,7 @@ export function SourcesPage() {
         <h1 className="text-3xl font-semibold tracking-tight">Sources</h1>
         <button className="action primary" type="button" onClick={() => setEditing(newWatch)} disabled={!!editing}>Add watch</button>
       </div>
-      <div className="panel">
+      <div className="panel" id="service-health">
         <h2 className="font-semibold">Service health</h2>
         {live.isPending && <p className="mt-2 text-muted" role="status">Loading live status…</p>}
         {live.isError && <ReadError error={live.error} retry={() => void live.refetch()} />}
@@ -88,7 +114,8 @@ function WatchCard({ watch, session, observedAt, segmentSeconds, edit, editing }
         <button className="action" type="button" onClick={edit} disabled={editing || command.isPending}>Edit watch</button>
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-        <dt className="text-muted">Provider</dt><dd className="capitalize">{label(watch.observed_state)} · {watch.stale ? 'Stale observation' : 'Fresh observation'}</dd>
+        <dt className="text-muted">Feed status</dt><dd>{feedStatus(watch)}</dd>
+        <dt className="text-muted">Auto-clipping</dt><dd>{watch.candidate_enabled ? 'On' : 'Off'}</dd>
         <dt className="text-muted">Last provider success</dt><dd>{dateLabel(watch.last_success_at)}</dd>
         <dt className="text-muted">Capture intent</dt><dd className="capitalize">{watch.capture_intent ? 'Requested' : 'Inactive'}{watch.intent_reason && ` · ${label(watch.intent_reason)}`}</dd>
         <dt className="text-muted">Recorder</dt><dd className="capitalize">{session ? label(session.state) : 'No session'}{session?.reason && ` · ${label(session.reason)}`}</dd>
@@ -99,7 +126,7 @@ function WatchCard({ watch, session, observedAt, segmentSeconds, edit, editing }
         <button className="action" type="button" disabled={editing || command.isPending} onClick={() => command.mutate({ scope: 'candidates', enabled: !watch.candidate_enabled })}>{watch.candidate_enabled ? 'Pause candidates' : 'Resume candidates'}</button>
         {source && <a className="action" href={source} target="_blank" rel="noreferrer">Open source</a>}
       </div>
-      {session?.state === 'draining' && <p className="text-sm text-cyan">Capture is draining. The recorder will stop after draining completes.</p>}
+      {session?.state === 'draining' && <p className="text-sm text-muted">Capture is draining. The recorder will stop after draining completes.</p>}
       <CommandError error={command.error} />
     </article>
   )

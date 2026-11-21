@@ -1,15 +1,17 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ground: #0a0a11;
-  --color-panel: #10101a;
-  --color-studio: #100d1b;
-  --color-line: #393446;
-  --color-ink: #f4f2fc;
-  --color-muted: #acaaba;
-  --color-violet: #bd9bff;
-  --color-cyan: #79efe1;
-  --color-alert: #ffa8ac;
+  --color-ground: #09090b;
+  --color-panel: #141416;
+  --color-line: #222225;
+  --color-line-hover: #52525b;
+  --color-ink: #fafafa;
+  --color-muted: #a1a1aa;
+  --color-primary-hover: #e4e4e7;
+  --color-status-live: #10b981;
+  --color-status-wait: #f59e0b;
+  --color-status-active: #3b82f6;
+  --color-alert: #fda4af;
   --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", Consolas, monospace;
 }
@@ -19,19 +21,24 @@
     min-height: 100vh;
     background: var(--color-ground);
     color: var(--color-ink);
+    font-variant-numeric: tabular-nums;
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-cyan);
+    outline: 2px solid var(--color-primary-hover);
     outline-offset: 3px;
   }
 }
 
 @layer components {
   .panel { @apply rounded-lg border border-line bg-panel p-4; }
-  .action { @apply inline-flex min-h-10 items-center rounded-md border border-line px-3 py-2 text-sm font-semibold text-violet hover:border-violet disabled:cursor-not-allowed disabled:opacity-50; }
-  .primary { @apply border-violet bg-violet text-ground; }
+  .action { @apply inline-flex min-h-10 items-center gap-2 rounded-md border border-line px-3 py-2 text-sm font-medium text-ink hover:border-line-hover disabled:cursor-not-allowed disabled:opacity-50; }
+  .primary { @apply border-transparent bg-white text-ground hover:border-transparent hover:bg-primary-hover; }
   .field { @apply mt-1 block w-full rounded-md border border-line bg-ground px-3 py-2 text-ink; }
+  .status-dot { @apply inline-block size-1.5 shrink-0 rounded-full bg-muted; }
+  .status-dot[data-tone="live"] { background: var(--color-status-live); }
+  .status-dot[data-tone="wait"] { background: var(--color-status-wait); }
+  .status-dot[data-tone="active"] { background: var(--color-status-active); }
   .brand-mark {
     position: relative;
     width: 1.5rem;
@@ -43,12 +50,12 @@
     content: "";
     position: absolute;
     inset: 0 5px 5px 0;
-    border: 2px solid var(--color-violet);
+    border: 2px solid var(--color-muted);
     border-radius: 3px;
   }
 
   .brand-mark::after {
     inset: 5px 0 0 5px;
-    border-color: var(--color-cyan);
+    border-color: var(--color-ink);
   }
 }

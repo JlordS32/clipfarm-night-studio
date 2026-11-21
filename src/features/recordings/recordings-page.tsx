@@ -68,7 +68,7 @@ export function RecordingsPage() {
         {query.isSuccess && query.data.length === 0 && <p className="mt-2 text-muted">No recording scans yet.</p>}
         <ul className="divide-y divide-line">
           {query.data?.map((scan) => <li key={scan.id}>
-            <Link className="block py-3 hover:text-violet" to={`/recordings/${encodeURIComponent(scan.id)}`}>
+            <Link className="block py-3 hover:text-white" to={`/recordings/${encodeURIComponent(scan.id)}`}>
               <span className="block truncate">{scan.creator ?? scan.url}</span>
               <span className="text-sm text-muted">{scanLabels[scan.state] ?? label(scan.state)} · {scan.candidate_count} candidates</span>
             </Link>
@@ -116,13 +116,13 @@ function RecordingDetail({ scanId }: { scanId: string }) {
 
   return (
     <section className="grid gap-4">
-      <Link className="text-violet" to="/recordings">Back to recordings</Link>
+      <Link className="text-ink" to="/recordings">Back to recordings</Link>
       <h1 className="text-3xl font-semibold tracking-tight">{scan?.creator ?? 'Recording scan'}</h1>
       {query.isPending && <p role="status">Loading scan…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
       {scan && <>
         <section className="panel grid gap-3" aria-label="Scan coverage">
-          <p className="text-lg font-semibold text-cyan">{scanLabels[scan.state] ?? label(scan.state)}</p>
+          <p className="text-lg font-semibold text-muted">{scanLabels[scan.state] ?? label(scan.state)}</p>
           {scan.reason && <p className="capitalize text-muted">{label(scan.reason)}</p>}
           <p>Scanned through {offset(scan.scanned_through_ms)}{scan.scan_end_ms !== null && ` of ${offset(scan.scan_end_ms)}`}</p>
           {scan.scan_end_ms !== null && scan.scan_end_ms > 0 && <progress className="w-full accent-violet" aria-label="Scan progress" value={scan.scanned_through_ms} max={scan.scan_end_ms} />}
@@ -169,16 +169,16 @@ function CandidateRow({ item, result, checked, disabled, toggle }: {
           {item.state === 'available' && <input type="checkbox" checked={checked} disabled={disabled} onChange={toggle} aria-label={`Select moment at ${start}`} />}
           {start} to {end}
         </label>
-        {source && <a className="text-violet" href={source} target="_blank" rel="noreferrer">Preview recording</a>}
+        {source && <a className="text-ink" href={source} target="_blank" rel="noreferrer">Preview recording</a>}
       </div>
       {item.evidence.summary && <p className="text-muted">{item.evidence.summary}</p>}
       {result && (result.status !== 'waiting' || !run && item.state !== 'requested') && <p role="status">{pickLabels[result.status] ?? label(result.status)}</p>}
-      {item.state === 'requested' && <p className="text-cyan">Waiting for queue capacity</p>}
+      {item.state === 'requested' && <p className="text-muted">Waiting for queue capacity</p>}
       {item.reason && !result && item.state !== 'requested' && <p className="capitalize text-muted">{label(item.reason)}</p>}
       {run && <div className="flex flex-wrap items-center gap-3">
-        <Link className="text-violet" to={`/runs/${encodeURIComponent(run)}`}>Open run</Link>
+        <Link className="text-ink" to={`/runs/${encodeURIComponent(run)}`}>Open run</Link>
         {item.run && <span className="capitalize text-muted">{label(item.run.state)}{item.run.disposition && ` · ${label(item.run.disposition)}`}</span>}
-        {item.run?.current_revision_id && <Link className="text-violet" to={`/clips/${encodeURIComponent(run)}`}>Review clip</Link>}
+        {item.run?.current_revision_id && <Link className="text-ink" to={`/clips/${encodeURIComponent(run)}`}>Review clip</Link>}
       </div>}
     </li>
   )

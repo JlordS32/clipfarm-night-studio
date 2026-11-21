@@ -62,7 +62,7 @@ export function WatchForm({ watch, close }: { watch?: Watch; close: () => void }
       </div>
       <label>Allowed categories, one per line<textarea className="field min-h-20" name="allowed_categories" defaultValue={watch?.config.allowed_categories.join('\n')} /></label>
       <details>
-        <summary className="cursor-pointer text-violet">Observation settings</summary>
+        <summary className="cursor-pointer text-ink">Observation settings</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {tuningKeys.map((key) => <label key={key}>{watchTuning[key].label}<input className="field" name={key} type="number" required
             min={watchTuning[key].min} max={watchTuning[key].max} defaultValue={watch?.config[key] ?? watchTuning[key].value} /></label>)}

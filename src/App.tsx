@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router'
 import { ClipLibrary, ClipPlayback, ReviewQueue } from './features/clips'
-import { AccountPanel, ActivityPanel, RunDetailPage, RunsPage } from './features/runs'
+import { AccountPanel, ActiveRunsOverview, ActivityPanel, RunDetailPage, RunsPage } from './features/runs'
 import { RecordingPage, RecordingsPage } from './features/recordings'
-import { CaptureOverview, SourcesPage } from './features/sources'
+import { CaptureOverview, SourceMonitor, SourcesPage } from './features/sources'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 const workspaceLinks = [
@@ -17,10 +17,12 @@ const workspaceLinks = [
 function Overview() {
   return <>
     <ReviewQueue />
-    <div className="mt-4 grid gap-3 sm:grid-cols-2"><CaptureOverview /><AccountPanel compact /></div>
+    <section className="mt-2 grid divide-y divide-zinc-800/80 sm:grid-cols-3 sm:divide-x sm:divide-y-0" aria-label="Production status">
+      <CaptureOverview /><AccountPanel compact /><ActiveRunsOverview />
+    </section>
     <div className="grid gap-x-6 lg:grid-cols-[minmax(0,3fr)_minmax(15rem,1fr)]">
       <ClipLibrary />
-      <div className="mt-7"><ActivityPanel compact /></div>
+      <aside className="mt-7 space-y-4" aria-label="Workspace activity"><ActivityPanel compact /><SourceMonitor /></aside>
     </div>
   </>
 }
@@ -36,7 +38,7 @@ function Workspace() {
             ClipFarm <span className="border-l border-line pl-3 text-sm font-normal text-muted">Night Studio</span>
           </Link>
           <nav aria-label="Workspace" className="flex flex-wrap gap-x-4 sm:gap-x-5">
-            {workspaceLinks.map(({ path, label }) => <NavLink end={path === '/'} key={path} to={path} className="inline-flex min-h-12 items-center border-b-2 border-transparent text-sm text-muted aria-[current=page]:border-violet aria-[current=page]:text-ink">{label}</NavLink>)}
+            {workspaceLinks.map(({ path, label }) => <NavLink end={path === '/'} key={path} to={path} className="inline-flex min-h-12 items-center border-b-2 border-transparent text-sm text-muted aria-[current=page]:border-line-hover aria-[current=page]:text-ink">{label}</NavLink>)}
           </nav>
         </div>
       </header>
@@ -50,7 +52,7 @@ function Workspace() {
           <Route path="recordings" element={<RecordingsPage />} />
           <Route path="recordings/:scanId" element={<RecordingPage />} />
           <Route path="sources" element={<SourcesPage />} />
-          <Route path="*" element={<p>This page is unavailable. <Link className="text-violet underline" to="/">Return to overview</Link>.</p>} />
+          <Route path="*" element={<p>This page is unavailable. <Link className="text-ink underline" to="/">Return to overview</Link>.</p>} />
         </Routes>
       </main>
     </>

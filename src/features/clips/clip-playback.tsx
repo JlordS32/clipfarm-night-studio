@@ -6,6 +6,7 @@ import { CommandError, ReadError } from '../../shared/feedback'
 import { dateLabel, externalUrl, label } from '../../shared/presentation'
 import { runQuery } from '../runs'
 import { artifactUrl, clipCompleteState, clipQuery, reviewClip, type ClipDetail, type ReviewAction } from './api'
+import { revisionNumber } from './presentation'
 
 const reviewLabels: Record<ReviewAction, string> = {
   approve: 'Approve',
@@ -24,7 +25,7 @@ function ClipPage({ runId }: { runId: string }) {
   const query = useQuery(clipQuery(runId))
   return (
     <section aria-labelledby="clip-heading">
-      <Link className="text-sm font-semibold text-violet" to="/clips">Back to clips</Link>
+      <Link className="text-sm font-semibold text-ink" to="/clips">Back to clips</Link>
       <h1 id="clip-heading" className="my-4 text-3xl font-semibold tracking-tight">Clip review</h1>
       {query.isPending && <p role="status" className="text-muted">Loading revision…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
@@ -70,26 +71,26 @@ function ClipInspector({ clip, runId, refresh }: { clip: ClipDetail; runId: stri
         <div>
           <h2 className="text-xl font-semibold">{revision?.decision?.title || 'Rendered clip'}</h2>
           {credit?.creator && <p className="mt-1 text-sm text-muted">{credit.creator}</p>}
-          {source && <a className="mt-1 inline-block text-sm text-violet" href={source} target="_blank" rel="noreferrer">Open original source</a>}
+          {source && <a className="mt-1 inline-block text-sm text-ink" href={source} target="_blank" rel="noreferrer">Open original source</a>}
         </div>
         <label className="text-sm">Opened revision<select className="field" value={opened} disabled={decision.isPending} onChange={(event) => {
           setLoadedRevision(undefined)
           setOpened(Number(event.target.value))
           decision.reset()
         }}>
-          {clip.revisions.map((item) => <option key={item.id} value={item.id}>Revision {item.revision}{item.id === clip.current_revision_id ? ' (current)' : ''}</option>)}
+          {clip.revisions.map((item) => <option key={item.id} value={item.id}>Revision {revisionNumber(item.revision)}{item.id === clip.current_revision_id ? ' (current)' : ''}</option>)}
         </select></label>
-        {!current && <div className="rounded-md border border-violet p-3 text-sm" role="status">
+        {!current && <div className="rounded-md border border-line-hover p-3 text-sm" role="status">
           <p>The opened revision is older than the current render.</p>
-          <button type="button" className="mt-2 font-semibold text-violet" onClick={() => {
+          <button type="button" className="mt-2 font-semibold text-ink" onClick={() => {
             setLoadedRevision(undefined)
             setOpened(clip.current_revision_id)
             decision.reset()
           }}>Open current revision</button>
         </div>}
-        {revision?.decision && <div><h3 className="font-semibold">Editorial decision</h3><p className="text-sm capitalize text-cyan">{label(revision.decision.disposition)}{revision.decision.layout && ` · ${label(revision.decision.layout)}`}</p><p className="text-sm text-muted">{revision.decision.reason}</p></div>}
-        {revision?.assessment && <div><h3 className="font-semibold">Assessment</h3><p className="text-sm capitalize text-cyan">{label(revision.assessment.outcome)}</p><p className="text-sm text-muted">{revision.assessment.reason}</p></div>}
-        {revision?.technical && <details><summary className="cursor-pointer text-sm text-violet">Technical checks</summary><pre className="mt-2 whitespace-pre-wrap wrap-anywhere text-xs text-muted">{JSON.stringify(revision.technical, null, 2)}</pre></details>}
+        {revision?.decision && <div><h3 className="font-semibold">Editorial decision</h3><p className="text-sm capitalize text-muted">{label(revision.decision.disposition)}{revision.decision.layout && ` · ${label(revision.decision.layout)}`}</p><p className="text-sm text-muted">{revision.decision.reason}</p></div>}
+        {revision?.assessment && <div><h3 className="font-semibold">Assessment</h3><p className="text-sm capitalize text-muted">{label(revision.assessment.outcome)}</p><p className="text-sm text-muted">{revision.assessment.reason}</p></div>}
+        {revision?.technical && <details><summary className="cursor-pointer text-sm text-ink">Technical checks</summary><pre className="mt-2 whitespace-pre-wrap wrap-anywhere text-xs text-muted">{JSON.stringify(revision.technical, null, 2)}</pre></details>}
         {clip.state !== clipCompleteState && <p className="text-sm text-muted">Review opens after the run completes assessment.</p>}
         <div className="flex flex-wrap gap-2" aria-label="Owner decision">
           {(Object.keys(reviewLabels) as ReviewAction[]).map((action) => <button
@@ -98,7 +99,7 @@ function ClipInspector({ clip, runId, refresh }: { clip: ClipDetail; runId: stri
             onClick={() => decision.mutate(action)}
           >{reviewLabels[action]}</button>)}
         </div>
-        {decision.isSuccess && <p role="status" className="text-cyan">Decision saved.</p>}
+        {decision.isSuccess && <p role="status" className="text-muted">Decision saved.</p>}
         {decision.error instanceof ApiError && decision.error.status === conflicts
           ? <p role="alert" className="text-alert">The backend rejected the decision. Check the current revision and run state before reviewing again.</p>
           : <CommandError error={decision.error} />}
@@ -107,10 +108,13 @@ function ClipInspector({ clip, runId, refresh }: { clip: ClipDetail; runId: stri
         }}>Refresh history before trying again</button>}
         <div><h3 className="font-semibold">Review history</h3>
           <ol className="mt-2 divide-y divide-line">
-            {clip.reviews.toReversed().map((entry) => <li className="py-2 text-sm" key={entry.id}>
-              {reviewLabels[entry.action as ReviewAction] ?? entry.action} · Revision {clip.revisions.find((item) => item.id === entry.revision_id)?.revision ?? entry.revision_id}
-              <span className="block text-xs text-muted">{dateLabel(entry.created_at)}</span>
-            </li>)}
+            {clip.reviews.toReversed().map((entry) => {
+              const reviewedRevision = clip.revisions.find((item) => item.id === entry.revision_id)
+              return <li className="py-2 text-sm" key={entry.id}>
+                {reviewLabels[entry.action as ReviewAction] ?? entry.action} · {reviewedRevision ? `Revision ${revisionNumber(reviewedRevision.revision)}` : `Revision ID ${entry.revision_id}`}
+                <span className="block text-xs text-muted">{dateLabel(entry.created_at)}</span>
+              </li>
+            })}
           </ol>
           {clip.reviews.length === 0 && <p className="mt-2 text-sm text-muted">No owner decisions yet.</p>}
         </div>
@@ -120,16 +124,18 @@ function ClipInspector({ clip, runId, refresh }: { clip: ClipDetail; runId: stri
 }
 
 function ClipVideo({ id, onReady }: { id: string; onReady: (ready: boolean) => void }) {
-  const [failed, setFailed] = useState(false)
+  const [format, setFormat] = useState<'video' | 'image' | 'unavailable'>('video')
   const [attempt, setAttempt] = useState(0)
   return (
     <figure className="grid min-h-64 place-content-center bg-ground p-4">
-      <video key={attempt} className="max-h-[65dvh] max-w-full" aria-label="Opened clip render" src={artifactUrl(id)} controls playsInline preload="metadata"
-        onLoadedMetadata={() => onReady(true)} onError={() => { setFailed(true); onReady(false) }} />
-      {failed && <figcaption className="mt-3 text-center text-sm" role="alert">
+      {format === 'video' && <video key={attempt} className="max-h-[65dvh] max-w-full" aria-label="Opened clip render" src={artifactUrl(id)} controls playsInline preload="metadata"
+        onLoadedMetadata={() => onReady(true)} onError={() => { setFormat('image'); onReady(false) }} />}
+      {format === 'image' && <img className="max-h-[65dvh] max-w-full object-contain" src={artifactUrl(id)} alt="Opened still frame"
+        onError={() => setFormat('unavailable')} />}
+      {format === 'unavailable' && <figcaption className="mt-3 text-center text-sm" role="alert">
         <p>The render could not be played. It may no longer be in storage.</p>
-        <button className="mt-2 font-semibold text-violet" type="button" onClick={() => {
-          setFailed(false)
+        <button className="mt-2 font-semibold text-ink" type="button" onClick={() => {
+          setFormat('video')
           setAttempt((value) => value + 1)
         }}>Retry playback</button>
       </figcaption>}

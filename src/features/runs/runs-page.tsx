@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../shared/api'
 import { CommandError, ReadError } from '../../shared/feedback'
 import { dateLabel, externalUrl, label, offset } from '../../shared/presentation'
+import { Metric } from '../../shared/telemetry'
 import { accountQuery, activityQuery, busyStates, changeRun, resumableStates, resumeAccount, retryStates, runPages, runQuery } from './api'
 import { ImportForm } from './import-form'
 
@@ -25,9 +26,9 @@ export function RunsPage() {
         <ul className="mt-2 divide-y divide-line">
           {rows.map((run) => (
             <li key={run.id}>
-              <Link className="grid gap-1 py-3 sm:grid-cols-[1fr_auto_auto] sm:gap-5 hover:text-violet" to={`/runs/${encodeURIComponent(run.id)}`}>
+              <Link className="grid gap-1 py-3 sm:grid-cols-[1fr_auto_auto] sm:gap-5 hover:text-white" to={`/runs/${encodeURIComponent(run.id)}`}>
                 <span className="min-w-0 truncate">{run.source_metadata.credit?.creator ?? run.id}</span>
-                <span className="capitalize text-cyan">{label(run.state)}</span>
+                <span className="capitalize text-muted">{label(run.state)}</span>
                 <span className="text-sm text-muted">{dateLabel(run.created_at)}</span>
               </Link>
             </li>
@@ -69,14 +70,14 @@ function RunDetail({ runId }: { runId: string }) {
   const recording = run?.source_metadata.origin?.scan_id
   return (
     <section className="grid gap-4">
-      <Link className="text-violet" to="/runs">Back to runs</Link>
+      <Link className="text-ink" to="/runs">Back to runs</Link>
       <h1 className="text-3xl font-semibold">{credit?.creator ?? 'Processing run'}</h1>
       {query.isPending && <p role="status">Loading run…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
       {run && <div className="panel grid gap-3">
         <p className="wrap-anywhere font-mono text-xs text-muted">{run.id}</p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-          <dt>Status</dt><dd className="capitalize text-cyan">{label(run.state)}</dd>
+          <dt>Status</dt><dd className="capitalize text-muted">{label(run.state)}</dd>
           <dt>Disposition</dt><dd className="capitalize">{label(run.disposition)}</dd>
           <dt>Created</dt><dd>{dateLabel(run.created_at)}</dd>
           {window && <><dt>Requested range</dt><dd>{offset(window.start_ms ?? 0)} to {window.end_ms == null ? 'automatic end' : offset(window.end_ms)}</dd></>}
@@ -103,6 +104,24 @@ function RunDetail({ runId }: { runId: string }) {
   )
 }
 
+const accountLabels: Record<string, string> = {
+  ready: 'Ready',
+  waiting_quota: 'Waiting on quota',
+  auth_required: 'Sign-in needed',
+  blocked: 'Needs attention',
+}
+
+export function ActiveRunsOverview() {
+  const query = useInfiniteQuery(runPages)
+  const recent = [...new Map(query.data?.pages.flat().map((run) => [run.id, run])).values()]
+  const running = recent.filter((run) => run.state === 'running').length
+  const queued = recent.filter((run) => run.state === 'queued').length
+  const value = query.isPending ? 'Checking…' : query.isError ? 'Unavailable' :
+    running ? `${running} running` : queued ? `${queued} queued` : query.hasNextPage ? 'None in recent runs' : 'No active runs'
+  const detail = query.isError ? undefined : running && queued ? `${queued} queued` : query.hasNextPage && (running || queued) ? 'Recent runs' : undefined
+  return <Metric title="Active runs" value={value} detail={detail} tone={query.isSuccess && running ? 'active' : undefined} to="/runs" link="View runs" />
+}
+
 export function AccountPanel({ compact = false }: { compact?: boolean }) {
   const cache = useQueryClient()
   const account = useQuery(accountQuery)
@@ -118,17 +137,25 @@ export function AccountPanel({ compact = false }: { compact?: boolean }) {
       cache.invalidateQueries({ queryKey: ['activity'] }),
     ]),
   })
+  const state = account.data?.state
+  const status = state ? accountLabels[state] ?? label(state) : 'Unavailable'
+  if (compact) return <Metric title="AI Editor"
+    value={account.isPending ? 'Checking…' : account.isError ? 'Unavailable' : account.data?.editorial_enabled === false ? 'Off' : status}
+    detail={account.isSuccess && account.data.editorial_enabled === false && state !== 'ready' ? status : undefined}
+    tone={account.isSuccess && state === 'waiting_quota' && account.data.editorial_enabled ? 'wait' : undefined}
+    link="Account & recovery" to="/runs#account-recovery" />
+
   return (
-    <section className="panel" aria-label="Editorial worker">
-      <h2 className="font-semibold">Editorial worker</h2>
+    <section className="panel" id="account-recovery" aria-label="AI Editor">
+      <h2 className="font-semibold">AI Editor</h2>
       {account.isPending && <p role="status" className="text-muted">Loading account…</p>}
       {account.isError && <ReadError error={account.error} retry={() => void account.refetch()} />}
       {account.data && <div className="mt-2 grid gap-2 text-sm">
-        <p className="capitalize text-cyan">{label(account.data.state)}</p>
-        <p className="text-muted">{account.data.editorial_enabled ? 'Editorial enabled' : 'Editorial disabled'}</p>
+        <p className="text-ink">{status}</p>
+        <p className="text-muted">{account.data.editorial_enabled ? 'Editing on' : 'Editing off'}</p>
         {account.data.reason && <p className="text-muted capitalize">{label(account.data.reason)}</p>}
         {account.data.reset_at && <p>Recorded retry time {dateLabel(account.data.reset_at)}</p>}
-        {!compact && resumableStates.has(account.data.state) && <>
+        {resumableStates.has(account.data.state) && <>
           <p className="text-muted">Restore sign-in or quota before resuming eligible runs. Use the backend CLI to reconcile ambiguous invocations.</p>
           <button className="action justify-self-start" type="button" disabled={command.isPending || account.data.active_invocations > 0} onClick={() => command.mutate()}>Resume account</button>
           <CommandError error={command.error} />
@@ -136,6 +163,13 @@ export function AccountPanel({ compact = false }: { compact?: boolean }) {
       </div>}
     </section>
   )
+}
+
+const eventLabels: Record<string, string> = {
+  run_created: 'Run queued',
+  reviewed: 'Review saved',
+  stage_completed: 'Stage finished',
+  stage_failed: 'Stage failed',
 }
 
 export function ActivityPanel({ compact = false }: { compact?: boolean }) {
@@ -154,11 +188,11 @@ export function ActivityPanel({ compact = false }: { compact?: boolean }) {
         <option value="">All events</option>
         {kinds.map((value) => <option key={value} value={value}>{label(value)}</option>)}
       </select></label>}
-      <ol className="mt-2 divide-y divide-line">
-        {(compact ? matching?.slice(0, 5) : matching)?.map((event) => <li className="py-2 text-sm" key={event.id}>
-          {event.run_id ? <Link className="capitalize text-violet" to={`/runs/${encodeURIComponent(event.run_id)}`}>{label(event.kind)}</Link> :
-            <span className="capitalize">{label(event.kind)}</span>}
-          <p className="text-xs text-muted">{dateLabel(event.created_at)}</p>
+      <ol className="mt-3 border-l border-line pl-3">
+        {(compact ? matching.slice(0, 5) : matching).map((event) => <li className="pb-3 text-sm last:pb-0" key={event.id}>
+          {event.run_id ? <Link className="text-ink hover:underline" to={`/runs/${encodeURIComponent(event.run_id)}`}>{eventLabels[event.kind] ?? label(event.kind)}</Link> :
+            <span>{eventLabels[event.kind] ?? label(event.kind)}</span>}
+          <time dateTime={event.created_at} className="mt-0.5 block text-xs text-muted">{dateLabel(event.created_at)}</time>
         </li>)}
       </ol>
       {query.isSuccess && !matching?.length && <p className="text-sm text-muted">No matching events.</p>}

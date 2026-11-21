@@ -14,14 +14,18 @@ const editorialDecision = z.object({
   disposition: z.string().optional(),
   layout: z.string().optional(),
 }).nullish()
+const assessment = z.object({ reason: z.string().optional(), outcome: z.string().optional() }).nullish()
 const clip = z.object({
   run_id: z.string().min(1),
   state: z.string(),
   disposition: z.string().nullable(),
   current_revision_id: revisionId,
   approved_revision_id: revisionId.nullable(),
+  artifact_id: artifactId.nullish(),
+  technical: z.object({ duration_ms: z.number().positive().optional().catch(undefined) }).nullish().catch(undefined),
   created_at: z.iso.datetime({ offset: true }),
   decision: editorialDecision,
+  assessment,
 })
 const clipList = z.array(clip)
 const review = z.object({
@@ -36,7 +40,7 @@ const revision = z.object({
   artifact_id: artifactId,
   decision: editorialDecision,
   technical: z.record(z.string(), z.unknown()).nullish(),
-  assessment: z.object({ reason: z.string().optional(), outcome: z.string().optional() }).nullish(),
+  assessment,
 })
 const clipDetail = z.object({
   state: z.string(),
@@ -70,6 +74,17 @@ export function clipQuery(runId: string) {
     queryKey: ['clips', 'detail', runId],
     queryFn: ({ signal }) => readJson(`${clipsPath}/${encodeURIComponent(runId)}`, clipDetail, signal),
     refetchInterval: activeRefreshMs,
+  })
+}
+
+export function clipCardRevision(clip: Clip) {
+  return queryOptions({
+    queryKey: ['clip-card', clip.run_id, clip.current_revision_id],
+    queryFn: async ({ signal }) => {
+      const detail = await readJson(`${clipsPath}/${encodeURIComponent(clip.run_id)}`, clipDetail, signal)
+      return detail.revisions.find((item) => item.id === clip.current_revision_id) ?? null
+    },
+    staleTime: Infinity,
   })
 }
 

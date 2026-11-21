@@ -1,1 +1,1 @@
-export { CaptureOverview, SourcesPage } from './sources-page'
+export { CaptureOverview, SourceMonitor, SourcesPage } from './sources-page'
