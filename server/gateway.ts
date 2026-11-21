@@ -7,13 +7,13 @@ const minimumTokenLength = 32
 const identifier = '[a-zA-Z0-9_-]+'
 const route = (path: string) => new RegExp(`^${path}$`)
 const reads = [
-  route('/v1/(?:clips|jobs|events|scans|watches|agent/status|live/status)'),
+  route('/v1/(?:clips|jobs|events|scans|watches|settings|agent/status|live/status)'),
   route(`/v1/(?:clips|jobs|scans)/${identifier}`),
   route('/v1/artifacts/[a-f0-9]{64}'),
   route('/health/(?:live|ready)'),
 ]
 const commands = [
-  route('/v1/(?:imports|scans|watches|operations/resume-account)'),
+  route('/v1/(?:imports|scans|watches|settings|operations/resume-account)'),
   route(`/v1/clips/${identifier}/reviews`),
   route(`/v1/jobs/${identifier}/(?:retry|cancel)`),
   route(`/v1/scans/${identifier}/(?:picks|cancel)`),

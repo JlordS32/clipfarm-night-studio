@@ -7,7 +7,7 @@ const endpoint = '/sign-in'
 const maximumBodyBytes = 512
 const tokenBytes = 24
 const codePattern = /^[A-Za-z0-9_-]{32}$/
-const workspacePath = /^\/(?:clips|runs|recordings|sources)(?:\/[a-zA-Z0-9_-]+)?$/
+const workspacePath = /^\/(?:clips|runs|recordings|sources|settings)(?:\/[a-zA-Z0-9_-]+)?$/
 const signInPage = (destination: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in | ClipFarm</title>
 <style>body{color-scheme:dark;background:#09090b;color:#fafafa;font:16px system-ui;margin:10vh auto;padding:0 1rem;max-width:30rem}label,input,button{display:block;margin-top:1rem}input,button{padding:.6rem;font:inherit}input{box-sizing:border-box;width:100%}button{background:#fff;color:#09090b;border:0;border-radius:4px}button:hover{background:#e4e4e7}</style></head>
 <body><main><h1>ClipFarm Night Studio</h1><p>Enter the sign-in code shown in the Night Studio terminal.</p>

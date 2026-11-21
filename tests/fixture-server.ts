@@ -41,6 +41,15 @@ let watch = {
     transition_grace_seconds: 120, stale_after_seconds: 180 },
 }
 let extraWatch: typeof watch | undefined
+let operational = {
+  editorial_enabled: true, default_model: 'gpt-5.6-sol', manual_max_clips: 20, max_running_scans: 1,
+  max_running_prepare: 1, max_running_render: 1, max_running_media: 2,
+}
+const environment = {
+  database: '127.0.0.1:5432/clipfarm', api_token_configured: true, twitch_credentials_configured: false,
+  storage_limit_bytes: 5368709120, upload_limit_bytes: 134217728, editorial_runtime: 'codex-tool-free-v1',
+  detector_id: 'heuristic-v1', ranker_id: 'source-relative-v1',
+}
 
 function json(response: ServerResponse, body: unknown, status = 200) {
   response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body))
@@ -98,6 +107,7 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
       ] })
     }
     case '/v1/watches': return json(response, extraWatch ? [watch, extraWatch] : [watch])
+    case '/v1/settings': return json(response, { operational, environment })
     case '/v1/live/status': return json(response, {
       capacity: { recorder_slots: 1, node_slots: 1 }, capture_policy: { segment_seconds: 15 },
       observer: { active: true, updated_at: timestamp }, chat_capability: 'unavailable',
@@ -135,6 +145,10 @@ async function writes(path: string, request: IncomingMessage, response: ServerRe
       reviews.push(record)
       return json(response, record)
     }
+    case '/v1/settings':
+      if (typeof input.manual_max_clips === 'number' && input.manual_max_clips > 200) return json(response, {}, 422)
+      operational = { ...operational, ...input }
+      return json(response, { operational, environment })
     case '/v1/scans':
       if (!request.headers['idempotency-key']) return json(response, {}, 422)
       createdScan = true

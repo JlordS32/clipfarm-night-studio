@@ -1,0 +1,41 @@
+import { queryOptions } from '@tanstack/react-query'
+import { z } from 'zod'
+import { postJson, readJson } from '../../shared/api'
+
+const settingsPath = '/v1/settings'
+const slots = z.number().int().min(1).max(64)
+
+export const operationalFields = z.object({
+  editorial_enabled: z.boolean(),
+  default_model: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/, 'Choose a model.'),
+  manual_max_clips: z.number().int().min(1, 'Keep at least 1 moment.').max(200, 'Keep at most 200 moments.'),
+  max_running_scans: z.number().int().min(1, 'Allow at least 1 scan.').max(8, 'Allow at most 8 scans.'),
+  max_running_prepare: slots,
+  max_running_render: slots,
+  max_running_media: slots,
+})
+const settings = z.object({
+  operational: operationalFields,
+  environment: z.object({
+    database: z.string(),
+    api_token_configured: z.boolean(),
+    twitch_credentials_configured: z.boolean(),
+    storage_limit_bytes: z.number(),
+    upload_limit_bytes: z.number(),
+    editorial_runtime: z.string(),
+    detector_id: z.string(),
+    ranker_id: z.string(),
+  }),
+})
+
+export type OperationalSettings = z.infer<typeof operationalFields>
+export type Settings = z.infer<typeof settings>
+
+export const settingsQuery = queryOptions({
+  queryKey: ['settings'],
+  queryFn: ({ signal }) => readJson(settingsPath, settings, signal),
+})
+
+export function saveSettings(changes: Partial<OperationalSettings>) {
+  return postJson(settingsPath, settings, changes)
+}

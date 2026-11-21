@@ -8,7 +8,8 @@ import { externalUrl, label, offset } from '../../shared/presentation'
 import { useCommandIdentity } from '../../shared/use-command-identity'
 import { recordingFields } from '../runs'
 import { activeScanStates, cancelScan, maximumPicks, pickCandidates, scanQuery, scansQuery, startScan, type Candidate, type PickResult } from './api'
-import { defaultEditorialModel, editorialModels, production, scanLabels, strengthLabel, type Tone } from './presentation'
+import { defaultEditorialModel, editorialModels, settingsQuery } from '../settings'
+import { production, scanLabels, strengthLabel, type Tone } from './presentation'
 
 const modelStorageKey = 'clipfarm.model'
 const pickLabels: Record<string, string> = {
@@ -16,12 +17,13 @@ const pickLabels: Record<string, string> = {
   unknown: 'This moment is no longer available.',
 }
 
-function rememberedModel() {
+// The last model chosen in this browser wins; otherwise the owner's default from Settings.
+function rememberedModel(fallback: string) {
   try {
     const model = localStorage.getItem(modelStorageKey)
-    return editorialModels.some((item) => item.id === model) ? model! : defaultEditorialModel
+    return model && editorialModels.some((item) => item.id === model) ? model : fallback
   } catch {
-    return defaultEditorialModel
+    return fallback
   }
 }
 
@@ -41,6 +43,7 @@ function StatusPill({ text, tone }: { text: string; tone: Tone }) {
 
 export function RecordingsPage() {
   const query = useQuery(scansQuery)
+  const configuredModel = useQuery(settingsQuery).data?.operational.default_model ?? defaultEditorialModel
   const cache = useQueryClient()
   const navigate = useNavigate()
   const identity = useCommandIdentity('scan')
@@ -76,7 +79,7 @@ export function RecordingsPage() {
       </div>
       <form className="panel grid gap-3" onSubmit={submit}>
         <label>Recording link<input className="field" name="url" type="url" required placeholder="https://www.youtube.com/watch?v=…" /></label>
-        <label>Editorial model<select className="field" name="model" required defaultValue={rememberedModel()}>
+        <label>Editorial model<select key={configuredModel} className="field" name="model" required defaultValue={rememberedModel(configuredModel)}>
           {editorialModels.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
         </select></label>
         <p className="-mt-1 text-xs text-muted">Chooses the cut and checks each clip. It must be available on your ChatGPT plan.</p>

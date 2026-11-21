@@ -1,6 +1,6 @@
 # ClipFarm frontend design
 
-Night Studio is a local media workspace focused on one loop: find moments in a recording, pick them, and review the clips made from the picks. Navigation has two entries, **Find moments** and **Clips**. Its styling uses the restrained surfaces and dense, legible controls of a desktop media tool.
+Night Studio is a local media workspace focused on one loop: find moments in a recording, pick them, and review the clips made from the picks. Navigation has three entries: **Find moments**, **Clips** and **Settings**. Its styling uses the restrained surfaces and dense, legible controls of a desktop media tool.
 
 ## Color and typography
 
@@ -19,10 +19,11 @@ Use semantic color on compact status markers. Each marker has an adjacent text l
 
 ## Core layout
 
-- **Find moments (home).** A link field, an editorial model dropdown (Sol, Terra, Luna, Astra from the verified Codex catalog; remembers the last choice, defaults to Sol), and the list of recordings with their scan state and moment count.
+- **Find moments (home).** A link field, an editorial model dropdown (Sol, Terra, Luna, Astra from the verified Codex catalog; remembers this browser's last choice, otherwise the default model from Settings), and the list of recordings with their scan state and moment count.
 - **Recording.** Scan state, progress, coverage gaps and a link to the original. A sticky bar holds **Select all** and **Create N clips**. Each moment row shows its original timestamps, audio strength, the detector's reason and a preview link. Picked moments show their production status in plain words (queued, in production, paused, clip ready, editor skipped, editor unsure) with **Watch and review** once a clip exists.
 - **Clip.** Native playback with exact-revision review controls and a link back to the recording the clip came from.
 - **Clips.** The library of every rendered clip, with filters and search scoped to loaded clips.
+- **Settings.** Operational settings saved in the backend database (editorial on/off, default model, moments kept per recording, concurrent scans, media slots) and a read-only environment summary from the backend's `.env`. Saving sends only changed fields; changes apply to the next scan or clip job.
 
 The earlier Overview dashboard, Runs list and Sources pages are out of navigation for now; their feature modules remain for later use. Run details stay reachable from a moment's **Details** link.
 

@@ -23,6 +23,7 @@ Night Studio currently focuses on the core loop: paste a recording link, pick mo
 | Find moments in a recording | API (`clipfarm start`) and scanner (`clipfarm scanner`) |
 | Turn picked moments into clips | Processing worker (`clipfarm worker`) with editorial enabled |
 | Watch and review clips | API, PostgreSQL and accessible artifact storage |
+| Change settings | API; the worker and scanner pick up saved settings on their next job |
 
 The UI accepts an available model identifier supplied by the owner. A change request records a review decision. Run recovery depends on the backend's stage budget and account state.
 

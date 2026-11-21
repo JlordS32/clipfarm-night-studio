@@ -3,12 +3,14 @@ import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-
 import { ClipLibrary, ClipPlayback } from './features/clips'
 import { RunDetailPage } from './features/runs'
 import { RecordingPage, RecordingsPage } from './features/recordings'
+import { SettingsPage } from './features/settings'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 // The core loop only: find moments in a recording, then review the clips made from picks.
 const workspaceLinks = [
   { path: '/', label: 'Find moments' },
   { path: '/clips', label: 'Clips' },
+  { path: '/settings', label: 'Settings' },
 ]
 
 function Workspace() {
@@ -39,6 +41,7 @@ function Workspace() {
           <Route path="clips" element={<><h1 className="text-3xl font-semibold tracking-tight">Clips</h1><ClipLibrary /></>} />
           <Route path="clips/:runId" element={<ClipPlayback />} />
           <Route path="runs/:runId" element={<RunDetailPage />} />
+          <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<p>This page is unavailable. <Link className="text-ink underline" to="/">Back to Find moments</Link>.</p>} />
         </Routes>
       </main>

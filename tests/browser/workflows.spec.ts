@@ -10,7 +10,7 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
 
   // Only the core loop is in the navigation.
   const navigation = page.getByRole('navigation', { name: 'Workspace' })
-  await expect(navigation.getByRole('link')).toHaveText(['Find moments', 'Clips'])
+  await expect(navigation.getByRole('link')).toHaveText(['Find moments', 'Clips', 'Settings'])
   await expect(page.getByRole('heading', { name: 'Find moments' })).toBeVisible()
   await expect(page.getByText('No recordings yet.', { exact: false })).toBeVisible()
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(9, 9, 11)')
@@ -68,6 +68,19 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await expect(page.getByText('No loaded clips match your filters.')).toBeVisible()
   await page.setViewportSize({ width: 1440, height: 900 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440)
+
+  await navigation.getByRole('link', { name: 'Settings' }).click()
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await expect(page.getByText('127.0.0.1:5432/clipfarm')).toBeVisible()
+  await page.getByLabel('Moments kept per recording').fill('35')
+  await page.getByLabel('Default model').selectOption('gpt-5.6-luna')
+  await page.getByRole('button', { name: 'Save settings' }).click()
+  await expect(page.getByText('Settings saved.')).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel('Moments kept per recording')).toHaveValue('35')
+  await page.evaluate(() => localStorage.removeItem('clipfarm.model'))
+  await navigation.getByRole('link', { name: 'Find moments' }).click()
+  await expect(page.getByLabel('Editorial model')).toHaveValue('gpt-5.6-luna')
 
   const crossOrigin = await page.context().request.post('/v1/scans/recording-one/picks', {
     headers: { Origin: 'https://other.example' }, data: { candidate_ids: [1] },
