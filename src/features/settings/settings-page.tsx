@@ -1,13 +1,13 @@
-import { useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import { useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { UseMutationResult } from '@tanstack/react-query'
-import { CommandError, ReadError } from '../../shared/feedback'
+import { ReadError } from '../../shared/feedback'
+import { apiErrorMessage } from '../../shared/api'
+import { useToast } from '../../shared/use-toast'
 import { operationalFields, saveSettings, settingsQuery, type OperationalSettings, type Settings } from './api'
 import { modelOptions } from './models'
 import { Select } from '../../shared/select'
 
-type SaveMutation = UseMutationResult<Settings, Error, Partial<OperationalSettings>>
 type LimitName = 'manual_max_clips' | 'max_running_scans' | 'max_running_prepare' | 'max_running_render' | 'max_running_media'
 type Limit = { name: LimitName; label: string; hint: string; unit: string; max: number }
 
@@ -38,18 +38,36 @@ function SettingsSection({ title, description, children }: { title: string; desc
   </section>
 }
 
-// One setting: its name and hint on the left, its control on the right.
-function SettingRow({ label, hint, wide = false, children }: { label: ReactNode; hint: string; wide?: boolean; children: ReactNode }) {
+type FieldName = keyof OperationalSettings
+// A row shows its save only while in flight or when it failed; a successful save is a toast.
+type SaveState = 'saving' | { error: string }
+type Commit = (name: FieldName, value: unknown) => void
+
+function SaveStamp({ state }: { state?: SaveState }) {
+  if (!state) return null
+  if (state === 'saving') return <span className="settings-stamp" role="status">Saving…</span>
+  return <span className="settings-stamp error" role="alert">{state.error}</span>
+}
+
+// One setting: its name and hint on the left, its control and save state on the right.
+function SettingRow({ label, hint, state, wide = false, children }: {
+  label: ReactNode; hint: string; state?: SaveState; wide?: boolean; children: ReactNode
+}) {
   return <div className="settings-row">
     <div>{label}<p>{hint}</p></div>
-    <div className={wide ? 'settings-control wide' : 'settings-control'}>{children}</div>
+    <div className={wide ? 'settings-control wide' : 'settings-control'}><SaveStamp state={state} />{children}</div>
   </div>
 }
 
-function LimitRow({ limit, value }: { limit: Limit; value: number }) {
-  return <SettingRow label={<label htmlFor={limit.name}>{limit.label}</label>} hint={`${limit.hint} 1 to ${limit.max}.`}>
+function LimitRow({ limit, value, state, schedule, flush }: {
+  limit: Limit; value: number; state?: SaveState; schedule: Commit; flush: Commit
+}) {
+  return <SettingRow label={<label htmlFor={limit.name}>{limit.label}</label>} hint={`${limit.hint} 1 to ${limit.max}.`} state={state}>
     <span className="settings-number">
-      <input id={limit.name} name={limit.name} type="number" inputMode="numeric" min={1} max={limit.max} required defaultValue={value} />
+      <input id={limit.name} name={limit.name} type="number" inputMode="numeric" min={1} max={limit.max} required defaultValue={value}
+        aria-invalid={typeof state === 'object'}
+        onChange={(event) => schedule(limit.name, event.target.valueAsNumber)}
+        onBlur={(event) => flush(limit.name, event.target.valueAsNumber)} />
       <span aria-hidden="true">{limit.unit}</span>
     </span>
   </SettingRow>
@@ -57,90 +75,94 @@ function LimitRow({ limit, value }: { limit: Limit; value: number }) {
 
 export function SettingsPage() {
   const query = useQuery(settingsQuery)
-  const cache = useQueryClient()
-  // Saving refreshes the settings and remounts the form, so the save state lives here.
-  const save = useMutation({
-    mutationFn: saveSettings,
-    onSuccess: (saved) => cache.setQueryData(settingsQuery.queryKey, saved),
-  })
   return (
     <section className="settings-page">
       <div>
         <h1 className="text-3xl font-medium">Settings</h1>
-        <p className="mt-1 text-muted">Changes apply to the next scan or clip job. Work already queued keeps the settings it started with.</p>
+        <p className="mt-1 text-muted">Changes save as you make them and apply to the next scan or clip job. Work already queued keeps the settings it started with.</p>
       </div>
       {query.isPending && <p role="status" className="text-muted">Loading settings…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
       {query.data && <>
-        <SettingsForm key={JSON.stringify(query.data.operational)} current={query.data.operational} save={save} />
+        <SettingsForm current={query.data.operational} />
         <EnvironmentSection environment={query.data.environment} />
       </>}
     </section>
   )
 }
 
-function SettingsForm({ current, save }: { current: OperationalSettings; save: SaveMutation }) {
-  const [validation, setValidation] = useState('')
-  const [dirty, setDirty] = useState(false)
-  const markDirty = () => setDirty(true)
+const fieldNames: Record<FieldName, string> = {
+  editorial_enabled: 'Editorial model', default_model: 'Default model', manual_max_clips: 'Moments kept per recording',
+  max_running_scans: 'Recordings scanned at once', max_running_prepare: 'Preparing at once',
+  max_running_render: 'Rendering at once', max_running_media: 'Media jobs in total',
+}
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const fields = new FormData(event.currentTarget)
-    const number = (name: string) => Number(fields.get(name))
-    const result = operationalFields.safeParse({
-      editorial_enabled: fields.get('editorial_enabled') === 'on',
-      default_model: fields.get('default_model'),
-      manual_max_clips: number('manual_max_clips'),
-      max_running_scans: number('max_running_scans'),
-      max_running_prepare: number('max_running_prepare'),
-      max_running_render: number('max_running_render'),
-      max_running_media: number('max_running_media'),
-    })
-    if (!result.success) {
-      setValidation(result.error.issues[0].message)
+function SettingsForm({ current }: { current: OperationalSettings }) {
+  const cache = useQueryClient()
+  const notify = useToast()
+  const save = useMutation({
+    mutationFn: saveSettings,
+    onSuccess: (saved) => cache.setQueryData(settingsQuery.queryKey, saved),
+  })
+  const [states, setStates] = useState<Partial<Record<FieldName, SaveState>>>({})
+  const timers = useRef<Partial<Record<FieldName, number>>>({})
+  const setState = (name: FieldName, state?: SaveState) => setStates(previous => ({ ...previous, [name]: state }))
+
+  // Validate one field, then save only that field; an unchanged value is not sent.
+  async function commit(name: FieldName, value: unknown) {
+    window.clearTimeout(timers.current[name])
+    const limit = [...scanLimits, ...productionLimits].find(item => item.name === name)
+    const parsed = operationalFields.shape[name].safeParse(value)
+    if (!parsed.success) {
+      setState(name, { error: limit ? `Use 1 to ${limit.max}.` : parsed.error.issues[0].message })
       return
     }
-    setValidation('')
-    const changes = Object.fromEntries(Object.entries(result.data).filter(([key, value]) =>
-      current[key as keyof OperationalSettings] !== value))
-    if (Object.keys(changes).length > 0) save.mutate(changes)
-    else setDirty(false)
+    if (current[name] === parsed.data) {
+      setState(name, undefined)
+      return
+    }
+    setState(name, 'saving')
+    try {
+      await save.mutateAsync({ [name]: parsed.data } as Partial<OperationalSettings>)
+      setState(name, undefined)
+      notify({ text: `Saved: ${fieldNames[name]}` })
+    } catch (error) {
+      setState(name, { error: apiErrorMessage(error) })
+    }
   }
 
-  const status = save.isPending ? 'Saving…' : dirty ? 'Unsaved changes' : save.isSuccess ? 'Settings saved.' : 'No unsaved changes'
+  // Typing waits for a pause so 35 is not saved as 3 first; leaving the field saves at once.
+  function schedule(name: FieldName, value: unknown) {
+    const autosaveDelayMs = 700
+    window.clearTimeout(timers.current[name])
+    timers.current[name] = window.setTimeout(() => void commit(name, value), autosaveDelayMs)
+  }
+  const flush: Commit = (name, value) => void commit(name, value)
 
   return (
-    <form className="settings-form" onSubmit={submit} onInput={markDirty}>
+    <form className="settings-form" onSubmit={(event) => event.preventDefault()}>
       <SettingsSection title="Editorial" description="The model that reviews picked moments and decides the cut, layout and captions.">
-        <SettingRow label={<label htmlFor="editorial_enabled">Use the editorial model</label>}
+        <SettingRow label={<label htmlFor="editorial_enabled">Use the editorial model</label>} state={states.editorial_enabled}
           hint="When off, picked moments stop before the editor and no model calls are made.">
           <input id="editorial_enabled" className="switch" type="checkbox" role="switch" name="editorial_enabled"
-            defaultChecked={current.editorial_enabled} />
+            defaultChecked={current.editorial_enabled} onChange={(event) => flush('editorial_enabled', event.target.checked)} />
         </SettingRow>
-        <SettingRow wide label={<span className="settings-label">Default model</span>}
+        <SettingRow wide label={<span className="settings-label">Default model</span>} state={states.default_model}
           hint="Preselected when you find moments. It must be available on your ChatGPT plan.">
           <Select name="default_model" aria-label="Default model" defaultValue={current.default_model}
-            options={modelOptions(current.default_model)} onChange={markDirty} />
+            options={modelOptions(current.default_model)} onChange={(value) => flush('default_model', value)} />
         </SettingRow>
       </SettingsSection>
 
       <SettingsSection title="Find moments" description="How much of each recording is kept, and how many recordings are scanned in parallel.">
-        {scanLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={current[limit.name]} />)}
+        {scanLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={current[limit.name]}
+          state={states[limit.name]} schedule={schedule} flush={flush} />)}
       </SettingsSection>
 
       <SettingsSection title="Clip production" description="How many picked moments are prepared and rendered at the same time. Higher values finish sooner but use more CPU.">
-        {productionLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={current[limit.name]} />)}
+        {productionLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={current[limit.name]}
+          state={states[limit.name]} schedule={schedule} flush={flush} />)}
       </SettingsSection>
-
-      <div className="settings-savebar">
-        <div className="grid gap-1">
-          <p role="status" className={dirty ? 'text-status-wait' : 'text-muted'}>{status}</p>
-          {validation && <p className="text-alert" role="alert">{validation}</p>}
-          <CommandError error={save.error} />
-        </div>
-        <button className="action primary" type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save settings'}</button>
-      </div>
     </form>
   )
 }

@@ -7,6 +7,7 @@ import { Metric } from '../../shared/telemetry'
 import { accountQuery, activityQuery, busyStates, changeRun, resumableStates, resumeAccount, retryStates, runPages, runQuery } from './api'
 import { ImportForm } from './import-form'
 import { Select } from '../../shared/select'
+import { useToast } from '../../shared/use-toast'
 
 export function RunsPage() {
   const query = useInfiniteQuery(runPages)
@@ -50,6 +51,7 @@ export function RunDetailPage() {
 
 function RunDetail({ runId }: { runId: string }) {
   const cache = useQueryClient()
+  const notify = useToast()
   const query = useQuery(runQuery(runId))
   const command = useMutation({
     mutationFn: async (action: 'retry' | 'cancel') => {
@@ -58,6 +60,7 @@ function RunDetail({ runId }: { runId: string }) {
       if (!latest.data || !eligible.has(latest.data.state)) throw new ApiError(409)
       await changeRun(runId, action)
     },
+    onSuccess: (_, action) => notify({ text: action === 'retry' ? 'Clip job requeued' : 'Clip job cancelled', tone: 'info' }),
     onSettled: () => Promise.all([
       cache.invalidateQueries({ queryKey: ['runs'] }),
       cache.invalidateQueries({ queryKey: ['activity'] }),

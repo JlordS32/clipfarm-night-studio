@@ -9,6 +9,7 @@ import { activeScanStates, cancelScan, maximumNameLength, maximumPicks, pickCand
 import { MomentTimeline } from './moment-timeline'
 import { MomentPlayer } from './player'
 import { production, recordingTitle, scanLabels, strengthLabel, type Tone } from './presentation'
+import { useToast } from '../../shared/use-toast'
 
 const pickLabels: Record<string, string> = {
   failed: 'Could not queue this moment. Select it again.',
@@ -24,9 +25,11 @@ function StatusPill({ text, tone }: { text: string; tone: Tone }) {
 function RecordingName({ scanId, name, title }: { scanId: string; name: string | null | undefined; title: string }) {
   const [editing, setEditing] = useState(false)
   const cache = useQueryClient()
+  const notify = useToast()
   const rename = useMutation({
     mutationFn: (value: string | null) => renameScan(scanId, value),
     onSuccess: () => {
+      notify({ text: 'Recording renamed' })
       setEditing(false)
       void cache.invalidateQueries({ queryKey: ['scans'] })
     },
@@ -64,6 +67,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
   const [selection, setSelection] = useState<number[]>([])
   const [playing, setPlaying] = useState<number>()
   const cache = useQueryClient()
+  const notify = useToast()
   const query = useQuery(scanQuery(scanId))
   const scan = query.data
   const available = scan?.candidates.filter((item) => item.state === 'available') ?? []
@@ -80,7 +84,11 @@ function RecordingDetail({ scanId }: { scanId: string }) {
       await query.refetch({ throwOnError: true })
       return pickCandidates(scanId, ids)
     },
-    onSuccess: () => setSelection([]),
+    onSuccess: (result) => {
+      setSelection([])
+      const queued = result.results.filter((item) => item.run_id).length
+      if (queued > 0) notify({ text: `${queued} clip${queued === 1 ? '' : 's'} queued for production`, tone: 'info' })
+    },
     onSettled: update,
   })
   const cancel = useMutation({
@@ -89,6 +97,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
       if (!latest || !activeScanStates.has(latest.state)) throw new ApiError(409)
       return cancelScan(scanId)
     },
+    onSuccess: () => notify({ text: 'Scan stopped', tone: 'info' }),
     onSettled: update,
   })
   const pending = picks.isPending || cancel.isPending

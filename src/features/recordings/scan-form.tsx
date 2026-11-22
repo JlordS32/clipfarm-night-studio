@@ -7,6 +7,7 @@ import { useCommandIdentity } from '../../shared/use-command-identity'
 import { defaultEditorialModel, editorialModels, modelOptions, settingsQuery } from '../settings'
 import { maximumNameLength, scanFields, startScan } from './api'
 import { Select } from '../../shared/select'
+import { useToast } from '../../shared/use-toast'
 
 const modelStorageKey = 'clipfarm.model'
 
@@ -34,11 +35,13 @@ export function ScanForm() {
   const navigate = useNavigate()
   const identity = useCommandIdentity('scan')
   const [validation, setValidation] = useState('')
+  const notify = useToast()
   const creation = useMutation({
     mutationFn: async (payload: Parameters<typeof startScan>[0]) => startScan(payload, await identity.keyFor(payload)),
     onSuccess: (scan, payload) => {
       identity.confirmed()
       rememberModel(payload.model)
+      notify({ text: 'Scan queued. Moments appear as the recording is scanned.', tone: 'info' })
       void cache.invalidateQueries({ queryKey: ['scans'] })
       void navigate(`/recordings/${encodeURIComponent(scan.id)}`)
     },

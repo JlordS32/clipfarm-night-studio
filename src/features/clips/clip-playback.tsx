@@ -8,6 +8,7 @@ import { runQuery } from '../runs'
 import { artifactUrl, clipCompleteState, clipQuery, reviewClip, type ClipDetail, type ReviewAction } from './api'
 import { revisionNumber } from './presentation'
 import { Select } from '../../shared/select'
+import { useToast } from '../../shared/use-toast'
 
 const reviewLabels: Record<ReviewAction, string> = {
   approve: 'Approve',
@@ -38,18 +39,24 @@ function ClipPage({ runId }: { runId: string }) {
   )
 }
 
+const reviewToasts: Record<ReviewAction, string> = {
+  approve: 'Clip approved', reject: 'Clip rejected', changes_requested: 'Changes requested',
+}
+
 function ClipInspector({ clip, runId, refresh }: { clip: ClipDetail; runId: string; refresh: () => Promise<ClipDetail | undefined> }) {
   const [opened, setOpened] = useState(clip.current_revision_id)
   const [loadedRevision, setLoadedRevision] = useState<number>()
   const [unconfirmed, setUnconfirmed] = useState(false)
   const cache = useQueryClient()
   const run = useQuery(runQuery(runId))
+  const notify = useToast()
   const decision = useMutation({
     mutationFn: async (action: ReviewAction) => {
       const latest = await refresh()
       if (!latest || latest.current_revision_id !== opened || latest.state !== clipCompleteState) throw new ApiError(conflicts)
       await reviewClip(runId, opened, action)
     },
+    onSuccess: (_, action) => notify({ text: reviewToasts[action] }),
     onError: (error) => {
       if (!(error instanceof ApiError) || error.status >= 500) setUnconfirmed(true)
     },

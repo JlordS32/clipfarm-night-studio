@@ -9,6 +9,8 @@ import { RecordingPage, RecordingsListPage } from './features/recordings'
 import { Dashboard } from './pages/dashboard'
 import { ProcessBanner } from './features/processes'
 import { SettingsPage } from './features/settings'
+import { EventToasts } from './features/activity'
+import { ToastProvider } from './shared/toast'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 function Workspace() {
@@ -18,6 +20,7 @@ function Workspace() {
   return (
     <WorkspaceShell>
       <ProcessBanner />
+      <EventToasts />
       <main ref={main} className="workspace-main" key={pathname}>
         <Routes>
           <Route index element={<Dashboard />} />
@@ -37,7 +40,7 @@ function Workspace() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter><Workspace /></BrowserRouter>
+      <BrowserRouter><ToastProvider><Workspace /></ToastProvider></BrowserRouter>
     </QueryClientProvider>
   )
 }

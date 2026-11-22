@@ -54,6 +54,13 @@ The desktop sidebar links to **Find moments**, **Recordings**, **Clips** and **S
 - The recording header shows three figures, Moments found, Picked and Clips ready, at 28px weight 500 with tabular numerals (24px on phones).
 - Recent clips on the dashboard are vertical 9:16 posters in a three-column grid (two on phones), with the status dot and title below. Media covers the frame.
 
+## Notifications
+
+- Every notice is a toast from `useToast()` (`src/shared/toast.tsx`): bottom right, at most four, newest last; a raised graphite note with a status dot for tone (green success, blue info, red error), an optional lime link, and a dismiss button. Success clears after 4s, info 6s, errors 9s; hover or focus pauses the timer.
+- The owner's own actions toast where they happen: settings saved, scan queued, clips queued, scan stopped, recording renamed, clip reviewed, clip job requeued or cancelled.
+- Background outcomes toast from the activity feed (`EventToasts`): a scan finishing or failing, a clip ready for review, a clip job failing, and editorial account changes. Events already present on load stay silent.
+- Errors tied to one field or form also stay inline beside it, so the reason is still there after the toast clears.
+
 ## Spacing and shape
 
 - Every margin, padding and gap is a multiple of 4. Sidebar 200px wide, top bar 56px, page padding 40px top.
@@ -70,7 +77,7 @@ The desktop sidebar links to **Find moments**, **Recordings**, **Clips** and **S
 | Clips | Filter or search loaded clips. Selecting a row updates the preview. **Review clip** opens the revision and its review history. |
 | Clip review | Play the render, inspect its editorial and technical details, open the original source, and approve, reject or request changes for the opened revision. If a newer render exists, open its revision before submitting another decision. |
 | Clip job | Inspect the job's source range, disposition and recorded stages. Available actions depend on the job state. |
-| Settings | Each section is a row: its name and purpose on the left (280px), its settings in one panel on the right, one setting per row with the control right-aligned (switch, dropdown, or a 72px number with its unit). Numeric limits are declared in one list in `settings-page.tsx`, so a new limit is one entry. A sticky save bar says whether there are unsaved changes; saving sends only changed fields. Environment is the last section, read-only, with status dots on credentials. |
+| Settings | Each section is a row: its name and purpose on the left (280px), its settings in one panel on the right, one setting per row with the control right-aligned (switch, dropdown, or a 72px number with its unit). Numeric limits are declared in one list in `settings-page.tsx`, so a new limit is one entry. Each setting saves itself: switches and dropdowns on change, numbers after a 700ms pause in typing or on leaving the field. Only that field is sent; the row shows Saving… or why it was not saved, and a successful save is a toast. Environment is the last section, read-only, with status dots on credentials. |
 
 Clip previews load private media from the same-origin artifact endpoint as they approach the viewport. The preview preserves the full frame. Video duration comes from render metadata or the decoded file. **Still** identifies a successfully decoded image, and **Preview unavailable** identifies media the browser cannot render. Revision labels are one-based in the interface. Review commands carry the backend's exact revision ID. [Shared theme](../src/index.css) · [Carbon layout](../src/features/workspace/carbon.css) · [Clip previews](../src/features/clips/clip-card.tsx) · [Browser workflow coverage](../tests/browser/workflows.spec.ts)
 
