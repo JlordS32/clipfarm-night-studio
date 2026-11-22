@@ -3,12 +3,10 @@ import { Link, useSearchParams } from 'react-router'
 import { ChevronDown } from 'lucide-react'
 import { QueryError } from '../../shared/feedback'
 import { dateLabel } from '../../shared/presentation'
-import { clipLink, clipPages, clipTitle } from '../clips'
-import { recordingTitle, scanPages } from '../recordings'
-import { runPages } from '../runs'
 import { activityPages, type ActivityEvent } from './api'
 import { categories, categoryChip, categoryOf, type Category } from './categories'
 import { describe, routineKinds } from './describe'
+import { useActivityOwners, type EventOwners } from './use-activity-owners'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Switch } from '@/components/ui/switch'
@@ -36,39 +34,34 @@ function EventRow({ event }: { event: ActivityEvent }) {
 }
 
 // Places every event under the recording it came from, nesting clip jobs inside their recording; standalone
-// clip jobs and workspace events (settings, account) get their own groups. Names come from loaded pages.
-function groupEvents(events: ActivityEvent[], lookups: {
-  runScan: Map<string, string>; runTitle: Map<string, Owner>; scanTitle: Map<string, string>
-}): Group[] {
+// clip jobs and workspace events (settings, account) get their own groups.
+function groupEvents(events: ActivityEvent[], ownersOf: (event: ActivityEvent) => EventOwners): Group[] {
   const groups = new Map<string, Group>()
-  const groupFor = (key: string, make: () => Omit<Group, 'key' | 'events' | 'clips' | 'latest'>, event: ActivityEvent) => {
+  const groupFor = (key: string, owner: Omit<Group, 'key' | 'events' | 'clips' | 'latest'>, event: ActivityEvent) => {
     let group = groups.get(key)
     if (!group) {
-      group = { key, ...make(), latest: event, events: [], clips: [] }
+      group = { key, ...owner, latest: event, events: [], clips: [] }
       groups.set(key, group)
     }
     return group
   }
   for (const event of events) {
-    const runId = event.run_id ?? undefined
-    const scanId = (typeof event.data.scan_id === 'string' ? event.data.scan_id : undefined) ?? (runId ? lookups.runScan.get(runId) : undefined)
-    const run: Owner = runId ? lookups.runTitle.get(runId) ?? { title: `Clip job ${runId.slice(0, 8)}`, to: `/runs/${encodeURIComponent(runId)}` } : { title: '' }
-    if (scanId) {
-      const name = lookups.scanTitle.get(scanId) ?? (typeof event.data.name === 'string' && event.data.name ? event.data.name : 'Recording')
-      const group = groupFor(`scan:${scanId}`, () => ({ kind: 'Recording', title: name, to: `/recordings/${encodeURIComponent(scanId)}` }), event)
-      if (!runId) group.events.push(event)
+    const { recording, clip } = ownersOf(event)
+    if (recording) {
+      const group = groupFor(`scan:${recording.id}`, { kind: 'Recording', title: recording.title, to: recording.to }, event)
+      if (!clip) group.events.push(event)
       else {
-        let clip = group.clips.find(item => item.runId === runId)
-        if (!clip) {
-          clip = { ...run, runId, events: [] }
-          group.clips.push(clip)
+        let nested = group.clips.find(item => item.runId === clip.id)
+        if (!nested) {
+          nested = { title: clip.title, to: clip.to, runId: clip.id, events: [] }
+          group.clips.push(nested)
         }
-        clip.events.push(event)
+        nested.events.push(event)
       }
-    } else if (runId) {
-      groupFor(`run:${runId}`, () => ({ kind: 'Clip job', ...run }), event).events.push(event)
+    } else if (clip) {
+      groupFor(`run:${clip.id}`, { kind: 'Clip job', title: clip.title, to: clip.to }, event).events.push(event)
     } else {
-      groupFor('workspace', () => ({ kind: 'Workspace', title: 'Settings & account', to: '/settings' }), event).events.push(event)
+      groupFor('workspace', { kind: 'Workspace', title: 'Settings & account', to: '/settings' }, event).events.push(event)
     }
   }
   return [...groups.values()]
@@ -101,9 +94,7 @@ function GroupCard({ group, defaultOpen }: { group: Group; defaultOpen: boolean 
 
 export function ActivityPage() {
   const query = useInfiniteQuery(activityPages)
-  const runs = useInfiniteQuery(runPages)
-  const clips = useInfiniteQuery(clipPages)
-  const scans = useInfiniteQuery(scanPages)
+  const ownersOf = useActivityOwners()
   const [params, setParams] = useSearchParams()
   const view = params.get('view') === 'timeline' ? 'timeline' : 'grouped'
   const routine = params.get('routine') === '1'
@@ -127,15 +118,7 @@ export function ActivityPage() {
   const counts = Object.fromEntries(categories.map(item => [item.id, events.filter(event => categoryOf(event) === item.id).length]))
   const visible = events.filter(event => only.size === 0 || only.has(categoryOf(event)))
 
-  const runScan = new Map<string, string>()
-  const runTitle = new Map<string, Owner>()
-  for (const run of runs.data?.pages.flat() ?? []) {
-    if (run.source_metadata.origin?.scan_id) runScan.set(run.id, run.source_metadata.origin.scan_id)
-    runTitle.set(run.id, { title: run.source_metadata.credit?.creator ? `${run.source_metadata.credit.creator} clip job` : `Clip job ${run.id.slice(0, 8)}`, to: `/runs/${encodeURIComponent(run.id)}` })
-  }
-  for (const clip of clips.data?.pages.flat() ?? []) runTitle.set(clip.run_id, { title: clipTitle(clip), to: clipLink(clip) })
-  const scanTitle = new Map((scans.data?.pages.flat() ?? []).map(scan => [scan.id, recordingTitle(scan)]))
-  const groups = groupEvents(visible, { runScan, runTitle, scanTitle })
+  const groups = groupEvents(visible, ownersOf)
 
   return (
     <section className="grid gap-6">
