@@ -33,6 +33,9 @@ const scan = {
 }
 let picked = false
 let accountState = 'waiting_quota'
+const editRequests: { id: number; base_revision_id: number; changes: Record<string, unknown>; created_at: string; revision: number; state: string; attempts: number; published_revision_id: number | null }[] = []
+const streamHeartbeatMs = 10_000
+const streamLifetimeMs = 50_000
 const jobStates: Record<string, string> = { 'fixture-running': 'running', 'fixture-failed': 'failed' }
 let servedWaiting = false
 let createdScan = false
@@ -117,6 +120,25 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
     }
     case '/v1/watches': return json(response, extraWatch ? [watch, extraWatch] : [watch])
     case '/v1/settings': return json(response, { operational, environment })
+    case '/v1/storage': return json(response, { used_bytes: 1288490189, limit_bytes: 5368709120, available_bytes: 4080218931 })
+    case '/v1/quality': return json(response, {
+      scope: 'recording_scans', recordings: 4, candidates: 40, picked_candidates: 12, clips: 9, reviewed_clips: 6, approved_clips: 4,
+      pick_rate: 0.3, approval_rate: 4 / 6, clips_per_recording: 2.25,
+    })
+    case '/v1/clips/sample-run/edits': return json(response, {
+      current_revision_id: revision, can_edit: true, source_duration_ms: 30000, allowed_layouts: ['blur', 'fill', 'react'],
+      current_decision: { start_ms: 2000, end_ms: 12000, caption: 'Fixture caption', layout: 'react' },
+      captions: [{ start_ms: 2000, end_ms: 2600, text: 'Chat' }, { start_ms: 2600, end_ms: 3400, text: 'watch this' }],
+      requests: editRequests.toReversed(),
+    })
+    case '/v1/events/stream': {
+      response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' })
+      response.write('retry: 1000\nid: 7\nevent: ready\ndata: {"cursor":7}\n\n')
+      const heartbeat = setInterval(() => response.write(': heartbeat\n\n'), streamHeartbeatMs)
+      const rotate = setTimeout(() => response.end(), streamLifetimeMs)
+      response.on('close', () => { clearInterval(heartbeat); clearTimeout(rotate) })
+      return
+    }
     case '/v1/processes': return json(response, { processes: [], scanners_online: 1, workers_online: createdScan ? 0 : 1 })
     case '/v1/live/status': return json(response, {
       capacity: { recorder_slots: 1, node_slots: 1 }, capture_policy: { segment_seconds: 15 },
@@ -128,6 +150,15 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
     case `/v1/artifacts/${artifact}`: return artifactResponse(request, response)
     case `/v1/artifacts/${stillArtifact}`: return response.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': still.length }).end(still)
     default: return json(response, {}, 404)
+  }
+}
+
+function deletes(path: string, response: ServerResponse) {
+  const removed = { deleted: true, reclaimed_bytes: 12582912, reclaimed_artifacts: 1, deferred_artifacts: 0 }
+  switch (path) {
+    case '/v1/clips/fixture-still': return json(response, { ...removed, run_id: 'fixture-still' })
+    case '/v1/jobs/fixture-failed': return json(response, { ...removed, run_id: 'fixture-failed', deferred_artifacts: 1 })
+    default: return json(response, {}, 409)
   }
 }
 
@@ -143,6 +174,13 @@ async function writes(path: string, request: IncomingMessage, response: ServerRe
         return json(response, {}, 503)
       }
       return json(response, { id: runId }, 202)
+    }
+    case '/v1/clips/sample-run/edits': {
+      if (!request.headers['idempotency-key'] || input.expected_revision_id !== revision) return json(response, {}, 409)
+      const { expected_revision_id: base, ...changes } = input
+      const record = { id: editRequests.length + 1, base_revision_id: base, changes, created_at: timestamp, revision, state: 'queued', attempts: 0, published_revision_id: null }
+      editRequests.push(record)
+      return json(response, record, 202)
     }
     case '/v1/clips/sample-run/reviews': {
       if (revisionConflict) {
@@ -200,6 +238,7 @@ const backend = createServer((request, response) => {
     return
   }
   const path = (request.url ?? '/').split('?')[0]
+  if (request.method === 'DELETE') return deletes(path, response)
   const handler = request.method === 'POST' ? writes : reads
   void Promise.resolve(handler(path, request, response)).catch(() => json(response, {}, 500))
 })

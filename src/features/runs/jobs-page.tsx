@@ -9,6 +9,7 @@ import { ImportDialog } from './import-dialog'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { DeleteButton } from '../storage'
 
 type JobGroup = 'active' | 'waiting' | 'failed' | 'done'
 const groups: { id: JobGroup; label: string; states: string[]; tone: string; empty: string }[] = [
@@ -17,6 +18,8 @@ const groups: { id: JobGroup; label: string; states: string[]; tone: string; emp
   { id: 'failed', label: 'Failed', states: ['failed', 'expired'], tone: 'alert', empty: 'No failed clip jobs.' },
   { id: 'done', label: 'Done', states: ['succeeded', 'cancelled'], tone: 'live', empty: 'No finished clip jobs yet.' },
 ]
+// Deletion needs finished work; active jobs are cancelled first.
+const terminalStates = new Set(['succeeded', 'cancelled', 'failed', 'expired'])
 const groupOf = (state: string) => groups.find(group => group.states.includes(state))
 
 function JobRow({ run }: { run: Run }) {
@@ -48,6 +51,8 @@ function JobRow({ run }: { run: Run }) {
           {retryStates.has(run.state) && <Button size="sm" variant="outline" type="button" disabled={command.isPending} onClick={() => command.mutate('retry')}>Retry</Button>}
           {busyStates.has(run.state) && <Button size="sm" variant="outline" type="button" disabled={command.isPending} onClick={() => command.mutate('cancel')}>Cancel</Button>}
           {run.current_revision_id && <Button size="sm" variant="outline" asChild><Link to={`/clips/${encodeURIComponent(run.id)}`}>Clip</Link></Button>}
+          {terminalStates.has(run.state) && <DeleteButton kind="job" id={run.id} size="sm" name={run.source_metadata.credit?.creator ? `the ${run.source_metadata.credit.creator} clip job` : 'this clip job'}
+            consequence="Removes this clip job and releases its rendered files. Files shared with other work stay." />}
         </span>
       </TableCell>
     </TableRow>

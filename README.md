@@ -24,9 +24,11 @@ Night Studio covers the owner's loop: paste a recording link, pick moments, revi
 | Turn picked moments into clips | Processing worker (`clipfarm worker`) with editorial enabled |
 | Watch and review clips | API, PostgreSQL and accessible artifact storage |
 | Clip a known time range | API and processing worker |
+| Render a requested change | API and processing worker (no model call) |
+| Free storage by deleting | API; files still in use are freed by `clipfarm cleanup --apply` |
 | Change settings | API; the worker and scanner pick up saved settings on their next job |
 
-A change request records a review decision. Retrying a clip job depends on the backend's stage budget; resuming the model account requires no model call to be running.
+Request changes records the decision and renders a new version that needs its own approval. Retrying a clip job depends on the backend's stage budget; resuming the model account requires no model call to be running.
 
 ## Verify
 

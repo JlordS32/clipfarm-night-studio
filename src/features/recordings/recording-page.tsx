@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api'
 import { CommandError, ReadError } from '../../shared/feedback'
 import { externalUrl, label, offset, sentence } from '../../shared/presentation'
@@ -15,10 +15,12 @@ import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
+import { DeleteButton } from '../storage'
 
 const pickLabels: Record<string, string> = {
   failed: 'Could not queue this moment. Select it again.',
   unknown: 'This moment is no longer available.',
+  deleted: 'Its clip job was deleted.',
 }
 
 function StatusPill({ text, tone }: { text: string; tone: Tone }) {
@@ -73,6 +75,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
   const [playing, setPlaying] = useState<number>()
   const cache = useQueryClient()
   const notify = useToast()
+  const navigate = useNavigate()
   const query = useQuery(scanQuery(scanId))
   const scan = query.data
   const available = scan?.candidates.filter((item) => item.state === 'available') ?? []
@@ -134,6 +137,9 @@ function RecordingDetail({ scanId }: { scanId: string }) {
             </dl>
           </div>
           {scanning && <Button variant="outline" type="button" disabled={pending} onClick={() => cancel.mutate()}>Stop scan</Button>}
+          {!scanning && <DeleteButton kind="recording" id={scanId} name={recordingTitle(scan)} size="sm"
+            consequence="Removes this recording, its moments and the clip jobs made only from it. Clips shared with other work stay."
+            onDeleted={() => void navigate('/recordings')} />}
         </header>
 
         {(!complete || scan.reason || scan.gaps.length > 0) && <section className="panel grid gap-2" aria-label="Scan progress">

@@ -3,13 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { artifactUrl, clipCardRevision, clipCompleteState, type Clip } from './api'
-import { clipLink, clipTitle, revisionNumber } from './presentation'
+import { clipLink, clipTitle, layoutNames, revisionNumber } from './presentation'
 
-const layoutNames: Record<string, string> = {
-  react: 'Facecam + gameplay',
-  fill: 'Gameplay crop',
-  blur: 'Blurred background',
-}
 const previewMargin = '160px'
 const previewStart = '#t=0.1'
 

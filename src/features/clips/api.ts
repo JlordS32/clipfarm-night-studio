@@ -95,3 +95,55 @@ export function reviewClip(runId: string, revision: number, action: ReviewAction
 export function artifactUrl(id: string) {
   return `${artifactsPath}/${id}`
 }
+
+const captionCue = z.object({ start_ms: z.number().int(), end_ms: z.number().int(), text: z.string() })
+const editRequest = z.object({
+  id: z.number(),
+  base_revision_id: z.number(),
+  changes: z.record(z.string(), z.unknown()).catch({}),
+  created_at: z.string(),
+  revision: z.number(),
+  state: z.string(),
+  attempts: z.number(),
+  published_revision_id: z.number().nullable(),
+})
+const editInputs = z.object({
+  current_revision_id: revisionId,
+  can_edit: z.boolean(),
+  reason: z.string().nullish(),
+  source_duration_ms: z.number().optional(),
+  allowed_layouts: z.array(z.string()).optional(),
+  current_decision: z.object({
+    start_ms: z.number().optional(), end_ms: z.number().optional(), caption: z.string().optional(), layout: z.string().optional(),
+  }).nullish(),
+  captions: z.array(captionCue).optional(),
+  requests: z.array(editRequest),
+})
+const pendingEditStates = new Set(['queued', 'running'])
+
+export type CaptionCue = z.infer<typeof captionCue>
+export type EditInputs = z.infer<typeof editInputs>
+export type EditRequest = z.infer<typeof editRequest>
+export type EditPayload = {
+  expected_revision_id: number
+  start_ms?: number
+  end_ms?: number
+  layout?: string
+  caption?: string
+  captions?: CaptionCue[]
+  notes?: string
+}
+
+export const isPendingEdit = (request: EditRequest) => pendingEditStates.has(request.state)
+
+export function clipEditsQuery(runId: string) {
+  return queryOptions({
+    queryKey: ['clip-edits', runId],
+    queryFn: ({ signal }) => readJson(`${clipsPath}/${encodeURIComponent(runId)}/edits`, editInputs, signal),
+    refetchInterval: (query) => query.state.data?.requests.some(isPendingEdit) ? activeRefreshMs : false,
+  })
+}
+
+export function submitEdit(runId: string, payload: EditPayload, key: string) {
+  return postJson(`${clipsPath}/${encodeURIComponent(runId)}/edits`, editRequest, payload, key)
+}

@@ -1,5 +1,7 @@
 import { clipCompleteState, type Clip } from './api'
 
+export const layoutNames: Record<string, string> = { react: 'Facecam + gameplay', fill: 'Gameplay crop', blur: 'Blurred background' }
+
 const closedDispositions = new Set(['reject', 'changes_requested'])
 
 export function reviewGroup(clip: Clip) {

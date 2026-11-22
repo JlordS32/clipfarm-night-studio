@@ -28,6 +28,10 @@ export function postJson<T>(url: string, schema: ZodType<T>, payload?: unknown, 
   return requestJson(url, schema, { method: 'POST', headers, body: JSON.stringify(payload) })
 }
 
+export function deleteJson<T>(url: string, schema: ZodType<T>) {
+  return requestJson(url, schema, { method: 'DELETE' })
+}
+
 export function apiErrorMessage(error: unknown) {
   if (error instanceof ApiError) {
     if (error.status === 401) return 'Check CLIPFARM_API_TOKEN in .env.local, then restart Night Studio.'

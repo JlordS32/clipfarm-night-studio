@@ -78,7 +78,11 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await expect(approve).toBeDisabled()
   await page.getByRole('button', { name: 'Open current revision' }).click()
   await page.getByRole('button', { name: 'Request changes' }).click()
-  await expect(page.getByText('Changes requested', { exact: true })).toBeVisible()
+  const edit = page.getByRole('dialog', { name: 'Request changes' })
+  await expect(edit.getByLabel('Start (seconds)')).toHaveValue('2')
+  await edit.getByLabel('Notes for this version').fill('Tighter start')
+  await edit.getByRole('button', { name: 'Render new version' }).click()
+  await expect(page.getByText('Rendering revision 3 with your changes').first()).toBeVisible()
   await page.reload()
   await expect(page.getByText('Request changes · Revision 2')).toBeVisible()
 
@@ -196,6 +200,7 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
 
   // Clip detail: download and side-by-side revisions.
   await page.goto('/clips/sample-run')
+  await expect(page.getByText('Edit requests')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Download' })).toHaveAttribute('href', /\/v1\/artifacts\//)
   await page.getByRole('button', { name: 'Compare revisions' }).click()
   await expect(page.getByRole('group', { name: 'Left revision' })).toContainText('Revision 1')
@@ -208,5 +213,19 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   await expect(history).not.toContainText('Claimed')
   await page.getByRole('switch').click()
   await expect(history).toContainText('Claimed')
+
+  // Dashboard figures and storage, then deletion that names the item and reports freed space.
+  await navigation.getByRole('link', { name: 'Find moments' }).click()
+  const figures = page.getByRole('region', { name: 'How it is going' })
+  await expect(figures).toContainText('30%')
+  await expect(figures).toContainText('12 of 40 moments picked')
+  await navigation.getByRole('link', { name: 'Settings' }).click()
+  await expect(page.getByLabel('Clip storage', { exact: true })).toContainText('1.2 GB of 5.0 GB used')
+  await page.goto('/clips/fixture-still')
+  await page.getByRole('button', { name: 'Delete clip' }).click()
+  const confirm = page.getByRole('dialog', { name: /^Delete .+\?$/ })
+  await confirm.getByRole('button', { name: 'Delete clip' }).click()
+  await expect(page.getByText(/^Deleted .+ and freed 12 MB\.$/)).toBeVisible()
+  await expect(page).toHaveURL(/\/clips$/)
   await context.close()
 })

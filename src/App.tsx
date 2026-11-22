@@ -12,9 +12,11 @@ import { SettingsPage } from './features/settings'
 import { ActivityPage, EventToasts } from './features/activity'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { useChangeStream } from './shared/change-stream'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 function Workspace() {
+  useChangeStream()
   const { pathname } = useLocation()
   const main = useRef<HTMLElement>(null)
   useEntrance(main, 'page', pathname)

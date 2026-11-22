@@ -7,20 +7,23 @@ const minimumTokenLength = 32
 const identifier = '[a-zA-Z0-9_-]+'
 const route = (path: string) => new RegExp(`^${path}$`)
 const reads = [
-  route('/v1/(?:clips|jobs|events|scans|watches|settings|processes|agent/status|live/status)'),
+  route('/v1/(?:clips|jobs|events|events/stream|scans|watches|settings|processes|storage|quality|agent/status|live/status)'),
   route(`/v1/(?:clips|jobs|scans)/${identifier}`),
+  route(`/v1/clips/${identifier}/edits`),
   route('/v1/artifacts/[a-f0-9]{64}'),
   route('/health/(?:live|ready)'),
 ]
 const commands = [
   route('/v1/(?:imports|scans|watches|settings|operations/resume-account)'),
-  route(`/v1/clips/${identifier}/reviews`),
+  route(`/v1/clips/${identifier}/(?:reviews|edits)`),
   route(`/v1/jobs/${identifier}/(?:retry|cancel)`),
   route(`/v1/scans/${identifier}/(?:picks|cancel|name)`),
   route(`/v1/watches/${identifier}/state`),
 ]
-const forwardedHeaders = ['content-type', 'content-length', 'range', 'if-range', 'idempotency-key']
-const returnedHeaders = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'content-disposition']
+const deletions = [route(`/v1/(?:clips|jobs|scans)/${identifier}`)]
+const forwardedHeaders = ['content-type', 'content-length', 'range', 'if-range', 'idempotency-key', 'last-event-id']
+const returnedHeaders = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'content-disposition', 'x-accel-buffering']
+// Idle socket limit; the change stream stays inside it with a heartbeat about every 15 seconds.
 const upstreamTimeoutMs = 30_000
 
 export function gateway({
@@ -43,7 +46,7 @@ export function gateway({
     response.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
     response.setHeader('Cache-Control', 'no-store')
 
-    const write = request.method === 'POST'
+    const write = request.method === 'POST' || request.method === 'DELETE'
     const { origin: source, 'sec-fetch-site': site } = request.headers
     if ((source && source !== origin) || (site && site !== 'same-origin' && site !== 'none') ||
         (write && source !== origin)) {
@@ -54,8 +57,8 @@ export function gateway({
       response.writeHead(405).end()
       return
     }
-    if (!(write ? commands : reads).some((pattern) => pattern.test(path)) ||
-        (!write && request.method !== 'GET')) {
+    const allowed = request.method === 'DELETE' ? deletions : write ? commands : reads
+    if (!allowed.some((pattern) => pattern.test(path)) || (!write && request.method !== 'GET')) {
       response.writeHead(404).end()
       return
     }

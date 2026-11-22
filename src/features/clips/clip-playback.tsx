@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { ChevronDown, Download } from 'lucide-react'
 import { ApiError } from '../../shared/api'
 import { CommandError, ReadError } from '../../shared/feedback'
@@ -9,7 +9,9 @@ import { Select } from '../../shared/select'
 import { isTyping } from '../../shared/keyboard'
 import { useToast } from '../../shared/use-toast'
 import { runQuery } from '../runs'
-import { artifactUrl, clipCompleteState, clipQuery, reviewClip, type ClipDetail, type ReviewAction } from './api'
+import { DeleteButton } from '../storage'
+import { artifactUrl, clipCompleteState, clipEditsQuery, clipQuery, isPendingEdit, reviewClip, type ClipDetail, type EditRequest, type ReviewAction } from './api'
+import { EditDialog } from './edit-dialog'
 import { revisionNumber } from './presentation'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -66,6 +68,9 @@ function ClipInspector({ clip, runId, refresh, shortcuts, onDecided }: {
   const [opened, setOpened] = useState(clip.current_revision_id)
   const [loadedRevision, setLoadedRevision] = useState<number>()
   const [unconfirmed, setUnconfirmed] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const navigate = useNavigate()
+  const edits = useQuery(clipEditsQuery(runId))
   const cache = useQueryClient()
   const run = useQuery(runQuery(runId))
   const notify = useToast()
@@ -96,7 +101,12 @@ function ClipInspector({ clip, runId, refresh, shortcuts, onDecided }: {
   const source = externalUrl(credit?.original_url ?? run.data?.source_metadata.video_link?.url)
   const lastReview = clip.reviews.findLast((review) => review.revision_id === opened)
   const blocked = !current || clip.state !== clipCompleteState || loadedRevision !== opened || decision.isPending || unconfirmed
-  const canDecide = (action: ReviewAction) => !blocked && lastReview?.action !== action
+  const canDecide = (action: ReviewAction) => action === 'changes_requested'
+    ? current && !decision.isPending && !unconfirmed
+    : !blocked && lastReview?.action !== action
+  // Request changes opens the edit form; the form records the review and queues the re-render.
+  const act = (action: ReviewAction) => action === 'changes_requested' ? setEditing(true) : decision.mutate(action)
+  const pendingEdit = edits.data?.requests.find(isPendingEdit)
   const open = (id: number) => {
     setLoadedRevision(undefined)
     setOpened(id)
@@ -108,9 +118,9 @@ function ClipInspector({ clip, runId, refresh, shortcuts, onDecided }: {
     function handleKey(event: KeyboardEvent) {
       if (event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return
       const action = reviewKeys[event.key.toLowerCase()]
-      if (!action || !canDecide(action)) return
+      if (!action || !canDecide(action) || editing) return
       event.preventDefault()
-      decision.mutate(action)
+      act(action)
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
@@ -143,11 +153,12 @@ function ClipInspector({ clip, runId, refresh, shortcuts, onDecided }: {
             <button type="button" className="mt-2 font-medium text-ink" onClick={() => open(clip.current_revision_id)}>Open current revision</button>
           </div>}
           {revision && <EditorialDetails revision={revision} />}
-          {clip.state !== clipCompleteState && <p className="text-sm text-muted-foreground">Review opens after the run completes assessment.</p>}
+          {pendingEdit && <p role="status" className="rounded-md border border-line-hover p-3 text-sm">Rendering revision {revisionNumber(pendingEdit.revision)} with your changes. This version stays playable until it is ready.</p>}
+          {clip.state !== clipCompleteState && !pendingEdit && <p className="text-sm text-muted-foreground">Review opens after the run completes assessment.</p>}
           <div className="flex flex-wrap gap-2" aria-label="Owner decision">
             {(Object.keys(reviewLabels) as ReviewAction[]).map((action) => <Button
               variant={action === 'approve' ? 'default' : 'outline'} type="button" key={action}
-              disabled={!canDecide(action)} onClick={() => decision.mutate(action)}
+              disabled={!canDecide(action)} onClick={() => act(action)}
               aria-keyshortcuts={shortcuts ? shortcutFor[action] : undefined}
             >{reviewLabels[action]}{shortcuts && <kbd className="ml-1 rounded border border-current/30 px-1 font-sans text-xs opacity-70">{shortcutFor[action]}</kbd>}</Button>)}
           </div>
@@ -169,11 +180,36 @@ function ClipInspector({ clip, runId, refresh, shortcuts, onDecided }: {
             </ol>
             {clip.reviews.length === 0 && <p className="mt-2 text-sm text-muted-foreground">No owner decisions yet.</p>}
           </div>
+          {!!edits.data?.requests.length && <EditHistory requests={edits.data.requests} open={(id) => clip.revisions.some(item => item.id === id) && open(id)} />}
+          {!shortcuts && <DeleteButton kind="clip" id={runId} name={revision?.decision?.title || 'this clip'} size="sm"
+            consequence="Removes every rendered version of this clip from the library. The source and the clip job history stay."
+            onDeleted={() => void navigate('/clips')} />}
         </div>
       </div>
       {clip.revisions.length > 1 && <RevisionCompare clip={clip} />}
+      <EditDialog runId={runId} revisionId={opened} open={editing} setOpen={setEditing}
+        canReview={current && clip.state === clipCompleteState && !unconfirmed && lastReview?.action !== 'changes_requested'} onSubmitted={onDecided} />
     </div>
   )
+}
+
+const editStates: Record<string, string> = { queued: 'Queued', running: 'Rendering', done: 'Ready', failed: 'Failed', cancelled: 'Cancelled' }
+
+// The owner's edit requests with their render state; a published one opens its revision.
+function EditHistory({ requests, open }: { requests: EditRequest[]; open: (revisionId: number) => void }) {
+  return <div>
+    <h3 className="font-medium">Edit requests</h3>
+    <ol className="mt-2 divide-y divide-line">
+      {requests.map(request => {
+        const changed = Object.keys(request.changes).map(key => sentence(key)).join(', ')
+        return <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2 text-sm" key={request.id}>
+          <span>Revision {revisionNumber(request.revision)} · {editStates[request.state] ?? sentence(request.state)}
+            {changed && <span className="block text-xs text-muted-foreground">{changed} · {dateLabel(request.created_at)}</span>}</span>
+          {request.published_revision_id !== null && <button type="button" className="text-sm text-primary hover:underline" onClick={() => open(request.published_revision_id!)}>Open revision {revisionNumber(request.revision)}</button>}
+        </li>
+      })}
+    </ol>
+  </div>
 }
 
 function downloadName(revision: Revision) {

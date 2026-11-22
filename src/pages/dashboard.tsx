@@ -2,6 +2,7 @@ import { ActivityFeed } from '../features/activity'
 import { RecentClips } from '../features/clips'
 import { RecentRecordings, ScanForm } from '../features/recordings'
 import { ImportDialog } from '../features/runs'
+import { QualityFigures } from '../features/quality'
 
 export function Dashboard() {
   return (
@@ -14,6 +15,7 @@ export function Dashboard() {
         <ScanForm />
         <p className="text-sm text-muted-foreground">Already know the moment? <ImportDialog variant="link" className="h-auto p-0" /></p>
       </div>
+      <QualityFigures />
       <div className="carbon-overview">
         <RecentRecordings />
         <RecentClips />

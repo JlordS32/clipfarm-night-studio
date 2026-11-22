@@ -1,0 +1,97 @@
+import { useEffect } from 'react'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+
+const streamPath = '/v1/events/stream'
+const batchMs = 250
+const retryMs = [1_000, 2_000, 5_000, 15_000]
+
+type Frame = { id?: string; event?: string; data?: string }
+
+// Which cached views a change touches. Scan frames carry scan progress and candidate picks; every other kind is a
+// committed activity event (job stage, review, edit, settings, account or deletion).
+function affectedKeys(kind: string): string[] {
+  if (kind === 'scan_updated' || kind === 'scan_candidate_updated') return ['scans', 'quality']
+  if (kind === 'settings_updated') return ['settings', 'activity']
+  if (kind.startsWith('account')) return ['account', 'runs', 'activity']
+  return ['activity', 'runs', 'clips', 'clip-edits', 'clip-card', 'scans', 'storage', 'quality']
+}
+
+function parseFrame(text: string): Frame {
+  const frame: Frame = {}
+  for (const line of text.split('\n')) {
+    const separator = line.indexOf(':')
+    if (separator <= 0) continue
+    const field = line.slice(0, separator)
+    const value = line.slice(separator + 1).replace(/^ /, '')
+    if (field === 'id' || field === 'event') frame[field] = value
+    else if (field === 'data') frame.data = (frame.data ? frame.data + '\n' : '') + value
+  }
+  return frame
+}
+
+function kindOf(frame: Frame) {
+  try {
+    const payload: unknown = JSON.parse(frame.data ?? '{}')
+    return typeof payload === 'object' && payload && 'kind' in payload && typeof payload.kind === 'string' ? payload.kind : ''
+  } catch {
+    return ''
+  }
+}
+
+async function follow(cache: QueryClient, signal: AbortSignal) {
+  let cursor: string | undefined
+  let failures = 0
+  let pending = new Set<string>()
+  let timer: number | undefined
+  const flush = () => {
+    const keys = pending
+    pending = new Set()
+    timer = undefined
+    for (const key of keys) void cache.invalidateQueries({ queryKey: [key] })
+  }
+  const schedule = (keys: string[]) => {
+    for (const key of keys) pending.add(key)
+    timer ??= window.setTimeout(flush, batchMs)
+  }
+
+  while (!signal.aborted) {
+    try {
+      const response = await fetch(streamPath, { signal, cache: 'no-store', headers: cursor ? { 'Last-Event-ID': cursor } : {} })
+      if (!response.ok || !response.body) throw new Error(`Change stream returned ${response.status}`)
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+      let buffer = ''
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (done) break
+        buffer += value.replaceAll('\r\n', '\n')
+        let end: number
+        while ((end = buffer.indexOf('\n\n')) >= 0) {
+          const frame = parseFrame(buffer.slice(0, end))
+          buffer = buffer.slice(end + 2)
+          if (frame.event === 'ready') {
+            failures = 0
+            // A cursor ahead of the server means a different or reset database: drop it and refresh everything.
+            if (cursor !== undefined && frame.id !== undefined && Number(frame.id) < Number(cursor)) void cache.invalidateQueries()
+          } else if (frame.event === 'change') {
+            schedule(affectedKeys(kindOf(frame)))
+          }
+          if (frame.id !== undefined) cursor = frame.id
+        }
+      }
+    } catch {
+      if (signal.aborted) return
+      failures += 1
+    }
+    await new Promise(resolve => window.setTimeout(resolve, retryMs[Math.min(failures, retryMs.length - 1)]))
+  }
+}
+
+// Keeps cached views current from the backend's change stream; polling stays as the fallback when it is down.
+export function useChangeStream() {
+  const cache = useQueryClient()
+  useEffect(() => {
+    const controller = new AbortController()
+    void follow(cache, controller.signal)
+    return () => controller.abort()
+  }, [cache])
+}

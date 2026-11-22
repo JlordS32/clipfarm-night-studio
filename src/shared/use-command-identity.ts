@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 
 type Identity = { fingerprint: string; key: string }
-type Command = 'import' | 'scan'
+type Command = 'import' | 'scan' | 'edit'
 
 function readIdentity(storageKey: string): Identity | undefined {
   try {

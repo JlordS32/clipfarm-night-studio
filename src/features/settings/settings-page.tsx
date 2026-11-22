@@ -9,6 +9,7 @@ import { modelOptions } from './models'
 import { Select } from '../../shared/select'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { StorageMeter } from '../storage'
 
 type LimitName = 'manual_max_clips' | 'max_running_scans' | 'max_running_prepare' | 'max_running_render' | 'max_running_media'
 type Limit = { name: LimitName; label: string; hint: string; unit: string; max: number }
@@ -88,6 +89,9 @@ export function SettingsPage() {
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
       {query.data && <>
         <SettingsForm current={query.data.operational} />
+        <SettingsSection title="Storage" description="Space used by rendered clips and their sources. Delete clips, clip jobs or recordings to free it.">
+          <div className="px-5 py-4"><StorageMeter /></div>
+        </SettingsSection>
         <EnvironmentSection environment={query.data.environment} />
       </>}
     </section>
