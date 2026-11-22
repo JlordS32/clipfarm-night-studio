@@ -1,7 +1,8 @@
 import { useRef } from 'react'
 import { useEntrance } from './shared/motion'
 import { WorkspaceShell } from './features/workspace'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { createQueryClient } from './shared/query-client'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router'
 import { ClipLibrary, ClipPlayback, ReviewPage } from './features/clips'
 import { AccountBanner, JobsPage, RunDetailPage } from './features/runs'
@@ -16,7 +17,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useChangeStream } from './shared/change-stream'
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+const queryClient = createQueryClient()
 function Workspace() {
   useChangeStream()
   const { pathname } = useLocation()

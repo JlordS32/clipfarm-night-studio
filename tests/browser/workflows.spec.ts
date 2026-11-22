@@ -236,6 +236,7 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   await failure.getByRole('button', { name: 'Details' }).click()
   await expect(failure).toContainText('HTTP 404 · GET /v1/clips/missing-clip')
   await expect(failure.getByRole('button', { name: 'Retry' })).toBeEnabled()
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Not found.' })).toBeVisible()
   await page.goto('/no-such-page')
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
   await context.close()

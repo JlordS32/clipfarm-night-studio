@@ -28,6 +28,7 @@ function JobRow({ run }: { run: Run }) {
   const command = useMutation({
     mutationFn: (action: 'retry' | 'cancel') => changeRun(run.id, action),
     onSuccess: (_, action) => notify({ text: action === 'retry' ? 'Clip job requeued' : 'Clip job cancelled', tone: 'info' }),
+    meta: { silentErrors: true },
     onError: (error, action) => notify({ text: `Could not ${action} the clip job: ${apiErrorMessage(error)}`, tone: 'error' }),
     onSettled: () => Promise.all([
       cache.invalidateQueries({ queryKey: ['runs'] }),

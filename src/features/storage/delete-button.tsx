@@ -32,6 +32,7 @@ export function DeleteButton({ kind, id, name, consequence, onDeleted, size = 'd
       notify({ text: outcome(name, result), tone: result.deferred_artifacts > 0 ? 'info' : 'success' })
       onDeleted?.()
     },
+    meta: { silentErrors: true },
     onError: (error) => notify({
       tone: 'error',
       text: error instanceof ApiError && error.status === conflict

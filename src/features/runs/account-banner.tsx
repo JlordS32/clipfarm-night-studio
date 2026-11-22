@@ -28,6 +28,7 @@ export function AccountBanner() {
       await resumeAccount()
     },
     onSuccess: () => notify({ text: 'Editorial account resumed; waiting clip jobs are requeued.', tone: 'info' }),
+    meta: { silentErrors: true },
     onError: (error) => notify({ text: `Could not resume: ${apiErrorMessage(error)}`, tone: 'error' }),
     onSettled: () => Promise.all([
       cache.invalidateQueries({ queryKey: ['account'] }),

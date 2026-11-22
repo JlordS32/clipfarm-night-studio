@@ -22,4 +22,6 @@ export const readinessQuery = queryOptions({
   queryFn: ({ signal }) => readJson('/health/ready', z.object({ status: z.string() }), signal),
   refetchInterval: refreshMs,
   retry: false,
+  // The backend banner explains this one.
+  meta: { silentErrors: true },
 })
