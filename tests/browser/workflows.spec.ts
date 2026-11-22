@@ -206,13 +206,22 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   await expect(page.getByRole('group', { name: 'Left revision' })).toContainText('Revision 1')
   await expect(page.getByRole('group', { name: 'Right revision' })).toContainText('Revision 2 (current)')
 
-  // Activity: the full history with routine events on request.
+  // Activity: events grouped under their recording and clip, colour-coded by type, filterable, routine on request.
   await navigation.getByRole('link', { name: 'Activity' }).click()
-  const history = page.getByRole('list', { name: 'Activity history' })
-  await expect(history).toContainText('Clip rendered')
-  await expect(history).not.toContainText('Claimed')
+  const grouped = page.getByLabel('Activity by recording')
+  await expect(grouped).toContainText('Recording')
+  await expect(grouped).toContainText('Clip · Fixture clip')
+  await expect(grouped).toContainText('Clip rendered')
+  await expect(grouped).not.toContainText('Worker picked up')
   await page.getByRole('switch').click()
-  await expect(history).toContainText('Claimed')
+  await expect(grouped).toContainText('Worker picked up the prepare stage')
+  const filters = page.getByRole('group', { name: 'Filter by event type' })
+  await filters.getByRole('button', { name: /Recordings/ }).click()
+  await expect(grouped).not.toContainText('Clip rendered')
+  await expect(grouped).toContainText('Partly scanned')
+  await page.getByRole('button', { name: 'Show all' }).click()
+  await page.getByRole('tab', { name: 'Timeline' }).click()
+  await expect(page.getByRole('list', { name: 'Activity history' })).toContainText('Clip rendered')
 
   // Dashboard figures and storage, then deletion that names the item and reports freed space.
   await navigation.getByRole('link', { name: 'Find moments' }).click()

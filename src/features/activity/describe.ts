@@ -2,7 +2,8 @@ import { label } from '../../shared/presentation'
 import type { ActivityEvent } from './api'
 
 // Bookkeeping events that would drown out what the owner cares about.
-export const routineKinds = new Set(['claimed', 'invocation_reserved'])
+// A worker lease expiring is automatic recovery: the job is requeued without the owner doing anything.
+export const routineKinds = new Set(['claimed', 'invocation_reserved', 'invocation_reconciled', 'lease_expired'])
 
 const stageLabels: Record<string, string> = {
   prepare: 'prepared', select: 'cut chosen by the editor', render: 'rendered', assess: 'checked by the editor',
@@ -46,6 +47,18 @@ export function describe(event: ActivityEvent): Entry {
       const changed = Array.isArray(data.changed) ? data.changed.map((item) => label(String(item))).join(', ') : ''
       return { text: changed ? `Settings changed: ${changed}` : 'Settings changed', to: '/settings' }
     }
+    case 'clip_edit_queued': return { text: 'Edit requested: rendering a new version', to: event.run_id ? `/clips/${encodeURIComponent(event.run_id)}` : run }
+    case 'retried': return { text: 'Clip job retried', to: run }
+    case 'cancelled': return { text: 'Clip job cancelled', to: run }
+    case 'expired': return { text: 'Clip job expired before it finished', to: run }
+    case 'lease_expired': return { text: 'A worker stopped responding; the job was requeued', to: run }
+    case 'invocation_reserved': return { text: 'Model call reserved', to: run }
+    case 'invocation_reconciled': return { text: 'Model call reconciled', to: run }
+    case 'claimed': return { text: `Worker picked up the ${text(data.stage) || 'next'} stage`, to: run }
+    case 'clip_deleted': return { text: 'Clip deleted', to: run }
+    case 'run_deleted': return { text: 'Clip job deleted' }
+    case 'recording_deleted': return { text: 'Recording deleted' }
+    case 'storage_cleaned': return { text: 'Unused files cleaned up', to: '/settings' }
     case 'account_state': return { text: `Editorial account ${label(text(data.state))}` }
     case 'account_resumed': return { text: 'Editorial account resumed' }
     default: return { text: label(event.kind).replace(/^./, (first) => first.toUpperCase()), to: run }

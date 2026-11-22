@@ -156,3 +156,16 @@
  .settings-row {grid-template-columns:1fr;gap:12px;padding:16px}.settings-control {justify-content:flex-start}.settings-control.wide {width:100%}
  .settings-facts > div {grid-template-columns:1fr;gap:2px;padding:12px 16px}
 }
+
+/* Activity categories: one hue each, shown as a dot with its label on a faint tint of the same hue. */
+.event-chip,.event-filter {--event:var(--color-muted-foreground)}
+:is(.event-chip,.event-filter)[data-category=recording] {--event:var(--color-status-active)}
+:is(.event-chip,.event-filter)[data-category=production] {--event:var(--color-status-production)}
+:is(.event-chip,.event-filter)[data-category=review] {--event:var(--color-primary)}
+:is(.event-chip,.event-filter)[data-category=problem] {--event:var(--color-destructive)}
+:is(.event-chip,.event-filter)[data-category=workspace] {--event:var(--color-status-wait)}
+:is(.event-chip,.event-filter) i {width:6px;height:6px;border-radius:50%;background:var(--event);flex:none}
+.event-chip {display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:999px;font-size:12px;white-space:nowrap;color:var(--event);background:color-mix(in srgb,var(--event) 12%,transparent)}
+.event-filter {display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid var(--color-line);border-radius:999px;font-size:13px;color:var(--color-ink);transition:border-color .15s cubic-bezier(.22,1,.36,1),background-color .15s cubic-bezier(.22,1,.36,1)}
+.event-filter:hover {border-color:var(--color-line-hover)}
+.event-filter[aria-pressed=true] {border-color:var(--event);background:color-mix(in srgb,var(--event) 14%,transparent)}
