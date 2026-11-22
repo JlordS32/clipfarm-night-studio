@@ -1,4 +1,5 @@
 import './carbon.css'
+import { useEntrance } from '../../shared/motion'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link, NavLink, useLocation } from 'react-router'
@@ -14,6 +15,7 @@ const recordingLink = (id: string) => '/recordings/' + encodeURIComponent(id)
 
 function WorkspaceSearch({ close }: { close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
+  useEntrance(ref, 'search')
   const [term, setTerm] = useState('')
   const scans = useInfiniteQuery(scanPages)
   const clips = useInfiniteQuery(clipPages)

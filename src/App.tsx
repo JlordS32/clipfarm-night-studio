@@ -1,3 +1,5 @@
+import { useRef } from 'react'
+import { useEntrance } from './shared/motion'
 import { WorkspaceShell } from './features/workspace'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router'
@@ -11,10 +13,12 @@ import { SettingsPage } from './features/settings'
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 function Workspace() {
   const { pathname } = useLocation()
+  const main = useRef<HTMLElement>(null)
+  useEntrance(main, 'page', pathname)
   return (
     <WorkspaceShell>
       <ProcessBanner />
-      <main className="workspace-main" key={pathname}>
+      <main ref={main} className="workspace-main" key={pathname}>
         <Routes>
           <Route index element={<Dashboard />} />
           <Route path="recordings" element={<RecordingsListPage />} />

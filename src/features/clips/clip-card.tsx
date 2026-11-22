@@ -1,3 +1,4 @@
+import { useEntrance } from '../../shared/motion'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
@@ -61,6 +62,7 @@ export function ClipQueue({ clips, compact = false }: { clips: Clip[]; compact?:
   const lead = useRef<HTMLUListElement>(null)
   const [selectedId, setSelectedId] = useState<string>()
   const active = clips.find(c => c.run_id === selectedId) ?? clips[0]
+  useEntrance(lead, 'clip', active?.run_id)
   if (!active) return null
   return <div className={compact ? 'clip-queue compact' : 'clip-queue'}>
     <ul className="clip-lead" ref={lead}><ClipCard key={active.run_id} clip={active} /></ul>

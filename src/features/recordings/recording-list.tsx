@@ -9,15 +9,13 @@ function RecordingRows({ scans }: { scans: ScanSummary[] }) {
   return (
     <ul className="divide-y divide-line border-y border-line">
       {scans.map((scan) => <li key={scan.id}>
-        <Link className="grid gap-0.5 px-1 py-4 hover:bg-white/[0.03] sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-x-4" to={`/recordings/${encodeURIComponent(scan.id)}`}>
-          <span className="min-w-0">
-            <span className="block truncate font-medium">{recordingTitle(scan)}</span>
-            {scan.name && scan.creator && <span className="block truncate text-xs text-muted">{scan.creator}</span>}
+        <Link className="recording-row" to={`/recordings/${encodeURIComponent(scan.id)}`}>
+          <span className="recording-identity">
+            <strong>{recordingTitle(scan)}</strong>
+            <small>{scan.name && scan.creator && <>{scan.creator} · </>}<time dateTime={scan.created_at}>{dateLabel(scan.created_at)}</time></small>
           </span>
-          <span className="text-sm text-muted sm:text-right">
-            {scanLabels[scan.state] ?? label(scan.state)} · {scan.candidate_count} moments
-            <span className="block text-xs">{dateLabel(scan.created_at)}</span>
-          </span>
+          <span className="recording-state">{scanLabels[scan.state] ?? label(scan.state)}</span>
+          <span className="recording-count">{scan.candidate_count} moments</span>
         </Link>
       </li>)}
     </ul>
