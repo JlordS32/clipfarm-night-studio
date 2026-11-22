@@ -5,6 +5,9 @@ import { clipCardRevision, clipPages, type Clip } from './api'
 import { ClipQueue } from './clip-card'
 import { clipLink, clipTitle, reviewGroup, revisionNumber } from './presentation'
 import { Select } from '../../shared/select'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 const filterOptions = { all: 'All clips', ready: 'Needs review', reviewed: 'Reviewed', assessing: 'Processing' }
 
@@ -20,9 +23,9 @@ export function ReviewQueue() {
         <h1 className="text-sm font-medium">{query.isPending ? 'Loading review queue…' : query.isError ? 'Review queue unavailable' : total}</h1>
         {next && <NextClip clip={next} />}
       </div>
-      {next && <Link className="action primary min-h-9 shrink-0 py-1.5" to={clipLink(next)}>
+      {next && <Button asChild className="min-h-9 shrink-0 py-1.5"><Link to={clipLink(next)}>
         Review next clip <span aria-hidden="true">→</span>
-      </Link>}
+      </Link></Button>}
     </section>
   )
 }
@@ -30,9 +33,12 @@ export function ReviewQueue() {
 function NextClip({ clip }: { clip: Clip }) {
   const detail = useQuery(clipCardRevision(clip))
   const revision = detail.data?.revision
-  return <p className="min-w-0 truncate text-sm text-muted" title={clipTitle(clip)}>
-    <span aria-hidden="true" className="mr-2">·</span>{clipTitle(clip)}{revision != null && ` (Rev ${revisionNumber(revision)})`}
-  </p>
+  return <Tooltip>
+    <TooltipTrigger asChild><p className="min-w-0 truncate text-sm text-muted-foreground">
+      <span aria-hidden="true" className="mr-2">·</span>{clipTitle(clip)}{revision != null && ` (Rev ${revisionNumber(revision)})`}
+    </p></TooltipTrigger>
+    <TooltipContent>{clipTitle(clip)}</TooltipContent>
+  </Tooltip>
 }
 
 function loadedClips(pages: Clip[][] | undefined) {
@@ -62,9 +68,9 @@ export function ClipLibrary() {
     <section className="mt-7" aria-labelledby="library-heading" aria-busy={query.isPending}>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="library-heading" className="text-lg font-medium">Clip library</h2>
-        {clips.length > 0 && <span className="font-mono text-xs text-muted">{clips.length} loaded</span>}
+        {clips.length > 0 && <span className="font-mono text-xs text-muted-foreground">{clips.length} loaded</span>}
       </div>
-      {query.isPending && <p role="status" className="rounded-lg border border-line bg-panel p-5 text-muted">Loading clips…</p>}
+      {query.isPending && <p role="status" className="rounded-lg border border-line bg-panel p-5 text-muted-foreground">Loading clips…</p>}
       {query.isError && (
         <div className="rounded-lg border border-line bg-panel p-5" role="alert">
           <p>{apiErrorMessage(query.error)}</p>
@@ -72,24 +78,24 @@ export function ClipLibrary() {
         </div>
       )}
       {query.isSuccess && clips.length === 0 && (
-        <p className="rounded-lg border border-dashed border-line p-5 text-muted">No rendered clips yet. New clips appear here after the backend renders them.</p>
+        <p className="rounded-lg border border-dashed border-line p-5 text-muted-foreground">No rendered clips yet. New clips appear here after the backend renders them.</p>
       )}
       {clips.length > 0 && (
         <div className="mb-3 grid gap-3 sm:grid-cols-2">
-          <label className="text-sm text-muted">Review status<Select value={Object.hasOwn(filterOptions, filter) ? filter : 'all'}
+          <label className="text-sm text-muted-foreground">Review status<Select value={Object.hasOwn(filterOptions, filter) ? filter : 'all'}
             options={Object.entries(filterOptions).map(([value, description]) => ({ value, label: description }))}
             onChange={(value) => updateParam('status', value === 'all' ? '' : value)} /></label>
-          <label className="text-sm text-muted">Find a loaded clip<input className="field" type="search" value={search} onChange={(event) => updateParam('q', event.target.value)} /></label>
+          <label className="text-sm text-muted-foreground">Find a loaded clip<Input className="mt-1" type="search" value={search} onChange={(event) => updateParam('q', event.target.value)} /></label>
         </div>
       )}
-      {clips.length > 0 && visible.length === 0 && <p className="panel text-muted">No loaded clips match your filters.</p>}
+      {clips.length > 0 && visible.length === 0 && <p className="panel text-muted-foreground">No loaded clips match your filters.</p>}
       {visible.length > 0 && (
         <ClipQueue clips={visible} />
       )}
       {query.hasNextPage && (
-        <button className="action mt-4" type="button" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>
+        <Button variant="outline" className="mt-4" type="button" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>
           {query.isFetchingNextPage ? 'Loading more…' : 'Load more'}
-        </button>
+        </Button>
       )}
     </section>
   )

@@ -8,6 +8,7 @@ import { defaultEditorialModel, editorialModels, modelOptions, settingsQuery } f
 import { maximumNameLength, scanFields, startScan } from './api'
 import { Select } from '../../shared/select'
 import { useToast } from '../../shared/use-toast'
+import { Button } from '@/components/ui/button'
 
 const modelStorageKey = 'clipfarm.model'
 
@@ -67,12 +68,12 @@ export function ScanForm() {
     <form className="scan-composer" onSubmit={submit}>
       <div className="composer-entry">
         <label className="grow min-w-0"><span className="sr-only">Recording link</span><input className="w-full" name="url" type="url" required placeholder="Paste a recording link…" /></label>
-        <button className="action primary" disabled={creation.isPending}>{creation.isPending ? 'Submitting…' : 'Find moments'} <span aria-hidden="true">→</span></button>
+        <Button disabled={creation.isPending}>{creation.isPending ? 'Submitting…' : 'Find moments'} <span aria-hidden="true">→</span></Button>
       </div>
       <div className="composer-options"><label>Editorial model<Select key={configuredModel} name="model" compact defaultValue={rememberedModel(configuredModel)}
         options={modelOptions(configuredModel)} /></label>
       <label>Name (optional)<input name="name" maxLength={maximumNameLength} placeholder="Add name" /></label></div>
-      {validation && <p className="p-3 text-alert" role="alert">{validation}</p>}
+      {validation && <p className="p-3 text-destructive" role="alert">{validation}</p>}
       <CommandError error={creation.error} />
     </form>
   )

@@ -10,7 +10,8 @@ import { Dashboard } from './pages/dashboard'
 import { ProcessBanner } from './features/processes'
 import { SettingsPage } from './features/settings'
 import { EventToasts } from './features/activity'
-import { ToastProvider } from './shared/toast'
+import { Toaster } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 function Workspace() {
@@ -40,7 +41,8 @@ function Workspace() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter><ToastProvider><Workspace /></ToastProvider></BrowserRouter>
+      <BrowserRouter><TooltipProvider><Workspace /></TooltipProvider></BrowserRouter>
+      <Toaster position="bottom-right" visibleToasts={4} closeButton />
     </QueryClientProvider>
   )
 }

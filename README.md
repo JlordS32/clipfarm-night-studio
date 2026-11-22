@@ -39,4 +39,4 @@ npm run test:e2e
 If Edge is already installed, set `$env:CLIPFARM_TEST_BROWSER = 'msedge'` and run the last command. Browser tests build the app and launch isolated fixture services on loopback. They use synthetic clip state and media.
 
 See the [verification and follow-up queue](docs/release-queue.md) for live acceptance checks and backend gaps.
-See [the frontend design](docs/DESIGN.md) for the Overview layout, palette, and media rules.
+See [the frontend design](docs/DESIGN.md) for the design direction, palette, shadcn/ui components, notifications and screen rules.

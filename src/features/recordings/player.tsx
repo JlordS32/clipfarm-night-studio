@@ -5,7 +5,7 @@ import { embedUrl, production, strengthLabel } from './presentation'
 
 export function MomentPlayer({ recordingUrl, moment }: { recordingUrl: string; moment: Candidate | undefined }) {
   if (!moment) {
-    return <div className="grid aspect-video place-items-center rounded-lg border border-line bg-panel text-sm text-muted">
+    return <div className="grid aspect-video place-items-center rounded-lg border border-line bg-panel text-sm text-muted-foreground">
       Moments play here once the scan finds them.
     </div>
   }
@@ -19,13 +19,13 @@ export function MomentPlayer({ recordingUrl, moment }: { recordingUrl: string; m
       {source
         ? <iframe key={moment.id} className="aspect-video w-full bg-black" src={source} title={`Moment ${title}`}
           allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
-        : <p className="grid aspect-video place-items-center p-6 text-sm text-muted">This recording cannot be embedded.</p>}
+        : <p className="grid aspect-video place-items-center p-6 text-sm text-muted-foreground">This recording cannot be embedded.</p>}
       <figcaption className="grid gap-1 px-4 py-3 text-sm">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <span className="font-medium">{title}<span className="ml-2 font-mono text-xs text-muted">{strengthLabel(moment.strength)}</span></span>
-          {external && <a className="text-muted hover:text-ink" href={external} target="_blank" rel="noreferrer">Open on site ↗</a>}
+          <span className="font-medium">{title}<span className="ml-2 font-mono text-xs text-muted-foreground">{strengthLabel(moment.strength)}</span></span>
+          {external && <a className="text-muted-foreground hover:text-ink" href={external} target="_blank" rel="noreferrer">Open on site ↗</a>}
         </div>
-        {moment.evidence.summary && <p className="text-muted">{moment.evidence.summary}</p>}
+        {moment.evidence.summary && <p className="text-muted-foreground">{moment.evidence.summary}</p>}
         {status?.clipReady && moment.run_id && <Link className="font-medium text-ink underline-offset-4 hover:underline" to={`/clips/${encodeURIComponent(moment.run_id)}`}>Watch the clip made from this moment →</Link>}
       </figcaption>
     </figure>

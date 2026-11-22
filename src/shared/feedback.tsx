@@ -10,5 +10,5 @@ export function ReadError({ error, retry }: { error: unknown; retry: () => void 
 }
 
 export function CommandError({ error }: { error: unknown }) {
-  return error ? <p className="text-sm text-alert" role="alert">{apiErrorMessage(error)}</p> : null
+  return error ? <p className="text-sm text-destructive" role="alert">{apiErrorMessage(error)}</p> : null
 }

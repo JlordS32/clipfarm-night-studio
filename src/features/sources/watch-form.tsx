@@ -5,6 +5,12 @@ import { ApiError } from '../../shared/api'
 import { CommandError } from '../../shared/feedback'
 import { saveWatch, watchConfig, watchesQuery, watchTuning, type Watch, type WatchConfig } from './api'
 import { Select } from '../../shared/select'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { ChevronDown } from 'lucide-react'
 
 const tuningKeys = Object.keys(watchTuning) as (keyof typeof watchTuning)[]
 
@@ -56,28 +62,28 @@ export function WatchForm({ watch, close }: { watch?: Watch; close: () => void }
       <div className="grid gap-4 sm:grid-cols-2">
         <label>Provider<Select name="provider" defaultValue={watch?.provider ?? 'youtube'} disabled={!!watch}
           options={[{ value: 'youtube', label: 'YouTube' }, { value: 'twitch', label: 'Twitch' }]} /></label>
-        <label>Channel ID or login<input className="field" name="channel_id" required maxLength={200} defaultValue={watch?.channel_id} readOnly={!!watch} /></label>
-        <label>Creator<input className="field" name="creator" required maxLength={200} defaultValue={watch?.config.creator} /></label>
-        <label>Model<input className="field" name="model" required maxLength={100} defaultValue={watch?.config.model} /></label>
+        <label>Channel ID or login<Input className="mt-1" name="channel_id" required maxLength={200} defaultValue={watch?.channel_id} readOnly={!!watch} /></label>
+        <label>Creator<Input className="mt-1" name="creator" required maxLength={200} defaultValue={watch?.config.creator} /></label>
+        <label>Model<Input className="mt-1" name="model" required maxLength={100} defaultValue={watch?.config.model} /></label>
       </div>
-      <label>Allowed categories, one per line<textarea className="field min-h-20" name="allowed_categories" defaultValue={watch?.config.allowed_categories.join('\n')} /></label>
-      <details>
-        <summary className="cursor-pointer text-ink">Observation settings</summary>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {tuningKeys.map((key) => <label key={key}>{watchTuning[key].label}<input className="field" name={key} type="number" required
+      <label>Allowed categories, one per line<Textarea className="mt-1 min-h-20" name="allowed_categories" defaultValue={watch?.config.allowed_categories.join('\n')} /></label>
+      <Collapsible>
+        <CollapsibleTrigger className="group inline-flex cursor-pointer items-center gap-1 text-ink">Observation settings<ChevronDown className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" /></CollapsibleTrigger>
+        <CollapsibleContent forceMount className="mt-3 grid gap-3 data-[state=closed]:hidden sm:grid-cols-2">
+          {tuningKeys.map((key) => <label key={key}>{watchTuning[key].label}<Input className="mt-1" name={key} type="number" required
             min={watchTuning[key].min} max={watchTuning[key].max} defaultValue={watch?.config[key] ?? watchTuning[key].value} /></label>)}
-        </div>
-      </details>
+        </CollapsibleContent>
+      </Collapsible>
       {!watch && <fieldset className="grid gap-2">
         <legend className="mb-2 font-medium">Initial state</legend>
-        <label><input className="me-2" type="checkbox" name="enabled" defaultChecked />Enable capture</label>
-        <label><input className="me-2" type="checkbox" name="candidate_enabled" defaultChecked />Allow new candidates</label>
+        <label className="flex items-center gap-2"><Checkbox name="enabled" defaultChecked />Enable capture</label>
+        <label className="flex items-center gap-2"><Checkbox name="candidate_enabled" defaultChecked />Allow new candidates</label>
       </fieldset>}
-      {validation && <p className="text-alert" role="alert">{validation}</p>}
+      {validation && <p className="text-destructive" role="alert">{validation}</p>}
       <CommandError error={save.error} />
       <div className="flex gap-2">
-        <button className="action primary" type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save watch'}</button>
-        <button className="action" type="button" onClick={close} disabled={save.isPending}>Close editor</button>
+        <Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save watch'}</Button>
+        <Button variant="outline" type="button" onClick={close} disabled={save.isPending}>Close editor</Button>
       </div>
     </form>
   )

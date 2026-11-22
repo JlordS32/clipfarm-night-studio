@@ -4,6 +4,7 @@ import { ReadError } from '../../shared/feedback'
 import { dateLabel, label } from '../../shared/presentation'
 import { recentScansQuery, scanPages, type ScanSummary } from './api'
 import { recordingTitle, scanLabels } from './presentation'
+import { Button } from '@/components/ui/button'
 
 function RecordingRows({ scans }: { scans: ScanSummary[] }) {
   return (
@@ -28,11 +29,11 @@ export function RecentRecordings() {
     <section aria-labelledby="recent-recordings">
       <div className="mb-2 flex items-baseline justify-between gap-3">
         <h2 id="recent-recordings" className="font-medium">Recent recordings</h2>
-        <Link className="text-sm text-muted hover:text-ink" to="/recordings">View all recordings →</Link>
+        <Link className="text-sm text-muted-foreground hover:text-ink" to="/recordings">View all recordings →</Link>
       </div>
-      {query.isPending && <p role="status" className="text-muted">Loading recordings…</p>}
+      {query.isPending && <p role="status" className="text-muted-foreground">Loading recordings…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
-      {query.isSuccess && query.data.length === 0 && <p className="text-muted">No recordings yet. Paste a link above to start.</p>}
+      {query.isSuccess && query.data.length === 0 && <p className="text-muted-foreground">No recordings yet. Paste a link above to start.</p>}
       {query.isSuccess && query.data.length > 0 && <RecordingRows scans={query.data} />}
     </section>
   )
@@ -46,17 +47,17 @@ export function RecordingsListPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-medium tracking-tight">Recordings</h1>
-          <p className="mt-1 text-muted">Every recording you have scanned, newest first.</p>
+          <p className="mt-1 text-muted-foreground">Every recording you have scanned, newest first.</p>
         </div>
-        <Link className="action primary" to="/">Find moments in a new recording</Link>
+        <Button asChild><Link to="/">Find moments in a new recording</Link></Button>
       </div>
-      {query.isPending && <p role="status" className="text-muted">Loading recordings…</p>}
+      {query.isPending && <p role="status" className="text-muted-foreground">Loading recordings…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
-      {query.isSuccess && scans.length === 0 && <p className="text-muted">No recordings yet.</p>}
+      {query.isSuccess && scans.length === 0 && <p className="text-muted-foreground">No recordings yet.</p>}
       {scans.length > 0 && <RecordingRows scans={scans} />}
-      {query.hasNextPage && <button className="action justify-self-start" type="button" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>
+      {query.hasNextPage && <Button variant="outline" className="justify-self-start" type="button" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>
         {query.isFetchingNextPage ? 'Loading more…' : 'Load more'}
-      </button>}
+      </Button>}
     </section>
   )
 }

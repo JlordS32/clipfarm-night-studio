@@ -7,6 +7,8 @@ import { useToast } from '../../shared/use-toast'
 import { operationalFields, saveSettings, settingsQuery, type OperationalSettings, type Settings } from './api'
 import { modelOptions } from './models'
 import { Select } from '../../shared/select'
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
 
 type LimitName = 'manual_max_clips' | 'max_running_scans' | 'max_running_prepare' | 'max_running_render' | 'max_running_media'
 type Limit = { name: LimitName; label: string; hint: string; unit: string; max: number }
@@ -64,7 +66,8 @@ function LimitRow({ limit, value, state, schedule, flush }: {
 }) {
   return <SettingRow label={<label htmlFor={limit.name}>{limit.label}</label>} hint={`${limit.hint} 1 to ${limit.max}.`} state={state}>
     <span className="settings-number">
-      <input id={limit.name} name={limit.name} type="number" inputMode="numeric" min={1} max={limit.max} required defaultValue={value}
+      <Input id={limit.name} name={limit.name} type="number" inputMode="numeric" min={1} max={limit.max} required defaultValue={value}
+        className="h-9 w-18 text-right tabular-nums"
         aria-invalid={typeof state === 'object'}
         onChange={(event) => schedule(limit.name, event.target.valueAsNumber)}
         onBlur={(event) => flush(limit.name, event.target.valueAsNumber)} />
@@ -79,9 +82,9 @@ export function SettingsPage() {
     <section className="settings-page">
       <div>
         <h1 className="text-3xl font-medium">Settings</h1>
-        <p className="mt-1 text-muted">Changes save as you make them and apply to the next scan or clip job. Work already queued keeps the settings it started with.</p>
+        <p className="mt-1 text-muted-foreground">Changes save as you make them and apply to the next scan or clip job. Work already queued keeps the settings it started with.</p>
       </div>
-      {query.isPending && <p role="status" className="text-muted">Loading settings…</p>}
+      {query.isPending && <p role="status" className="text-muted-foreground">Loading settings…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
       {query.data && <>
         <SettingsForm current={query.data.operational} />
@@ -144,13 +147,13 @@ function SettingsForm({ current }: { current: OperationalSettings }) {
       <SettingsSection title="Editorial" description="The model that reviews picked moments and decides the cut, layout and captions.">
         <SettingRow label={<label htmlFor="editorial_enabled">Use the editorial model</label>} state={states.editorial_enabled}
           hint="When off, picked moments stop before the editor and no model calls are made.">
-          <input id="editorial_enabled" className="switch" type="checkbox" role="switch" name="editorial_enabled"
-            defaultChecked={current.editorial_enabled} onChange={(event) => flush('editorial_enabled', event.target.checked)} />
+          <Switch id="editorial_enabled" name="editorial_enabled"
+            defaultChecked={current.editorial_enabled} onCheckedChange={(checked) => flush('editorial_enabled', checked)} />
         </SettingRow>
         <SettingRow wide label={<span className="settings-label">Default model</span>} state={states.default_model}
           hint="Preselected when you find moments. It must be available on your ChatGPT plan.">
           <Select name="default_model" aria-label="Default model" defaultValue={current.default_model}
-            options={modelOptions(current.default_model)} onChange={(value) => flush('default_model', value)} />
+            options={modelOptions(current.default_model)} onChange={(value) => flush('default_model', value)} className="mt-0" />
         </SettingRow>
       </SettingsSection>
 

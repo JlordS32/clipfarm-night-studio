@@ -8,6 +8,7 @@ import { accountQuery, activityQuery, busyStates, changeRun, resumableStates, re
 import { ImportForm } from './import-form'
 import { Select } from '../../shared/select'
 import { useToast } from '../../shared/use-toast'
+import { Button } from '@/components/ui/button'
 
 export function RunsPage() {
   const query = useInfiniteQuery(runPages)
@@ -16,7 +17,7 @@ export function RunsPage() {
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-medium tracking-tight">Processing runs</h1>
-        <Link className="action" to="/recordings">Find moments</Link>
+        <Button asChild variant="outline"><Link to="/recordings">Find moments</Link></Button>
       </div>
       <AccountPanel />
       <ImportForm />
@@ -24,20 +25,20 @@ export function RunsPage() {
         <h2 className="font-medium">Recent jobs</h2>
         {query.isPending && <p role="status">Loading jobs…</p>}
         {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
-        {query.isSuccess && rows.length === 0 && <p className="mt-2 text-muted">No processing runs yet.</p>}
+        {query.isSuccess && rows.length === 0 && <p className="mt-2 text-muted-foreground">No processing runs yet.</p>}
         <ul className="mt-2 divide-y divide-line">
           {rows.map((run) => (
             <li key={run.id}>
               <Link className="grid gap-1 py-3 sm:grid-cols-[1fr_auto_auto] sm:gap-5 hover:text-white" to={`/runs/${encodeURIComponent(run.id)}`}>
                 <span className="min-w-0 truncate">{run.source_metadata.credit?.creator ?? run.id}</span>
-                <span className="text-muted">{sentence(run.state)}</span>
-                <span className="text-sm text-muted">{dateLabel(run.created_at)}</span>
+                <span className="text-muted-foreground">{sentence(run.state)}</span>
+                <span className="text-sm text-muted-foreground">{dateLabel(run.created_at)}</span>
               </Link>
             </li>
           ))}
         </ul>
-        {query.hasNextPage && <button className="action mt-3" type="button" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>Load older runs</button>}
-        <p className="mt-3 text-xs text-muted">Runs with the same timestamp may be skipped between pages.</p>
+        {query.hasNextPage && <Button variant="outline" className="mt-3" type="button" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>Load older runs</Button>}
+        <p className="mt-3 text-xs text-muted-foreground">Runs with the same timestamp may be skipped between pages.</p>
       </section>
       <ActivityPanel />
     </div>
@@ -74,35 +75,35 @@ function RunDetail({ runId }: { runId: string }) {
   const recording = run?.source_metadata.origin?.scan_id
   return (
     <section className="grid gap-4">
-      <Link className="text-sm text-muted hover:text-ink" to={run?.source_metadata.origin?.scan_id ? `/recordings/${encodeURIComponent(run.source_metadata.origin.scan_id)}` : '/'}>← Back to recording</Link>
+      <Link className="text-sm text-muted-foreground hover:text-ink" to={run?.source_metadata.origin?.scan_id ? `/recordings/${encodeURIComponent(run.source_metadata.origin.scan_id)}` : '/'}>← Back to recording</Link>
       <h1 className="text-3xl font-medium">{credit?.creator ?? 'Processing run'}</h1>
       {query.isPending && <p role="status">Loading run…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
       {run && <div className="grid gap-5 lg:grid-cols-2 lg:items-start"><div className="panel grid gap-3">
-        <p className="wrap-anywhere font-mono text-xs text-muted">{run.id}</p>
+        <p className="wrap-anywhere font-mono text-xs text-muted-foreground">{run.id}</p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-          <dt>Status</dt><dd className="text-muted">{sentence(run.state)}</dd>
+          <dt>Status</dt><dd className="text-muted-foreground">{sentence(run.state)}</dd>
           <dt>Disposition</dt><dd className="">{sentence(run.disposition)}</dd>
           <dt>Created</dt><dd>{dateLabel(run.created_at)}</dd>
           {window && <><dt>Requested range</dt><dd>{offset(window.start_ms ?? 0)} to {window.end_ms == null ? 'automatic end' : offset(window.end_ms)}</dd></>}
           {capture && <><dt>Capture window</dt><dd>{offset(capture.start_ms)} to {offset(capture.end_ms)} (capture-relative)</dd></>}
         </dl>
         <div className="flex flex-wrap gap-2">
-          {source && <a className="action" href={source} target="_blank" rel="noreferrer">Open source</a>}
-          {recording && <Link className="action" to={`/recordings/${encodeURIComponent(recording)}`}>Open recording scan</Link>}
-          {run.current_revision_id && <Link className="action primary" to={`/clips/${encodeURIComponent(runId)}`}>Open clip</Link>}
-          {retryStates.has(run.state) && <button className="action" type="button" disabled={command.isPending || run.invocations.some((invocation) => invocation.state === 'reserved' || invocation.state === 'ambiguous')} onClick={() => command.mutate('retry')}>Retry run</button>}
-          {busyStates.has(run.state) && <button className="action" type="button" disabled={command.isPending} onClick={() => command.mutate('cancel')}>Cancel run</button>}
+          {source && <Button asChild variant="outline"><a href={source} target="_blank" rel="noreferrer">Open source</a></Button>}
+          {recording && <Button asChild variant="outline"><Link to={`/recordings/${encodeURIComponent(recording)}`}>Open recording scan</Link></Button>}
+          {run.current_revision_id && <Button asChild><Link to={`/clips/${encodeURIComponent(runId)}`}>Open clip</Link></Button>}
+          {retryStates.has(run.state) && <Button variant="outline" type="button" disabled={command.isPending || run.invocations.some((invocation) => invocation.state === 'reserved' || invocation.state === 'ambiguous')} onClick={() => command.mutate('retry')}>Retry run</Button>}
+          {busyStates.has(run.state) && <Button variant="outline" type="button" disabled={command.isPending} onClick={() => command.mutate('cancel')}>Cancel run</Button>}
         </div>
         <CommandError error={command.error} />
         </div><div className="panel grid gap-3"><h2 className="font-medium">Processing stages</h2>
-        {run.jobs.length === 0 && <p className="text-muted">No stages recorded yet.</p>}
+        {run.jobs.length === 0 && <p className="text-muted-foreground">No stages recorded yet.</p>}
         <ol className="divide-y divide-line">
           {run.jobs.map((job) => <li className="grid grid-cols-[1fr_1fr_auto] gap-2 py-2 text-sm" key={job.id}>
-            <span>{sentence(job.stage)}</span><span>{sentence(job.status)}</span><span className="text-muted">Attempts {job.attempts}</span>
+            <span>{sentence(job.stage)}</span><span>{sentence(job.status)}</span><span className="text-muted-foreground">Attempts {job.attempts}</span>
           </li>)}
         </ol>
-        {run.invocations.length > 0 && <p className="text-sm text-muted">Editorial invocations {run.invocations.map((item) => label(item.state)).join(', ')}</p>}
+        {run.invocations.length > 0 && <p className="text-sm text-muted-foreground">Editorial invocations {run.invocations.map((item) => label(item.state)).join(', ')}</p>}
       </div></div>}
     </section>
   )
@@ -152,16 +153,16 @@ export function AccountPanel({ compact = false }: { compact?: boolean }) {
   return (
     <section className="panel" id="account-recovery" aria-label="AI Editor">
       <h2 className="font-medium">AI Editor</h2>
-      {account.isPending && <p role="status" className="text-muted">Loading account…</p>}
+      {account.isPending && <p role="status" className="text-muted-foreground">Loading account…</p>}
       {account.isError && <ReadError error={account.error} retry={() => void account.refetch()} />}
       {account.data && <div className="mt-2 grid gap-2 text-sm">
         <p className="text-ink">{status}</p>
-        <p className="text-muted">{account.data.editorial_enabled ? 'Editing on' : 'Editing off'}</p>
-        {account.data.reason && <p className="text-muted">{sentence(account.data.reason)}</p>}
+        <p className="text-muted-foreground">{account.data.editorial_enabled ? 'Editing on' : 'Editing off'}</p>
+        {account.data.reason && <p className="text-muted-foreground">{sentence(account.data.reason)}</p>}
         {account.data.reset_at && <p>Recorded retry time {dateLabel(account.data.reset_at)}</p>}
         {resumableStates.has(account.data.state) && <>
-          <p className="text-muted">Restore sign-in or quota before resuming eligible runs. Use the backend CLI to reconcile ambiguous invocations.</p>
-          <button className="action justify-self-start" type="button" disabled={command.isPending || account.data.active_invocations > 0} onClick={() => command.mutate()}>Resume account</button>
+          <p className="text-muted-foreground">Restore sign-in or quota before resuming eligible runs. Use the backend CLI to reconcile ambiguous invocations.</p>
+          <Button variant="outline" className="justify-self-start" type="button" disabled={command.isPending || account.data.active_invocations > 0} onClick={() => command.mutate()}>Resume account</Button>
           <CommandError error={command.error} />
         </>}
       </div>}
@@ -195,11 +196,11 @@ export function ActivityPanel({ compact = false }: { compact?: boolean }) {
         {(compact ? matching.slice(0, 5) : matching).map((event) => <li className="pb-3 text-sm last:pb-0" key={event.id}>
           {event.run_id ? <Link className="text-ink hover:underline" to={`/runs/${encodeURIComponent(event.run_id)}`}>{eventLabels[event.kind] ?? label(event.kind)}</Link> :
             <span>{eventLabels[event.kind] ?? label(event.kind)}</span>}
-          <time dateTime={event.created_at} className="mt-0.5 block text-xs text-muted">{dateLabel(event.created_at)}</time>
+          <time dateTime={event.created_at} className="mt-0.5 block text-xs text-muted-foreground">{dateLabel(event.created_at)}</time>
         </li>)}
       </ol>
-      {query.isSuccess && !matching?.length && <p className="text-sm text-muted">No matching events.</p>}
-      {!compact && query.hasNextPage && <button className="action mt-3" type="button" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>Load older events</button>}
+      {query.isSuccess && !matching?.length && <p className="text-sm text-muted-foreground">No matching events.</p>}
+      {!compact && query.hasNextPage && <Button variant="outline" className="mt-3" type="button" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>Load older events</Button>}
     </section>
   )
 }

@@ -1,25 +1,55 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+
+/* The workspace is always dark; shadcn components key their dark styles off this class on <html>. */
+@custom-variant dark (&:is(.dark *));
 
 @theme {
+  /* Carbon palette. Names follow shadcn/ui so its components theme themselves:
+     primary is the lime accent, accent and muted are neutral surfaces, muted-foreground is secondary text. */
   --color-ground: #0d0d0f;
   --color-panel: #171719;
   --color-line: #2b2b30;
   --color-line-hover: #52525b;
   --color-ink: #fafafa;
-  --color-muted: #a1a1aa;
-  --color-primary-hover: #e4e4e7;
-  --color-accent: #c6f432;
-  --color-accent-hover: #b4e01f;
-  --color-accent-ink: #0d0d0f;
+
+  --color-background: var(--color-ground);
+  --color-foreground: var(--color-ink);
+  --color-card: var(--color-panel);
+  --color-card-foreground: var(--color-ink);
+  --color-popover: var(--color-panel);
+  --color-popover-foreground: var(--color-ink);
+  --color-primary: #c6f432;
+  --color-primary-hover: #b4e01f;
+  --color-primary-foreground: #0d0d0f;
+  --color-secondary: #242428;
+  --color-secondary-foreground: var(--color-ink);
+  --color-muted: #242428;
+  --color-muted-foreground: #a1a1aa;
+  --color-accent: #242428;
+  --color-accent-foreground: var(--color-ink);
+  --color-destructive: #ef6f73;
+  --color-border: var(--color-line);
+  --color-input: var(--color-line);
+  --color-ring: #e4e4e7;
+
   --color-status-live: #4cc38a;
   --color-status-wait: #d9a441;
   --color-status-active: #7aa2d6;
-  --color-alert: #ef6f73;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
   --font-sans: "DM Sans", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", Consolas, monospace;
 }
 
 @layer base {
+  /* Tailwind 4 borders default to currentColor; shadcn components expect the border token. */
+  *, ::before, ::after {
+    border-color: var(--color-border);
+  }
+
   body {
     min-height: 100vh;
     background: var(--color-ground);
@@ -28,17 +58,14 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-primary-hover);
+    outline: 2px solid var(--color-ring);
     outline-offset: 3px;
   }
 }
 
 @layer components {
   .panel { @apply rounded-lg border border-line bg-panel p-4; }
-  .action { @apply inline-flex min-h-10 items-center gap-2 rounded-md border border-line px-3 py-2 text-sm font-medium text-ink hover:border-line-hover disabled:cursor-not-allowed disabled:opacity-50; }
-  .primary { @apply border-transparent bg-accent text-accent-ink hover:border-transparent hover:bg-accent-hover; }
-  .field { @apply mt-1 block w-full rounded-md border border-line bg-ground px-3 py-2 text-ink; }
-  .status-dot { @apply inline-block size-1.5 shrink-0 rounded-full bg-muted; }
+  .status-dot { @apply inline-block size-1.5 shrink-0 rounded-full bg-muted-foreground; }
   .status-dot[data-tone="live"] { background: var(--color-status-live); }
   .status-dot[data-tone="wait"] { background: var(--color-status-wait); }
   .status-dot[data-tone="active"] { background: var(--color-status-active); }
@@ -53,7 +80,7 @@
     content: "";
     position: absolute;
     inset: 0 5px 5px 0;
-    border: 2px solid var(--color-muted);
+    border: 2px solid var(--color-muted-foreground);
     border-radius: 3px;
   }
 

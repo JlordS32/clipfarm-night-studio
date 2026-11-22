@@ -1,11 +1,12 @@
 import './carbon.css'
-import { useEntrance } from '../../shared/motion'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { Link, NavLink, useLocation } from 'react-router'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { recentScansQuery, recordingTitle, scanPages } from '../recordings'
 import { clipPages, clipLink, clipTitle } from '../clips'
 import { destinations, keyboardShortcut, quickAccessLimit } from './navigation'
+import { Button } from '@/components/ui/button'
+import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 
 function Icon({ path }: { path: string }) {
   return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>
@@ -13,45 +14,37 @@ function Icon({ path }: { path: string }) {
 
 const recordingLink = (id: string) => '/recordings/' + encodeURIComponent(id)
 
-function WorkspaceSearch({ close }: { close: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEntrance(ref, 'search')
-  const [term, setTerm] = useState('')
-  const scans = useInfiniteQuery(scanPages)
-  const clips = useInfiniteQuery(clipPages)
-  const searchInput = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    ref.current?.showModal()
-    searchInput.current?.focus()
-  }, [])
-  const records = scans.data?.pages.flat() ?? []
-  const cuts = clips.data?.pages.flat() ?? []
-  const entries = [
-    ...destinations.map(item => ({ ...item, kind: 'Page' })),
-    ...records.map(r => ({ path: recordingLink(r.id), label: recordingTitle(r), kind: 'Recording' })),
-    ...cuts.map(c => ({ path: clipLink(c), label: clipTitle(c), kind: 'Clip' })),
+// Ctrl+K search over pages and the recordings and clips loaded so far; cmdk filters and moves the selection.
+function WorkspaceSearch({ open, setOpen }: { open: boolean; setOpen: (open: boolean) => void }) {
+  const navigate = useNavigate()
+  const scans = useInfiniteQuery({ ...scanPages, enabled: open })
+  const clips = useInfiniteQuery({ ...clipPages, enabled: open })
+  const unique = <T extends { path: string }>(items: T[]) => [...new Map(items.map(item => [item.path, item])).values()]
+  const groups = [
+    { heading: 'Pages', kind: 'page', items: destinations.map(item => ({ path: item.path, label: item.label })) },
+    { heading: 'Recordings', kind: 'recording', items: unique((scans.data?.pages.flat() ?? []).map(r => ({ path: recordingLink(r.id), label: recordingTitle(r) }))) },
+    { heading: 'Clips', kind: 'clip', items: unique((clips.data?.pages.flat() ?? []).map(c => ({ path: clipLink(c), label: clipTitle(c) }))) },
   ]
-  const results = [...new Map(entries.map(e => [e.path, e])).values()].filter(e =>
-    (e.label + ' ' + e.kind).toLowerCase().includes(term.trim().toLowerCase()))
-  return <dialog className="workspace-search panel" ref={ref} aria-labelledby="search-title" onCancel={close}
-    onKeyDown={event => {
-      const links = Array.from(event.currentTarget.querySelectorAll('a'))
-      const index = links.indexOf(document.activeElement as HTMLAnchorElement)
-      if (links.length && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
-        event.preventDefault()
-        const next = event.key === 'ArrowDown' ? index + 1 : index < 1 ? links.length - 1 : index - 1
-        links[next % links.length].focus()
-      } else if (event.key === 'Enter' && event.target instanceof HTMLInputElement) links[0]?.click()
-    }}>
-    <div className="flex items-center justify-between"><h2 id="search-title">Search workspace</h2><button type="button" onClick={close} aria-label="Close search">Esc</button></div>
-    <input ref={searchInput} aria-label="Search pages, recordings and clips" className="field" type="search" placeholder="Find a page, recording or clip…" value={term} onChange={e => setTerm(e.target.value)} />
-    <div className="search-results">{results.map(e => <Link key={e.path} to={e.path} onClick={close}>{e.label}<small>{e.kind}</small></Link>)}
-      {!results.length && <p>No matches in loaded results.</p>}</div>
-    {(clips.isLoading || scans.isLoading) && <p role="status">Loading workspace items…</p>}
-    {(clips.isError || scans.isError) && <p role="alert">Some workspace items could not be loaded.</p>}
-    <div className="flex flex-wrap gap-2">{scans.hasNextPage && <button className="action" disabled={scans.isFetching} onClick={() => void scans.fetchNextPage()}>Load more recordings</button>}
-      {clips.hasNextPage && <button className="action" disabled={clips.isFetching} onClick={() => void clips.fetchNextPage()}>Load more clips</button>}</div>
-  </dialog>
+  const go = (path: string) => {
+    setOpen(false)
+    void navigate(path)
+  }
+  return <CommandDialog open={open} onOpenChange={setOpen} title="Search workspace" description="Find a page, recording or clip"
+    className="border-line-hover bg-popover sm:max-w-xl">
+    <CommandInput aria-label="Search pages, recordings and clips" placeholder="Find a page, recording or clip…" />
+    <CommandList>
+      <CommandEmpty>No matches in loaded results.</CommandEmpty>
+      {groups.map(group => group.items.length > 0 && <CommandGroup key={group.heading} heading={group.heading}>
+        {group.items.map(item => <CommandItem key={item.path} value={`${item.label} ${group.kind} ${item.path}`} onSelect={() => go(item.path)}>{item.label}</CommandItem>)}
+      </CommandGroup>)}
+    </CommandList>
+    {(clips.isLoading || scans.isLoading) && <p role="status" className="px-4 py-2 text-sm text-muted-foreground">Loading workspace items…</p>}
+    {(clips.isError || scans.isError) && <p role="alert" className="px-4 py-2 text-sm text-destructive">Some workspace items could not be loaded.</p>}
+    {(scans.hasNextPage || clips.hasNextPage) && <div className="flex flex-wrap gap-2 border-t border-line p-3">
+      {scans.hasNextPage && <Button size="sm" variant="outline" disabled={scans.isFetching} onClick={() => void scans.fetchNextPage()}>Load more recordings</Button>}
+      {clips.hasNextPage && <Button size="sm" variant="outline" disabled={clips.isFetching} onClick={() => void clips.fetchNextPage()}>Load more clips</Button>}
+    </div>}
+  </CommandDialog>
 }
 
 export function WorkspaceShell({ children }: { children: ReactNode }) {
@@ -78,5 +71,5 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
     <small className="workspace-local">Local workspace</small>
   </aside><div className="workspace-content"><header className="workspace-bar"><div>Workspace <span>/</span> {current && detail && <><Link to={current.path}>{current.label}</Link> <span>/</span> </>}<b>{title ?? 'Unavailable'}</b></div>
     <button type="button" onClick={() => setSearching(true)} aria-label="Search workspace"><Icon path="M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0" /><span>Search workspace</span><kbd>{keyboardShortcut}</kbd></button>
-  </header>{children}</div>{searching && <WorkspaceSearch close={() => setSearching(false)} />}</div>
+  </header>{children}</div><WorkspaceSearch open={searching} setOpen={setSearching} /></div>
 }

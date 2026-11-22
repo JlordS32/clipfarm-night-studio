@@ -6,6 +6,7 @@ import { dateLabel, externalUrl, label, offset, sentence } from '../../shared/pr
 import { DrillDown, Metric } from '../../shared/telemetry'
 import { changeWatch, liveQuery, watchesQuery, type CaptureSession, type Watch, type WatchScope } from './api'
 import { WatchForm } from './watch-form'
+import { Button } from '@/components/ui/button'
 
 const minimumMediaWarningMs = 45_000
 const segmentIntervalsBeforeWarning = 3
@@ -41,14 +42,14 @@ export function SourceMonitor() {
   return (
     <section className="panel">
       <div className="flex items-baseline justify-between gap-3"><h2 className="font-medium">Source monitor</h2><DrillDown to="/sources">Sources</DrillDown></div>
-      {query.isPending && <p className="mt-2 text-sm text-muted" role="status">Checking sources…</p>}
-      {query.isError && <p className="mt-2 text-sm text-muted">Sources unavailable.</p>}
-      {query.isSuccess && !watch && <p className="mt-2 text-sm text-muted">No watched sources.</p>}
+      {query.isPending && <p className="mt-2 text-sm text-muted-foreground" role="status">Checking sources…</p>}
+      {query.isError && <p className="mt-2 text-sm text-muted-foreground">Sources unavailable.</p>}
+      {query.isSuccess && !watch && <p className="mt-2 text-sm text-muted-foreground">No watched sources.</p>}
       {watch && !query.isError && <>
         <p className="mt-3 text-sm font-medium">{watch.config.creator}</p>
         <dl className="mt-2 space-y-1.5 text-xs">
-          <div className="flex justify-between gap-3"><dt className="text-muted">Feed status</dt><dd className="text-right">{feedStatus(watch)}</dd></div>
-          <div className="flex justify-between gap-3"><dt className="text-muted">Auto-clipping</dt><dd>{watch.candidate_enabled ? 'On' : 'Off'}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Feed status</dt><dd className="text-right">{feedStatus(watch)}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Auto-clipping</dt><dd>{watch.candidate_enabled ? 'On' : 'Off'}</dd></div>
         </dl>
       </>}
     </section>
@@ -64,23 +65,23 @@ export function SourcesPage() {
     <section className="grid gap-5">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-3xl font-medium tracking-tight">Sources</h1>
-        <button className="action primary" type="button" onClick={() => setEditing(newWatch)} disabled={!!editing}>Add watch</button>
+        <Button type="button" onClick={() => setEditing(newWatch)} disabled={!!editing}>Add watch</Button>
       </div>
       <div className="panel" id="service-health">
         <h2 className="font-medium">Service health</h2>
-        {live.isPending && <p className="mt-2 text-muted" role="status">Loading live status…</p>}
+        {live.isPending && <p className="mt-2 text-muted-foreground" role="status">Loading live status…</p>}
         {live.isError && <ReadError error={live.error} retry={() => void live.refetch()} />}
         {live.data && <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
-          <div><dt className="text-muted">Observer</dt><dd>{live.data.observer.active ? 'Lease active' : 'Lease inactive'}</dd><dd className="text-xs text-muted">{dateLabel(live.data.observer.updated_at)}</dd></div>
-          <div><dt className="text-muted">Recorder capacity</dt><dd>{live.data.capacity.recorder_slots} slots · {live.data.capacity.node_slots} per node</dd></div>
-          <div><dt className="text-muted">Chat signals</dt><dd className="">{sentence(live.data.chat_capability)}</dd></div>
+          <div><dt className="text-muted-foreground">Observer</dt><dd>{live.data.observer.active ? 'Lease active' : 'Lease inactive'}</dd><dd className="text-xs text-muted-foreground">{dateLabel(live.data.observer.updated_at)}</dd></div>
+          <div><dt className="text-muted-foreground">Recorder capacity</dt><dd>{live.data.capacity.recorder_slots} slots · {live.data.capacity.node_slots} per node</dd></div>
+          <div><dt className="text-muted-foreground">Chat signals</dt><dd className="">{sentence(live.data.chat_capability)}</dd></div>
         </dl>}
       </div>
       {editing === newWatch && <WatchForm close={() => setEditing(undefined)} />}
       {editing && editing !== newWatch && <WatchForm key={editing.id} watch={editing} close={() => setEditing(undefined)} />}
-      {watches.isPending && <p className="text-muted" role="status">Loading watched channels…</p>}
+      {watches.isPending && <p className="text-muted-foreground" role="status">Loading watched channels…</p>}
       {watches.isError && <ReadError error={watches.error} retry={() => void watches.refetch()} />}
-      {watches.isSuccess && watches.data.length === 0 && <p className="panel text-muted">No channels are being watched. Add a watch to configure a source.</p>}
+      {watches.isSuccess && watches.data.length === 0 && <p className="panel text-muted-foreground">No channels are being watched. Add a watch to configure a source.</p>}
       <div className="grid gap-3 lg:grid-cols-2">
         {watches.data?.map((watch) => <WatchCard key={watch.id} watch={watch}
           session={live.data?.sessions.find((session) => session.watch_id === watch.id && presentSessionStates.has(session.state)) ??
@@ -110,23 +111,23 @@ function WatchCard({ watch, session, observedAt, segmentSeconds, edit, editing }
   return (
     <article className="panel grid gap-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div><h2 className="font-medium">{watch.config.creator}</h2><p className="text-sm text-muted">{watch.channel_id} · <span>{watch.provider === 'youtube' ? 'YouTube' : sentence(watch.provider)}</span></p></div>
-        <button className="action" type="button" onClick={edit} disabled={editing || command.isPending}>Edit watch</button>
+        <div><h2 className="font-medium">{watch.config.creator}</h2><p className="text-sm text-muted-foreground">{watch.channel_id} · <span>{watch.provider === 'youtube' ? 'YouTube' : sentence(watch.provider)}</span></p></div>
+        <Button variant="outline" type="button" onClick={edit} disabled={editing || command.isPending}>Edit watch</Button>
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-        <dt className="text-muted">Feed status</dt><dd>{feedStatus(watch)}</dd>
-        <dt className="text-muted">Auto-clipping</dt><dd>{watch.candidate_enabled ? 'On' : 'Off'}</dd>
-        <dt className="text-muted">Last provider success</dt><dd>{dateLabel(watch.last_success_at)}</dd>
-        <dt className="text-muted">Capture intent</dt><dd>{watch.capture_intent ? 'Requested' : 'Inactive'}{watch.intent_reason && ` · ${label(watch.intent_reason)}`}</dd>
-        <dt className="text-muted">Recorder</dt><dd>{session ? sentence(session.state) : 'No session'}{session?.reason && ` · ${label(session.reason)}`}</dd>
+        <dt className="text-muted-foreground">Feed status</dt><dd>{feedStatus(watch)}</dd>
+        <dt className="text-muted-foreground">Auto-clipping</dt><dd>{watch.candidate_enabled ? 'On' : 'Off'}</dd>
+        <dt className="text-muted-foreground">Last provider success</dt><dd>{dateLabel(watch.last_success_at)}</dd>
+        <dt className="text-muted-foreground">Capture intent</dt><dd>{watch.capture_intent ? 'Requested' : 'Inactive'}{watch.intent_reason && ` · ${label(watch.intent_reason)}`}</dd>
+        <dt className="text-muted-foreground">Recorder</dt><dd>{session ? sentence(session.state) : 'No session'}{session?.reason && ` · ${label(session.reason)}`}</dd>
         {session && <CaptureDetails key={session.id} session={session} observedAt={observedAt} segmentSeconds={segmentSeconds ?? 0} />}
       </dl>
       <div className="flex flex-wrap gap-2">
-        <button className="action" type="button" disabled={editing || command.isPending} onClick={() => command.mutate({ scope: 'capture', enabled: !watch.enabled })}>{watch.enabled ? 'Pause capture' : 'Resume capture'}</button>
-        <button className="action" type="button" disabled={editing || command.isPending} onClick={() => command.mutate({ scope: 'candidates', enabled: !watch.candidate_enabled })}>{watch.candidate_enabled ? 'Pause candidates' : 'Resume candidates'}</button>
-        {source && <a className="action" href={source} target="_blank" rel="noreferrer">Open source</a>}
+        <Button variant="outline" type="button" disabled={editing || command.isPending} onClick={() => command.mutate({ scope: 'capture', enabled: !watch.enabled })}>{watch.enabled ? 'Pause capture' : 'Resume capture'}</Button>
+        <Button variant="outline" type="button" disabled={editing || command.isPending} onClick={() => command.mutate({ scope: 'candidates', enabled: !watch.candidate_enabled })}>{watch.candidate_enabled ? 'Pause candidates' : 'Resume candidates'}</Button>
+        {source && <Button asChild variant="outline"><a href={source} target="_blank" rel="noreferrer">Open source</a></Button>}
       </div>
-      {session?.state === 'draining' && <p className="text-sm text-muted">Capture is draining. The recorder will stop after draining completes.</p>}
+      {session?.state === 'draining' && <p className="text-sm text-muted-foreground">Capture is draining. The recorder will stop after draining completes.</p>}
       <CommandError error={command.error} />
     </article>
   )
@@ -143,13 +144,13 @@ function CaptureDetails({ session, observedAt, segmentSeconds }: { session: Capt
   const detector = session.detector?.epoch === session.epoch ? session.detector : undefined
 
   return <>
-    <dt className="text-muted">Recorder lease</dt><dd>{dateLabel(session.lease_until)}</dd>
-    <dt className="text-muted">Captured media</dt><dd>{latest === null ? 'No media received' : `${offset(latest)} (capture-relative) · ${session.capture.segments.count} segments · ${(session.capture.segments.bytes / megabyte).toFixed(1)} MiB`}
-      {stalled && <span className="block text-alert">Media has not advanced in this view.</span>}
+    <dt className="text-muted-foreground">Recorder lease</dt><dd>{dateLabel(session.lease_until)}</dd>
+    <dt className="text-muted-foreground">Captured media</dt><dd>{latest === null ? 'No media received' : `${offset(latest)} (capture-relative) · ${session.capture.segments.count} segments · ${(session.capture.segments.bytes / megabyte).toFixed(1)} MiB`}
+      {stalled && <span className="block text-destructive">Media has not advanced in this view.</span>}
     </dd>
-    <dt className="text-muted">Detector</dt><dd>{detector ? `Processed through ${offset(detector.through_ms)}` : 'No detector progress for this recording epoch'}
-      {detector && latest !== null && <span className="block text-muted">Lag {offset(Math.max(0, latest - detector.through_ms))}</span>}
-      {detector?.last_issue && <span className="block text-alert">{sentence(detector.last_issue)}</span>}
+    <dt className="text-muted-foreground">Detector</dt><dd>{detector ? `Processed through ${offset(detector.through_ms)}` : 'No detector progress for this recording epoch'}
+      {detector && latest !== null && <span className="block text-muted-foreground">Lag {offset(Math.max(0, latest - detector.through_ms))}</span>}
+      {detector?.last_issue && <span className="block text-destructive">{sentence(detector.last_issue)}</span>}
     </dd>
   </>
 }

@@ -9,6 +9,9 @@ import { artifactUrl, clipCompleteState, clipQuery, reviewClip, type ClipDetail,
 import { revisionNumber } from './presentation'
 import { Select } from '../../shared/select'
 import { useToast } from '../../shared/use-toast'
+import { ChevronDown } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 
 const reviewLabels: Record<ReviewAction, string> = {
   approve: 'Approve',
@@ -29,10 +32,10 @@ function ClipPage({ runId }: { runId: string }) {
   return (
     <section aria-labelledby="clip-heading">
       {recording
-        ? <Link className="text-sm text-muted hover:text-ink" to={`/recordings/${encodeURIComponent(recording)}`}>← Back to recording</Link>
-        : <Link className="text-sm text-muted hover:text-ink" to="/clips">← All clips</Link>}
+        ? <Link className="text-sm text-muted-foreground hover:text-ink" to={`/recordings/${encodeURIComponent(recording)}`}>← Back to recording</Link>
+        : <Link className="text-sm text-muted-foreground hover:text-ink" to="/clips">← All clips</Link>}
       <h1 id="clip-heading" className="my-4 text-3xl font-medium tracking-tight">Clip review</h1>
-      {query.isPending && <p role="status" className="text-muted">Loading revision…</p>}
+      {query.isPending && <p role="status" className="text-muted-foreground">Loading revision…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
       {query.data && <ClipInspector clip={query.data} runId={runId} refresh={async () => (await query.refetch({ throwOnError: true })).data} />}
     </section>
@@ -77,12 +80,12 @@ function ClipInspector({ clip, runId, refresh }: { clip: ClipDetail; runId: stri
   return (
     <div className="grid items-start gap-6 border-t border-line pt-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       {revision ? <ClipVideo key={revision.id} id={revision.artifact_id} onReady={(ready) => setLoadedRevision(ready ? opened : undefined)} /> :
-        <p className="p-5 text-muted">This revision has no playable render.</p>}
+        <p className="p-5 text-muted-foreground">This revision has no playable render.</p>}
       <div className="grid gap-4 p-5 sm:p-6">
         <div>
           <h2 className="text-xl font-medium">{revision?.decision?.title || 'Rendered clip'}</h2>
-          {credit?.creator && <p className="mt-1 text-sm text-muted">{credit.creator}</p>}
-          {source && <a className="mt-1 inline-block text-sm text-muted underline-offset-4 hover:text-ink hover:underline" href={source} target="_blank" rel="noreferrer">Open original source ↗</a>}
+          {credit?.creator && <p className="mt-1 text-sm text-muted-foreground">{credit.creator}</p>}
+          {source && <a className="mt-1 inline-block text-sm text-muted-foreground underline-offset-4 hover:text-ink hover:underline" href={source} target="_blank" rel="noreferrer">Open original source ↗</a>}
         </div>
         <label className="text-sm">Opened revision<Select value={String(opened)} disabled={decision.isPending}
           options={clip.revisions.map((item) => ({
@@ -102,35 +105,34 @@ function ClipInspector({ clip, runId, refresh }: { clip: ClipDetail; runId: stri
             decision.reset()
           }}>Open current revision</button>
         </div>}
-        {revision?.decision && <div><h3 className="font-medium">Editorial decision</h3><p className="text-sm text-muted">{sentence(revision.decision.disposition)}{revision.decision.layout && ` · ${label(revision.decision.layout)}`}</p><p className="text-sm text-muted">{revision.decision.reason}</p></div>}
-        {revision?.assessment && <div><h3 className="font-medium">Assessment</h3><p className="text-sm text-muted">{sentence(revision.assessment.outcome)}</p><p className="text-sm text-muted">{revision.assessment.reason}</p></div>}
-        {revision?.technical && <details><summary className="cursor-pointer text-sm text-ink">Technical checks</summary><pre className="mt-2 whitespace-pre-wrap wrap-anywhere text-xs text-muted">{JSON.stringify(revision.technical, null, 2)}</pre></details>}
-        {clip.state !== clipCompleteState && <p className="text-sm text-muted">Review opens after the run completes assessment.</p>}
+        {revision?.decision && <div><h3 className="font-medium">Editorial decision</h3><p className="text-sm text-muted-foreground">{sentence(revision.decision.disposition)}{revision.decision.layout && ` · ${label(revision.decision.layout)}`}</p><p className="text-sm text-muted-foreground">{revision.decision.reason}</p></div>}
+        {revision?.assessment && <div><h3 className="font-medium">Assessment</h3><p className="text-sm text-muted-foreground">{sentence(revision.assessment.outcome)}</p><p className="text-sm text-muted-foreground">{revision.assessment.reason}</p></div>}
+        {revision?.technical && <Collapsible><CollapsibleTrigger className="group inline-flex cursor-pointer items-center gap-1 text-sm text-ink">Technical checks<ChevronDown className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" /></CollapsibleTrigger><CollapsibleContent><pre className="mt-2 whitespace-pre-wrap wrap-anywhere text-xs text-muted-foreground">{JSON.stringify(revision.technical, null, 2)}</pre></CollapsibleContent></Collapsible>}
+        {clip.state !== clipCompleteState && <p className="text-sm text-muted-foreground">Review opens after the run completes assessment.</p>}
         <div className="flex flex-wrap gap-2" aria-label="Owner decision">
-          {(Object.keys(reviewLabels) as ReviewAction[]).map((action) => <button
-            className={action === 'approve' ? 'action primary' : 'action'} type="button" key={action}
+          {(Object.keys(reviewLabels) as ReviewAction[]).map((action) => <Button
+            variant={action === 'approve' ? 'default' : 'outline'} type="button" key={action}
             disabled={!current || clip.state !== clipCompleteState || loadedRevision !== opened || decision.isPending || unconfirmed || lastReview?.action === action}
             onClick={() => decision.mutate(action)}
-          >{reviewLabels[action]}</button>)}
+          >{reviewLabels[action]}</Button>)}
         </div>
-        {decision.isSuccess && <p role="status" className="text-muted">Decision saved.</p>}
         {decision.error instanceof ApiError && decision.error.status === conflicts
-          ? <p role="alert" className="text-alert">The backend rejected the decision. Check the current revision and run state before reviewing again.</p>
+          ? <p role="alert" className="text-destructive">The backend rejected the decision. Check the current revision and run state before reviewing again.</p>
           : <CommandError error={decision.error} />}
-        {unconfirmed && <button type="button" className="action justify-self-start" onClick={() => {
+        {unconfirmed && <Button variant="outline" type="button" className="justify-self-start" onClick={() => {
           void refresh().then(() => { setUnconfirmed(false); decision.reset() }, () => undefined)
-        }}>Refresh history before trying again</button>}
+        }}>Refresh history before trying again</Button>}
         <div><h3 className="font-medium">Review history</h3>
           <ol className="mt-2 divide-y divide-line">
             {clip.reviews.toReversed().map((entry) => {
               const reviewedRevision = clip.revisions.find((item) => item.id === entry.revision_id)
               return <li className="py-2 text-sm" key={entry.id}>
                 {reviewLabels[entry.action as ReviewAction] ?? entry.action} · {reviewedRevision ? `Revision ${revisionNumber(reviewedRevision.revision)}` : `Revision ID ${entry.revision_id}`}
-                <span className="block text-xs text-muted">{dateLabel(entry.created_at)}</span>
+                <span className="block text-xs text-muted-foreground">{dateLabel(entry.created_at)}</span>
               </li>
             })}
           </ol>
-          {clip.reviews.length === 0 && <p className="mt-2 text-sm text-muted">No owner decisions yet.</p>}
+          {clip.reviews.length === 0 && <p className="mt-2 text-sm text-muted-foreground">No owner decisions yet.</p>}
         </div>
       </div>
     </div>

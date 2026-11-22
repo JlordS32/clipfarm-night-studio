@@ -10,6 +10,11 @@ import { MomentTimeline } from './moment-timeline'
 import { MomentPlayer } from './player'
 import { production, recordingTitle, scanLabels, strengthLabel, type Tone } from './presentation'
 import { useToast } from '../../shared/use-toast'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Progress } from '@/components/ui/progress'
+import { Badge } from '@/components/ui/badge'
 
 const pickLabels: Record<string, string> = {
   failed: 'Could not queue this moment. Select it again.',
@@ -17,9 +22,9 @@ const pickLabels: Record<string, string> = {
 }
 
 function StatusPill({ text, tone }: { text: string; tone: Tone }) {
-  return <span className="inline-flex items-center gap-1.5 text-sm text-muted">
+  return <Badge variant="outline" className="gap-1.5 border-line px-2 py-0.5 text-xs font-normal text-muted-foreground">
     <span className="status-dot" data-tone={tone} aria-hidden="true" />{text}
-  </span>
+  </Badge>
 }
 
 function RecordingName({ scanId, name, title }: { scanId: string; name: string | null | undefined; title: string }) {
@@ -44,15 +49,15 @@ function RecordingName({ scanId, name, title }: { scanId: string; name: string |
   if (!editing) {
     return <div className="flex flex-wrap items-baseline gap-x-3">
       <h1 className="text-3xl font-medium tracking-tight">{title}</h1>
-      <button type="button" className="text-sm text-muted hover:text-ink" onClick={() => setEditing(true)}>Rename</button>
+      <button type="button" className="text-sm text-muted-foreground hover:text-ink" onClick={() => setEditing(true)}>Rename</button>
     </div>
   }
   return (
     <form className="flex flex-wrap items-center gap-2" onSubmit={submit} aria-label="Rename recording">
-      <input className="field mt-0 w-full max-w-md text-lg" name="name" aria-label="Recording name" defaultValue={name ?? ''}
+      <Input className="w-full max-w-md text-lg" name="name" aria-label="Recording name" defaultValue={name ?? ''}
         maxLength={maximumNameLength} placeholder="Leave blank to use the creator's name" autoFocus />
-      <button className="action primary" type="submit" disabled={rename.isPending}>{rename.isPending ? 'Saving…' : 'Save'}</button>
-      <button className="action" type="button" disabled={rename.isPending} onClick={() => { setEditing(false); rename.reset() }}>Cancel</button>
+      <Button type="submit" disabled={rename.isPending}>{rename.isPending ? 'Saving…' : 'Save'}</Button>
+      <Button variant="outline" type="button" disabled={rename.isPending} onClick={() => { setEditing(false); rename.reset() }}>Cancel</Button>
       <CommandError error={rename.error} />
     </form>
   )
@@ -110,14 +115,14 @@ function RecordingDetail({ scanId }: { scanId: string }) {
 
   return (
     <section className="grid gap-5">
-      <Link className="text-sm text-muted hover:text-ink" to="/recordings">← All recordings</Link>
-      {query.isPending && <p role="status" className="text-muted">Loading recording…</p>}
+      <Link className="text-sm text-muted-foreground hover:text-ink" to="/recordings">← All recordings</Link>
+      {query.isPending && <p role="status" className="text-muted-foreground">Loading recording…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
       {scan && <>
         <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div className="grid gap-2">
             <RecordingName scanId={scanId} name={scan.name} title={recordingTitle(scan)} />
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
               <StatusPill text={scanLabels[scan.state] ?? label(scan.state)} tone={scanning ? 'active' : scan.state === 'ready' ? 'live' : 'wait'} />
               {scan.name && scan.creator && <span>{scan.creator}</span>}
               {source && <a className="hover:text-ink" href={source} target="_blank" rel="noreferrer">Open recording ↗</a>}
@@ -128,14 +133,14 @@ function RecordingDetail({ scanId }: { scanId: string }) {
               <div className={ready > 0 ? 'lead' : undefined}><dt>Clips ready</dt><dd>{ready}</dd></div>
             </dl>
           </div>
-          {scanning && <button className="action" type="button" disabled={pending} onClick={() => cancel.mutate()}>Stop scan</button>}
+          {scanning && <Button variant="outline" type="button" disabled={pending} onClick={() => cancel.mutate()}>Stop scan</Button>}
         </header>
 
         {(!complete || scan.reason || scan.gaps.length > 0) && <section className="panel grid gap-2" aria-label="Scan progress">
           <span className="text-sm">Scanned {offset(scan.scanned_through_ms)}{scan.scan_end_ms !== null && ` of ${offset(scan.scan_end_ms)}`}</span>
-          {scan.scan_end_ms !== null && scan.scan_end_ms > 0 && <progress className="h-1.5 w-full accent-white" aria-label="Scan progress" value={scan.scanned_through_ms} max={scan.scan_end_ms} />}
-          {scan.reason && scan.state !== 'ready' && <p className="text-sm text-muted">{sentence(scan.reason)}</p>}
-          {scan.gaps.length > 0 && <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
+          {scan.scan_end_ms !== null && scan.scan_end_ms > 0 && <Progress aria-label="Scan progress" value={Math.min(100, 100 * scan.scanned_through_ms / scan.scan_end_ms)} />}
+          {scan.reason && scan.state !== 'ready' && <p className="text-sm text-muted-foreground">{sentence(scan.reason)}</p>}
+          {scan.gaps.length > 0 && <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
             {scan.gaps.map((gap) => <li key={`${gap.start_ms}-${gap.end_ms}-${gap.reason}`}>Not scanned {offset(gap.start_ms)} to {offset(gap.end_ms)} · {label(gap.reason)}</li>)}
           </ul>}
         </section>}
@@ -150,21 +155,21 @@ function RecordingDetail({ scanId }: { scanId: string }) {
           <section className="panel grid min-w-0 gap-3" aria-label="Moments">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="font-medium">Moments <span className="font-normal text-muted">({scan.candidates.length})</span></h2>
-                <p className="text-xs text-muted">Click to play. Tick the ones you want as clips.</p>
+                <h2 className="font-medium">Moments <span className="font-normal text-muted-foreground">({scan.candidates.length})</span></h2>
+                <p className="text-xs text-muted-foreground">Click to play. Tick the ones you want as clips.</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                {selectable.length > 1 && <button className="action" type="button" disabled={pending} onClick={() =>
+                {selectable.length > 1 && <Button variant="outline" type="button" disabled={pending} onClick={() =>
                   setSelection(allSelected ? [] : selectable.map((item) => item.id))}>
                   {allSelected ? 'Clear selection' : 'Select all'}
-                </button>}
-                <button className="action primary" type="button" disabled={pending || selected.length === 0} onClick={() => picks.mutate(selected)}>
+                </Button>}
+                <Button type="button" disabled={pending || selected.length === 0} onClick={() => picks.mutate(selected)}>
                   {picks.isPending ? 'Creating…' : selected.length > 0 ? `Create ${selected.length} clip${selected.length === 1 ? '' : 's'}` : 'Create clips'}
-                </button>
+                </Button>
               </div>
             </div>
             <CommandError error={picks.error} />
-            {scan.candidates.length === 0 && <p className="text-muted">{scanning ? 'Moments appear here as the scan finds them.' : 'No moments to show.'}</p>}
+            {scan.candidates.length === 0 && <p className="text-muted-foreground">{scanning ? 'Moments appear here as the scan finds them.' : 'No moments to show.'}</p>}
             {scan.candidates.length > 0 && <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-panel lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto">
               {scan.candidates.map((item) => <MomentRow
                 key={item.id} item={item} result={results.get(item.id)} checked={selected.includes(item.id)}
@@ -190,23 +195,23 @@ function MomentRow({ item, result, checked, active, disabled, toggle, play }: {
   const pickProblem = result && item.state === 'available' ? pickLabels[result.status] : undefined
 
   return (
-    <li className={`grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-l-2 px-3 py-2.5 text-sm ${active ? 'border-l-accent bg-white/[0.06]' : 'border-l-transparent hover:bg-white/[0.03]'}`}>
+    <li className={`grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-l-2 px-3 py-2.5 text-sm ${active ? 'border-l-primary bg-white/[0.06]' : 'border-l-transparent hover:bg-white/[0.03]'}`}>
       <div className="pt-0.5">
         {item.state === 'available'
-          ? <input type="checkbox" className="size-4" checked={checked} disabled={disabled} onChange={toggle} aria-label={`Select moment at ${start}`} />
+          ? <Checkbox checked={checked} disabled={disabled} onCheckedChange={toggle} aria-label={`Select moment at ${start}`} />
           : <span className="status-dot mt-1.5" data-tone={status?.tone ?? 'neutral'} aria-hidden="true" />}
       </div>
       <div className="grid gap-0.5">
         <button type="button" className="grid gap-0.5 text-left" aria-pressed={active} aria-label={`Play moment at ${start}`} onClick={play}>
-          <span className="font-medium">{start} to {offset(item.end_ms)}<span className="ml-2 font-mono text-xs text-muted">{strengthLabel(item.strength)}</span></span>
-          {item.evidence.summary && <span className="text-xs text-muted">{item.evidence.summary}</span>}
+          <span className="font-medium">{start} to {offset(item.end_ms)}<span className="ml-2 font-mono text-xs text-muted-foreground">{strengthLabel(item.strength)}</span></span>
+          {item.evidence.summary && <span className="text-xs text-muted-foreground">{item.evidence.summary}</span>}
         </button>
-        {pickProblem && <p className="text-alert" role="status">{pickProblem}</p>}
-        {item.reason && item.state === 'available' && !pickProblem && <p className="text-xs text-muted">{sentence(item.reason)}</p>}
+        {pickProblem && <p className="text-destructive" role="status">{pickProblem}</p>}
+        {item.reason && item.state === 'available' && !pickProblem && <p className="text-xs text-muted-foreground">{sentence(item.reason)}</p>}
         {status && <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span role="status">{status.text}</span>
           {status.clipReady && run && <Link className="font-medium text-ink underline-offset-4 hover:underline" to={`/clips/${encodeURIComponent(run)}`}>Watch and review →</Link>}
-          {!status.clipReady && run && <Link className="text-muted hover:text-ink" to={`/runs/${encodeURIComponent(run)}`}>Details</Link>}
+          {!status.clipReady && run && <Link className="text-muted-foreground hover:text-ink" to={`/runs/${encodeURIComponent(run)}`}>Details</Link>}
         </div>}
       </div>
     </li>

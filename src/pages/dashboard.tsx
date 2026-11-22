@@ -7,7 +7,7 @@ export function Dashboard() {
     <section className="grid gap-6">
       <div>
         <h1 className="text-3xl font-medium tracking-tight">Find moments</h1>
-        <p className="mt-1 text-muted">Paste a recording, pick the moments you like, and get clips to review.</p>
+        <p className="mt-1 text-muted-foreground">Paste a recording, pick the moments you like, and get clips to review.</p>
       </div>
       <ScanForm />
       <div className="carbon-overview">

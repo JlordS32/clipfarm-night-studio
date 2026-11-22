@@ -105,7 +105,7 @@ function Thumbnail({ media, duration, pending }: { media?: string | null; durati
       )}
       {url && kind === 'image' && <img className={frameClass} src={url} alt="" onLoad={() => setDecoded(true)} onError={() => setKind('unavailable')} />}
       {(!url && !pending || kind === 'unavailable') && (
-        <div className="absolute inset-0 grid place-items-center text-xs text-muted">Preview unavailable</div>
+        <div className="absolute inset-0 grid place-items-center text-xs text-muted-foreground">Preview unavailable</div>
       )}
       {url && kind === 'video' && <span className={badge}><span aria-hidden="true">▶</span>{clipSeconds !== undefined ? durationLabel(clipSeconds) : 'Video'}</span>}
       {kind === 'image' && decoded && <span className={badge}>

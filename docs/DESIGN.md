@@ -18,7 +18,24 @@ The chrome stays quiet so the footage and the moments read first. Color appears 
 
 The desktop sidebar links to **Find moments**, **Recordings**, **Clips** and **Settings**. Quick access opens the two most recent recordings when available. On narrow screens the four destinations move to the top and content stacks vertically. The top bar's breadcrumb names the page: **Recording**, **Clip**, **Clip job**.
 
-**Search workspace** opens with Ctrl+K or Command+K. It matches page names and loaded recording and clip titles. Load more recordings or clips inside the dialog to extend the search. Arrow keys move through results, Enter opens a match, and Escape closes the dialog. [Workspace shell](../src/features/workspace/shell.tsx)
+**Search workspace** opens with Ctrl+K or Command+K as a shadcn `CommandDialog` (cmdk). It fuzzy-matches page names and loaded recording and clip titles, grouped as Pages, Recordings and Clips. Load more recordings or clips inside the dialog to extend the search. Arrow keys move the selection, Enter opens it, and Escape closes the dialog. [Workspace shell](../src/features/workspace/shell.tsx)
+
+## Components
+
+The interface is built from [shadcn/ui](https://ui.shadcn.com) components (new-york style) copied into `src/components/ui`, so they are owned code restyled to Carbon rather than a dependency to fight. `components.json` records the setup; add a new one with `npx shadcn@latest add <name>` and move the files into `src/components/ui` if the CLI places them under a literal `@/` folder (it does not read the TypeScript 7 path alias).
+
+| Need | Component |
+| --- | --- |
+| Actions | `Button`: `default` is the lime primary action, `outline` the bordered secondary; links take the look with `asChild` |
+| Text and numbers | `Input`, `Textarea` |
+| Choices | `Select` through the shared wrapper, `Checkbox`, `Switch` |
+| Overlays | `Dialog`, `Command` (workspace search), `Tooltip` |
+| Status | `Badge` (scan state), `Progress` (scan coverage), Sonner toasts |
+| Disclosure | `Collapsible` (technical checks, watch tuning) |
+
+Carbon-specific pieces stay custom because shadcn has no equivalent: the moment timeline, player, clip posters, recording figures, moments list, clip rows, activity feed and scan composer.
+
+Token names follow shadcn so its components theme themselves (`src/index.css`): `primary` is the lime accent, `accent`, `muted` and `secondary` are the neutral `#242428` surface, `muted-foreground` is secondary text, `destructive` is the error red, and `border`, `input`, `card` and `popover` map to the graphite ramp. Never use `bg-accent` for lime; it is the neutral hover surface. Nothing at rest casts a shadow; only floating panels (dropdowns, dialogs, toasts) do.
 
 ## Color
 
@@ -37,10 +54,10 @@ The desktop sidebar links to **Find moments**, **Recordings**, **Clips** and **S
 
 - Surfaces, borders and text come from the graphite ramp; borders use the divider or `#52525B` on hover.
 - The accent marks only: the primary action (one lime button per view, dark text); current and selected states (the current nav tab, the selected moment row and timeline mark, the selected clip row, the chosen dropdown option and an open dropdown's border), shown as lime text or a 2px lime edge on a 10% lime tint; the clips-ready figure when above zero; and checkboxes.
-- Dropdowns use the shared `Select` component, never a native `<select>`: a 40px trigger matching inputs (28px compact in the scan composer), a raised panel list with keyboard navigation, typeahead and a lime check on the chosen option.
+- Dropdowns use the shared `Select` wrapper (`src/shared/select.tsx`) over shadcn Select, never a native `<select>`: a 40px trigger matching inputs (28px compact in the scan composer), a raised panel list that flips to stay on screen, each option with an optional muted hint line, and a lime check on the chosen option.
 - Timeline heat: each moment mark mixes 25% to 90% accent into graphite by its audio strength relative to the recording, so loud moments read first.
 - Status colors only mark meaning and always sit next to a text label. No gradients, glows or colored shadows.
-- Scan progress is a 4px graphite track with an ink fill, like a render bar.
+- Scan progress is a 4px graphite track with an ink fill, like a render bar (shadcn Progress).
 
 ## Type
 
@@ -56,7 +73,7 @@ The desktop sidebar links to **Find moments**, **Recordings**, **Clips** and **S
 
 ## Notifications
 
-- Every notice is a toast from `useToast()` (`src/shared/toast.tsx`): bottom right, at most four, newest last; a raised graphite note with a status dot for tone (green success, blue info, red error), an optional lime link, and a dismiss button. Success clears after 4s, info 6s, errors 9s; hover or focus pauses the timer.
+- Every notice is a [Sonner](https://sonner.emilkowal.ski) toast sent through `useToast()` (`src/shared/use-toast.ts`), which keeps one call shape: text, tone (success, info or error) and an optional in-app link. The `Toaster` sits bottom right, shows at most four, has a close button, and is a graphite panel whose tone shows only in the icon colour (green, blue, red). Success clears after 4s, info 6s, errors 9s; hovering pauses them.
 - The owner's own actions toast where they happen: settings saved, scan queued, clips queued, scan stopped, recording renamed, clip reviewed, clip job requeued or cancelled.
 - Background outcomes toast from the activity feed (`EventToasts`): a scan finishing or failing, a clip ready for review, a clip job failing, and editorial account changes. Events already present on load stay silent.
 - Errors tied to one field or form also stay inline beside it, so the reason is still there after the toast clears.
