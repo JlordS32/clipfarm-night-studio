@@ -16,7 +16,7 @@ The chrome stays quiet so the footage and the moments read first. Color appears 
 
 ## Workspace
 
-The desktop sidebar links to **Find moments**, **Recordings**, **Clips** and **Settings**. Quick access opens the two most recent recordings when available. On narrow screens the four destinations move to the top and content stacks vertically. The top bar's breadcrumb names the page: **Recording**, **Clip**, **Clip job**.
+The desktop sidebar links to **Find moments**, **Recordings**, **Review**, **Clips**, **Clip jobs**, **Activity** and **Settings**. Quick access opens the two most recent recordings when available. On narrow screens the destinations move to a top row that scrolls sideways, and content stacks vertically. The top bar's breadcrumb names the page: **Recording**, **Clip**, **Clip job**; a clip job sits under Clip jobs.
 
 **Search workspace** opens with Ctrl+K or Command+K as a shadcn `CommandDialog` (cmdk). It fuzzy-matches page names and loaded recording and clip titles, grouped as Pages, Recordings and Clips. Load more recordings or clips inside the dialog to extend the search. Arrow keys move the selection, Enter opens it, and Escape closes the dialog. [Workspace shell](../src/features/workspace/shell.tsx)
 
@@ -71,10 +71,15 @@ Token names follow shadcn so its components theme themselves (`src/index.css`): 
 - The recording header shows three figures, Moments found, Picked and Clips ready, at 28px weight 500 with tabular numerals (24px on phones).
 - Recent clips on the dashboard are vertical 9:16 posters in a three-column grid (two on phones), with the status dot and title below. Media covers the frame.
 
+## Banners
+
+- **Not running** (amber) when no scanner or worker heartbeat is live.
+- **Editorial account** (red) when the model account is out of quota, needs sign-in or is blocked while editing is on: it says why, the recorded reason and expected reset, and offers **Resume**, disabled while model calls are still running. Both sit under the top bar on every page.
+
 ## Notifications
 
 - Every notice is a [Sonner](https://sonner.emilkowal.ski) toast sent through `useToast()` (`src/shared/use-toast.ts`), which keeps one call shape: text, tone (success, info or error) and an optional in-app link. The `Toaster` sits bottom right, shows at most four, has a close button, and is a graphite panel whose tone shows only in the icon colour (green, blue, red). Success clears after 4s, info 6s, errors 9s; hovering pauses them.
-- The owner's own actions toast where they happen: settings saved, scan queued, clips queued, scan stopped, recording renamed, clip reviewed, clip job requeued or cancelled.
+- The owner's own actions toast where they happen: settings saved, scan queued, clips queued, a time range queued, scan stopped, recording renamed, clip reviewed, clip job requeued or cancelled, editorial account resumed.
 - Background outcomes toast from the activity feed (`EventToasts`): a scan finishing or failing, a clip ready for review, a clip job failing, and editorial account changes. Events already present on load stay silent.
 - Errors tied to one field or form also stay inline beside it, so the reason is still there after the toast clears.
 
@@ -92,8 +97,11 @@ Token names follow shadcn so its components theme themselves (`src/index.css`): 
 | Recordings | Open a scan from the newest-first list. Each row shows its timestamp, state and candidate count. Load more to reach older scans. |
 | Recording | Inspect coverage and gaps, then choose a candidate from the timeline or moments list. The player uses YouTube start and end bounds or a Twitch start offset. Check the moments to produce and follow their queue states to review or job details. |
 | Clips | Filter or search loaded clips. Selecting a row updates the preview. **Review clip** opens the revision and its review history. |
-| Clip review | Play the render, inspect its editorial and technical details, open the original source, and approve, reject or request changes for the opened revision. If a newer render exists, open its revision before submitting another decision. |
-| Clip job | Inspect the job's source range, disposition and recorded stages. Available actions depend on the job state. |
+| Clip review | Play the render, read the editorial decision and reasoning, the assessment and the technical checks (a definition list behind a disclosure), download the render, open the original source, and approve, reject or request changes for the opened revision. If a newer render exists, open its revision before submitting another decision. With two or more revisions, **Compare revisions** plays any two side by side with their editorial summaries. |
+| Review | Works through clips that need review one at a time: the clip review view with keyboard shortcuts **A** approve, **R** reject, **C** request changes, **J** skip and **K** back (shown as key hints on the buttons, ignored while typing or in a dropdown). A decision moves to the next clip; Back revisits clips decided or skipped this session. The Clips page's queue strip links here. |
+| Clip jobs | Every clip job in tabs by state: Running (queued, running), Waiting (quota, sign-in, blocked), Failed (failed, expired) and Done, each with its loaded count. Rows show the source and requested range, status, created time, and Retry, Cancel or Clip actions. **Clip a time range** opens a dialog that queues one clip for a known range (up to 120 seconds) without a scan; the same dialog is linked under the Find moments composer. `/runs` redirects here. |
+| Clip job | Inspect the job's source range, disposition and recorded stages. Retry or cancel depending on the job state. |
+| Activity | The full event history, newest first and paged, with an event-type filter and a switch for routine bookkeeping events. The dashboard feed links here. |
 | Settings | Each section is a row: its name and purpose on the left (280px), its settings in one panel on the right, one setting per row with the control right-aligned (switch, dropdown, or a 72px number with its unit). Numeric limits are declared in one list in `settings-page.tsx`, so a new limit is one entry. Each setting saves itself: switches and dropdowns on change, numbers after a 700ms pause in typing or on leaving the field. Only that field is sent; the row shows Saving… or why it was not saved, and a successful save is a toast. Environment is the last section, read-only, with status dots on credentials. |
 
 Clip previews load private media from the same-origin artifact endpoint as they approach the viewport. The preview preserves the full frame. Video duration comes from render metadata or the decoded file. **Still** identifies a successfully decoded image, and **Preview unavailable** identifies media the browser cannot render. Revision labels are one-based in the interface. Review commands carry the backend's exact revision ID. [Shared theme](../src/index.css) · [Carbon layout](../src/features/workspace/carbon.css) · [Clip previews](../src/features/clips/clip-card.tsx) · [Browser workflow coverage](../tests/browser/workflows.spec.ts)

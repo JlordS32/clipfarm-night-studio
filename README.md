@@ -16,16 +16,17 @@ Open [Night Studio](http://127.0.0.1:4173) and enter the one-time code printed i
 
 Use `npm run dev` for Vite hot reload at [the development address](http://127.0.0.1:5173). The development gateway uses the configured token server-side and defaults to read-only. Set `CLIPFARM_DEV_COMMANDS=1` when testing commands with an isolated backend on a trusted machine. Use the built app and its sign-in step for normal operation.
 
-Night Studio currently focuses on the core loop: paste a recording link, pick moments, review the clips.
+Night Studio covers the owner's loop: paste a recording link, pick moments, review the clips (one by one with keyboard shortcuts on **Review**), and follow or recover clip jobs, the model account and the activity history.
 
 | Step | Required backend processes |
 | --- | --- |
 | Find moments in a recording | API (`clipfarm start`) and scanner (`clipfarm scanner`) |
 | Turn picked moments into clips | Processing worker (`clipfarm worker`) with editorial enabled |
 | Watch and review clips | API, PostgreSQL and accessible artifact storage |
+| Clip a known time range | API and processing worker |
 | Change settings | API; the worker and scanner pick up saved settings on their next job |
 
-The UI accepts an available model identifier supplied by the owner. A change request records a review decision. Run recovery depends on the backend's stage budget and account state.
+A change request records a review decision. Retrying a clip job depends on the backend's stage budget; resuming the model account requires no model call to be running.
 
 ## Verify
 

@@ -3,17 +3,18 @@ import { Link } from 'react-router'
 import { ReadError } from '../../shared/feedback'
 import { dateLabel } from '../../shared/presentation'
 import { activityQuery } from './api'
-import { describe } from './describe'
+import { describe, routineKinds } from './describe'
 
 const shownCount = 15
-// Bookkeeping events that would drown out what the owner cares about.
-const hiddenKinds = new Set(['claimed', 'invocation_reserved'])
 export function ActivityFeed() {
   const query = useQuery(activityQuery)
-  const events = (query.data ?? []).filter((event) => !hiddenKinds.has(event.kind)).slice(0, shownCount)
+  const events = (query.data ?? []).filter((event) => !routineKinds.has(event.kind)).slice(0, shownCount)
   return (
     <section className="activity-feed" aria-labelledby="activity-heading">
-      <h2 id="activity-heading" className="font-medium">Activity</h2>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="activity-heading" className="font-medium">Activity</h2>
+        <Link className="text-sm text-muted-foreground hover:text-ink" to="/activity">View all activity →</Link>
+      </div>
       {query.isPending && <p role="status" className="mt-2 text-sm text-muted-foreground">Loading activity…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
       {query.isSuccess && events.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Nothing has happened yet.</p>}

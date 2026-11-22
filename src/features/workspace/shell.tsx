@@ -62,7 +62,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', handleKey)
   }, [])
   const [section, detail] = pathname.split('/').slice(1)
-  const current = destinations.find(item => item.path === '/' + section)
+  // Clip job detail lives under /runs but belongs to the Clip jobs page.
+  const current = destinations.find(item => item.path === '/' + (section === 'runs' ? 'jobs' : section))
   const title = detail ? ({ recordings: 'Recording', clips: 'Clip', runs: 'Clip job' } as Record<string,string>)[section] : current?.label
   return <div className="workspace-shell"><aside className="workspace-sidebar">
     <Link className="workspace-brand" to="/"><span className="brand-mark" aria-hidden="true" />ClipFarm</Link>

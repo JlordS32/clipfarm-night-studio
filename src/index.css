@@ -69,6 +69,7 @@
   .status-dot[data-tone="live"] { background: var(--color-status-live); }
   .status-dot[data-tone="wait"] { background: var(--color-status-wait); }
   .status-dot[data-tone="active"] { background: var(--color-status-active); }
+  .status-dot[data-tone="alert"] { background: var(--color-destructive); }
   .brand-mark {
     position: relative;
     width: 1.5rem;

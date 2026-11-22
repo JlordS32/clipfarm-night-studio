@@ -32,6 +32,8 @@ const scan = {
   coverage: [[0, 60000]], gaps: [{ start_ms: 60000, end_ms: 90000, reason: 'source_unavailable' }],
 }
 let picked = false
+let accountState = 'waiting_quota'
+const jobStates: Record<string, string> = { 'fixture-running': 'running', 'fixture-failed': 'failed' }
 let servedWaiting = false
 let createdScan = false
 let watch = {
@@ -91,9 +93,11 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
         id: index + 1, revision: index, artifact_id: artifact, decision: { title: 'Fixture clip', disposition: 'keep' },
       })),
     })
-    case '/v1/jobs': return json(response, [{ ...run, id: 'fixture-running', state: 'running' }, run])
+    case '/v1/jobs': return json(response, [
+      ...Object.entries(jobStates).map(([id, state]) => ({ ...run, id, state, current_revision_id: null })), run,
+    ])
     case '/v1/jobs/sample-run': return json(response, run)
-    case '/v1/agent/status': return json(response, { state: 'waiting_quota', active_invocations: 0, editorial_enabled: true })
+    case '/v1/agent/status': return json(response, { state: accountState, reason: accountState === 'ready' ? null : 'usage_limit', active_invocations: 0, editorial_enabled: true })
     case '/v1/events': return json(response, [
       { id: 3, run_id: null, kind: 'scan_finished', created_at: timestamp, data: { scan_id: 'recording-one', name: scan.name ?? scan.creator, state: 'partial', moments: 2 } },
       { id: 2, run_id: runId, kind: 'claimed', created_at: timestamp, data: { stage: 'prepare' } },
@@ -151,6 +155,15 @@ async function writes(path: string, request: IncomingMessage, response: ServerRe
       reviews.push(record)
       return json(response, record)
     }
+    case '/v1/operations/resume-account':
+      accountState = 'ready'
+      return json(response, { state: accountState })
+    case '/v1/jobs/fixture-running/cancel':
+      jobStates['fixture-running'] = 'cancelled'
+      return json(response, { id: 'fixture-running' })
+    case '/v1/jobs/fixture-failed/retry':
+      jobStates['fixture-failed'] = 'queued'
+      return json(response, { id: 'fixture-failed' })
     case '/v1/settings':
       if (typeof input.manual_max_clips === 'number' && input.manual_max_clips > 200) return json(response, {}, 422)
       operational = { ...operational, ...input }

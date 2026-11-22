@@ -60,7 +60,9 @@
 }
 @media(max-width:700px){
  .workspace-sidebar {display:block;padding:10px 16px 5px}.workspace-sidebar nav {margin-top:6px;justify-content:space-between}
- .workspace-sidebar nav a {padding:7px 4px;gap:4px;font-size:12px}.workspace-sidebar nav svg {display:none}
+ .workspace-sidebar nav a {padding:7px 4px;gap:4px;font-size:12px;flex:none}.workspace-sidebar nav svg {display:none}
+ /* Seven destinations do not fit a phone row; the row scrolls sideways instead of wrapping. */
+ .workspace-sidebar nav {overflow-x:auto;justify-content:flex-start;gap:16px;scrollbar-width:none}
  .workspace-bar {padding:0 16px}.workspace-bar button span,.workspace-bar kbd {display:none}
  .workspace-main {padding:22px 16px 60px}.workspace-main h1 {font-size:24px}
  .composer-entry {padding:9px;gap:6px}.composer-entry input {font-size:13px}.composer-entry button {white-space:nowrap}.composer-entry button span {display:none}

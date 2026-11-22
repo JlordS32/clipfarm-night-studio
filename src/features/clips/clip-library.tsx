@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { apiErrorMessage } from '../../shared/api'
 import { clipCardRevision, clipPages, type Clip } from './api'
 import { ClipQueue } from './clip-card'
-import { clipLink, clipTitle, reviewGroup, revisionNumber } from './presentation'
+import { clipTitle, reviewGroup, revisionNumber } from './presentation'
 import { Select } from '../../shared/select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -23,8 +23,8 @@ export function ReviewQueue() {
         <h1 className="text-sm font-medium">{query.isPending ? 'Loading review queue…' : query.isError ? 'Review queue unavailable' : total}</h1>
         {next && <NextClip clip={next} />}
       </div>
-      {next && <Button asChild className="min-h-9 shrink-0 py-1.5"><Link to={clipLink(next)}>
-        Review next clip <span aria-hidden="true">→</span>
+      {next && <Button asChild className="min-h-9 shrink-0 py-1.5"><Link to="/review">
+        Start reviewing <span aria-hidden="true">→</span>
       </Link></Button>}
     </section>
   )

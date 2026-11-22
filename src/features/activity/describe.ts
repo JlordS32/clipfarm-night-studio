@@ -1,6 +1,9 @@
 import { label } from '../../shared/presentation'
 import type { ActivityEvent } from './api'
 
+// Bookkeeping events that would drown out what the owner cares about.
+export const routineKinds = new Set(['claimed', 'invocation_reserved'])
+
 const stageLabels: Record<string, string> = {
   prepare: 'prepared', select: 'cut chosen by the editor', render: 'rendered', assess: 'checked by the editor',
 }

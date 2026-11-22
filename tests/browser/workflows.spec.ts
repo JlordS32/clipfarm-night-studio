@@ -1,4 +1,8 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type BrowserContextOptions } from '@playwright/test'
+
+// The sign-in code is single-use, so later tests reuse the first test's signed-in session.
+test.describe.configure({ mode: 'serial' })
+let ownerSession: BrowserContextOptions['storageState']
 
 test('owner finds moments in a recording, picks them and reviews the resulting clip', async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 })
@@ -8,9 +12,8 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await page.getByLabel('Sign-in code').fill('clipfarmTestCode0123456789abcdef')
   await page.getByRole('button', { name: 'Sign in' }).click()
 
-  // Only the core loop is in the navigation.
   const navigation = page.getByRole('navigation', { name: 'Workspace' })
-  await expect(navigation.getByRole('link')).toHaveText(['Find moments', 'Recordings', 'Clips', 'Settings'])
+  await expect(navigation.getByRole('link')).toHaveText(['Find moments', 'Recordings', 'Review', 'Clips', 'Clip jobs', 'Activity', 'Settings'])
   await expect(page.getByRole('heading', { name: 'Find moments' })).toBeVisible()
   await expect(page.getByText('No recordings yet.', { exact: false })).toBeVisible()
   await expect(page.getByText('Not running:')).toHaveCount(0)
@@ -138,8 +141,72 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await navigation.getByRole('link', { name: 'Find moments' }).click()
   await expect(page.getByRole('combobox', { name: 'Editorial model' })).toHaveText('GPT-5.6 Luna')
 
+  ownerSession = await page.context().storageState()
   const crossOrigin = await page.context().request.post('/v1/scans/recording-one/picks', {
     headers: { Origin: 'https://other.example' }, data: { candidate_ids: [1] },
   })
   expect(crossOrigin.status()).toBe(403)
+})
+
+test('owner recovers the model account, works clip jobs, reviews the queue and reads activity', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 1440, height: 900 } })
+  const page = await context.newPage()
+  await page.goto('/')
+  const navigation = page.getByRole('navigation', { name: 'Workspace' })
+
+  // A stalled model account explains itself and can be resumed from any page.
+  const account = page.getByRole('alert', { name: 'Editorial account' })
+  await expect(account).toContainText('out of quota')
+  await expect(account).toContainText('Usage limit')
+  await account.getByRole('button', { name: 'Resume' }).click()
+  await expect(page.getByText('Editorial account resumed', { exact: false })).toBeVisible()
+  await expect(account).toHaveCount(0)
+
+  // Clip jobs: cancel a running job, retry a failed one.
+  await navigation.getByRole('link', { name: 'Clip jobs' }).click()
+  await expect(page.getByRole('heading', { name: 'Clip jobs' })).toBeVisible()
+  const running = page.getByRole('row', { name: /Fixture creator.*Running/ })
+  await running.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByText('Clip job cancelled')).toBeVisible()
+  await page.getByRole('tab', { name: /Failed/ }).click()
+  await page.getByRole('row', { name: /Fixture creator.*Failed/ }).getByRole('button', { name: 'Retry' }).click()
+  await expect(page.getByText('Clip job requeued')).toBeVisible()
+
+  // A known range becomes one clip job without a scan.
+  await page.getByRole('button', { name: 'Clip a time range' }).click()
+  const range = page.getByRole('dialog', { name: 'Clip a time range' })
+  await range.getByLabel('Recording link').fill('https://www.youtube.com/watch?v=iatsOnNoLiI')
+  await range.getByLabel('Start (seconds)').fill('5')
+  await range.getByLabel('End (seconds)').fill('20')
+  await range.getByRole('button', { name: 'Queue clip' }).click()
+  await expect(range.getByRole('alert')).toBeVisible()
+  await range.getByRole('button', { name: 'Queue clip' }).click()
+  await expect(page).toHaveURL(/\/runs\/sample-run$/)
+  await expect(page.getByText('Clip job queued for the chosen range')).toBeVisible()
+
+  // The review queue decides by keyboard and moves on.
+  await navigation.getByRole('link', { name: 'Review' }).click()
+  await expect(page.getByText('Now reviewing')).toContainText('Fixture clip')
+  await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.readyState)).toBeGreaterThan(0)
+  await page.keyboard.press('a')
+  await expect(page.getByText('Clip approved')).toBeVisible()
+  await expect(page.getByText('Nothing left to review.')).toBeVisible()
+  await page.keyboard.press('k')
+  await expect(page.getByText('Revisiting')).toContainText('Fixture clip')
+
+  // Clip detail: download and side-by-side revisions.
+  await page.goto('/clips/sample-run')
+  await expect(page.getByRole('link', { name: 'Download' })).toHaveAttribute('href', /\/v1\/artifacts\//)
+  await page.getByRole('button', { name: 'Compare revisions' }).click()
+  await expect(page.getByRole('group', { name: 'Left revision' })).toContainText('Revision 1')
+  await expect(page.getByRole('group', { name: 'Right revision' })).toContainText('Revision 2 (current)')
+
+  // Activity: the full history with routine events on request.
+  await navigation.getByRole('link', { name: 'Activity' }).click()
+  const history = page.getByRole('list', { name: 'Activity history' })
+  await expect(history).toContainText('Clip rendered')
+  await expect(history).not.toContainText('Claimed')
+  await page.getByRole('switch').click()
+  await expect(history).toContainText('Claimed')
+  await context.close()
 })

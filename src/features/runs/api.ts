@@ -4,7 +4,6 @@ import { postJson, readJson } from '../../shared/api'
 import { statusRefreshMs } from '../../shared/presentation'
 
 const jobsPath = '/v1/jobs'
-const eventsPath = '/v1/events'
 const accountPath = '/v1/agent/status'
 const resumePath = '/v1/operations/resume-account'
 const pageSize = 30
@@ -30,7 +29,6 @@ const runDetail = run.extend({
 const account = z.object({
   state: z.string(), reason: maybeText, reset_at: maybeText, active_invocations: z.number(), editorial_enabled: z.boolean(),
 })
-const event = z.object({ id: z.number(), run_id: id.nullable(), kind: z.string(), created_at: z.string() })
 const jobUrl = (runId: string) => `${jobsPath}/${encodeURIComponent(runId)}`
 
 export type Run = z.infer<typeof run>
@@ -63,18 +61,6 @@ export function runQuery(runId: string) {
 export const accountQuery = queryOptions({
   queryKey: ['account'],
   queryFn: ({ signal }) => readJson(accountPath, account, signal),
-  refetchInterval: statusRefreshMs,
-})
-
-export const activityQuery = infiniteQueryOptions({
-  queryKey: ['activity'],
-  initialPageParam: null as number | null,
-  queryFn: ({ signal, pageParam }) => {
-    const params = new URLSearchParams({ limit: String(pageSize) })
-    if (pageParam !== null) params.set('before', String(pageParam))
-    return readJson(`${eventsPath}?${params}`, z.array(event), signal)
-  },
-  getNextPageParam: (page) => page.length === pageSize ? page.at(-1)?.id : undefined,
   refetchInterval: statusRefreshMs,
 })
 
