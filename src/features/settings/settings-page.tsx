@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UseMutationResult } from '@tanstack/react-query'
 import { CommandError, ReadError } from '../../shared/feedback'
 import { operationalFields, saveSettings, settingsQuery, type OperationalSettings, type Settings } from './api'
-import { editorialModels } from './models'
+import { modelOptions } from './models'
+import { Select } from '../../shared/select'
 
 type SaveMutation = UseMutationResult<Settings, Error, Partial<OperationalSettings>>
 
@@ -79,11 +80,7 @@ function SettingsForm({ current, save }: { current: OperationalSettings; save: S
             <span className="block text-xs text-muted">When off, picked moments stop before the editor and no model calls are made.</span></span>
         </label>
         <Field label="Default model" hint="Preselected when you find moments. It must be available on your ChatGPT plan.">
-          <select className="field mt-0" name="default_model" defaultValue={current.default_model}>
-            {!editorialModels.some((model) => model.id === current.default_model) &&
-              <option value={current.default_model}>{current.default_model}</option>}
-            {editorialModels.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
-          </select>
+          <Select name="default_model" defaultValue={current.default_model} options={modelOptions(current.default_model)} />
         </Field>
       </fieldset>
 

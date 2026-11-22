@@ -7,3 +7,12 @@ export const editorialModels = [
   { id: 'gpt-6-astra', label: 'GPT-6 Astra (most capable, heaviest on usage)' },
 ] as const
 export const defaultEditorialModel = editorialModels[0].id
+
+// Options for model dropdowns; an unknown configured model stays selectable instead of vanishing.
+export function modelOptions(configured: string) {
+  const known = editorialModels.map((model) => {
+    const [name, hint] = model.label.replace(/\)$/, '').split(' (')
+    return { value: model.id, label: name, hint }
+  })
+  return known.some((option) => option.value === configured) ? known : [{ value: configured, label: configured }, ...known]
+}

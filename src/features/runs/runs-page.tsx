@@ -6,6 +6,7 @@ import { dateLabel, externalUrl, label, offset, sentence } from '../../shared/pr
 import { Metric } from '../../shared/telemetry'
 import { accountQuery, activityQuery, busyStates, changeRun, resumableStates, resumeAccount, retryStates, runPages, runQuery } from './api'
 import { ImportForm } from './import-form'
+import { Select } from '../../shared/select'
 
 export function RunsPage() {
   const query = useInfiniteQuery(runPages)
@@ -184,10 +185,9 @@ export function ActivityPanel({ compact = false }: { compact?: boolean }) {
       <h2 className="font-medium">Activity</h2>
       {query.isPending && <p role="status">Loading activity…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
-      {!compact && kinds.length > 0 && <label className="mt-3 block text-sm">Event type<select className="field" value={kind} onChange={(event) => setParams(event.target.value ? { event: event.target.value } : {})}>
-        <option value="">All events</option>
-        {kinds.map((value) => <option key={value} value={value}>{label(value)}</option>)}
-      </select></label>}
+      {!compact && kinds.length > 0 && <label className="mt-3 block text-sm">Event type<Select value={kind}
+        options={[{ value: '', label: 'All events' }, ...kinds.map((value) => ({ value, label: label(value) }))]}
+        onChange={(value) => setParams(value ? { event: value } : {})} /></label>}
       <ol className="mt-3 border-l border-line pl-3">
         {(compact ? matching.slice(0, 5) : matching).map((event) => <li className="pb-3 text-sm last:pb-0" key={event.id}>
           {event.run_id ? <Link className="text-ink hover:underline" to={`/runs/${encodeURIComponent(event.run_id)}`}>{eventLabels[event.kind] ?? label(event.kind)}</Link> :

@@ -7,6 +7,7 @@ import { dateLabel, externalUrl, label, sentence } from '../../shared/presentati
 import { runQuery } from '../runs'
 import { artifactUrl, clipCompleteState, clipQuery, reviewClip, type ClipDetail, type ReviewAction } from './api'
 import { revisionNumber } from './presentation'
+import { Select } from '../../shared/select'
 
 const reviewLabels: Record<ReviewAction, string> = {
   approve: 'Approve',
@@ -76,13 +77,16 @@ function ClipInspector({ clip, runId, refresh }: { clip: ClipDetail; runId: stri
           {credit?.creator && <p className="mt-1 text-sm text-muted">{credit.creator}</p>}
           {source && <a className="mt-1 inline-block text-sm text-muted underline-offset-4 hover:text-ink hover:underline" href={source} target="_blank" rel="noreferrer">Open original source ↗</a>}
         </div>
-        <label className="text-sm">Opened revision<select className="field" value={opened} disabled={decision.isPending} onChange={(event) => {
-          setLoadedRevision(undefined)
-          setOpened(Number(event.target.value))
-          decision.reset()
-        }}>
-          {clip.revisions.map((item) => <option key={item.id} value={item.id}>Revision {revisionNumber(item.revision)}{item.id === clip.current_revision_id ? ' (current)' : ''}</option>)}
-        </select></label>
+        <label className="text-sm">Opened revision<Select value={String(opened)} disabled={decision.isPending}
+          options={clip.revisions.map((item) => ({
+            value: String(item.id),
+            label: `Revision ${revisionNumber(item.revision)}${item.id === clip.current_revision_id ? ' (current)' : ''}`,
+          }))}
+          onChange={(value) => {
+            setLoadedRevision(undefined)
+            setOpened(Number(value))
+            decision.reset()
+          }} /></label>
         {!current && <div className="rounded-md border border-line-hover p-3 text-sm" role="status">
           <p>The opened revision is older than the current render.</p>
           <button type="button" className="mt-2 font-medium text-ink" onClick={() => {

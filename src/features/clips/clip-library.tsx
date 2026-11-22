@@ -4,6 +4,7 @@ import { apiErrorMessage } from '../../shared/api'
 import { clipCardRevision, clipPages, type Clip } from './api'
 import { ClipQueue } from './clip-card'
 import { clipLink, clipTitle, reviewGroup, revisionNumber } from './presentation'
+import { Select } from '../../shared/select'
 
 const filterOptions = { all: 'All clips', ready: 'Needs review', reviewed: 'Reviewed', assessing: 'Processing' }
 
@@ -75,9 +76,9 @@ export function ClipLibrary() {
       )}
       {clips.length > 0 && (
         <div className="mb-3 grid gap-3 sm:grid-cols-2">
-          <label className="text-sm text-muted">Review status<select className="field" value={Object.hasOwn(filterOptions, filter) ? filter : 'all'} onChange={(event) => updateParam('status', event.target.value === 'all' ? '' : event.target.value)}>
-            {Object.entries(filterOptions).map(([value, description]) => <option key={value} value={value}>{description}</option>)}
-          </select></label>
+          <label className="text-sm text-muted">Review status<Select value={Object.hasOwn(filterOptions, filter) ? filter : 'all'}
+            options={Object.entries(filterOptions).map(([value, description]) => ({ value, label: description }))}
+            onChange={(value) => updateParam('status', value === 'all' ? '' : value)} /></label>
           <label className="text-sm text-muted">Find a loaded clip<input className="field" type="search" value={search} onChange={(event) => updateParam('q', event.target.value)} /></label>
         </div>
       )}

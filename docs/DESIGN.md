@@ -36,7 +36,8 @@ The desktop sidebar links to **Find moments**, **Recordings**, **Clips** and **S
 | Error | `#EF6F73` |
 
 - Surfaces, borders and text come from the graphite ramp; borders use the divider or `#52525B` on hover.
-- The accent marks only: the primary action (one lime button per view, dark text), the selected moment (row edge and timeline mark), the clips-ready figure when above zero, and checkboxes.
+- The accent marks only: the primary action (one lime button per view, dark text); current and selected states (the current nav tab, the selected moment row and timeline mark, the selected clip row, the chosen dropdown option and an open dropdown's border), shown as lime text or a 2px lime edge on a 10% lime tint; the clips-ready figure when above zero; and checkboxes.
+- Dropdowns use the shared `Select` component, never a native `<select>`: a 40px trigger matching inputs (28px compact in the scan composer), a raised panel list with keyboard navigation, typeahead and a lime check on the chosen option.
 - Timeline heat: each moment mark mixes 25% to 90% accent into graphite by its audio strength relative to the recording, so loud moments read first.
 - Status colors only mark meaning and always sit next to a text label. No gradients, glows or colored shadows.
 - Scan progress is a 4px graphite track with an ink fill, like a render bar.

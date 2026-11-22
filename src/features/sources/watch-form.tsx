@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../shared/api'
 import { CommandError } from '../../shared/feedback'
 import { saveWatch, watchConfig, watchesQuery, watchTuning, type Watch, type WatchConfig } from './api'
+import { Select } from '../../shared/select'
 
 const tuningKeys = Object.keys(watchTuning) as (keyof typeof watchTuning)[]
 
@@ -53,9 +54,8 @@ export function WatchForm({ watch, close }: { watch?: Watch; close: () => void }
     <form className="panel grid gap-4" onSubmit={submit}>
       <h2 className="text-lg font-medium">{watch ? `Edit ${watch.config.creator}` : 'Add watch'}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label>Provider<select className="field" name="provider" defaultValue={watch?.provider ?? 'youtube'} disabled={!!watch}>
-          <option value="youtube">YouTube</option><option value="twitch">Twitch</option>
-        </select></label>
+        <label>Provider<Select name="provider" defaultValue={watch?.provider ?? 'youtube'} disabled={!!watch}
+          options={[{ value: 'youtube', label: 'YouTube' }, { value: 'twitch', label: 'Twitch' }]} /></label>
         <label>Channel ID or login<input className="field" name="channel_id" required maxLength={200} defaultValue={watch?.channel_id} readOnly={!!watch} /></label>
         <label>Creator<input className="field" name="creator" required maxLength={200} defaultValue={watch?.config.creator} /></label>
         <label>Model<input className="field" name="model" required maxLength={100} defaultValue={watch?.config.model} /></label>
