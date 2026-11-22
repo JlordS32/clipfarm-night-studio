@@ -23,7 +23,7 @@ function clipStatus(clip: Clip) {
   return { text: state.charAt(0).toUpperCase() + state.slice(1), tone: 'neutral' }
 }
 
-function ClipCard({ clip, select, selected }: { clip: Clip; select?: () => void; selected?: boolean }) {
+function ClipCard({ clip, select, selected, poster = false }: { clip: Clip; select?: () => void; selected?: boolean; poster?: boolean }) {
   const card = useRef<HTMLLIElement>(null)
   const [nearViewport, setNearViewport] = useState(() => typeof IntersectionObserver === 'undefined')
   useEffect(() => {
@@ -53,9 +53,19 @@ function ClipCard({ clip, select, selected }: { clip: Clip; select?: () => void;
     <strong>{clipTitle(clip)}</strong>
     {!select && <><small>{metadata.join(' · ')}</small><span className="review-link">Review clip →</span></>}
   </span>
+  if (poster) {
+    return <li ref={card}><Link className="clip-poster" to={clipLink(clip)}>{frame}<span className="clip-caption">
+      <span className="clip-status"><i className="status-dot" data-tone={status.tone} />{status.text}</span>
+      <strong>{clipTitle(clip)}</strong>
+    </span></Link></li>
+  }
   return <li ref={card}>{select
     ? <button className="clip-row" type="button" aria-pressed={selected} onClick={select}>{frame}{caption}</button>
     : <Link className="clip-preview" to={clipLink(clip)}>{frame}{caption}</Link>}</li>
+}
+
+export function ClipPosters({ clips }: { clips: Clip[] }) {
+  return <ul className="clip-posters">{clips.map(clip => <ClipCard key={clip.run_id} clip={clip} poster />)}</ul>
 }
 
 export function ClipQueue({ clips, compact = false }: { clips: Clip[]; compact?: boolean }) {

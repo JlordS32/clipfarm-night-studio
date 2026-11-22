@@ -112,8 +112,12 @@ function RecordingDetail({ scanId }: { scanId: string }) {
               <StatusPill text={scanLabels[scan.state] ?? label(scan.state)} tone={scanning ? 'active' : scan.state === 'ready' ? 'live' : 'wait'} />
               {scan.name && scan.creator && <span>{scan.creator}</span>}
               {source && <a className="hover:text-ink" href={source} target="_blank" rel="noreferrer">Open recording ↗</a>}
-              <span>{picked.length} picked · {ready} clip{ready === 1 ? '' : 's'} ready</span>
             </div>
+            <dl className="recording-figures" aria-label="Recording figures">
+              <div><dt>Moments found</dt><dd>{scan.candidates.length}</dd></div>
+              <div><dt>Picked</dt><dd>{picked.length}</dd></div>
+              <div className={ready > 0 ? 'lead' : undefined}><dt>Clips ready</dt><dd>{ready}</dd></div>
+            </dl>
           </div>
           {scanning && <button className="action" type="button" disabled={pending} onClick={() => cancel.mutate()}>Stop scan</button>}
         </header>
@@ -177,7 +181,7 @@ function MomentRow({ item, result, checked, active, disabled, toggle, play }: {
   const pickProblem = result && item.state === 'available' ? pickLabels[result.status] : undefined
 
   return (
-    <li className={`grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-l-2 px-3 py-2.5 text-sm ${active ? 'border-l-white bg-white/[0.06]' : 'border-l-transparent hover:bg-white/[0.03]'}`}>
+    <li className={`grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-l-2 px-3 py-2.5 text-sm ${active ? 'border-l-accent bg-white/[0.06]' : 'border-l-transparent hover:bg-white/[0.03]'}`}>
       <div className="pt-0.5">
         {item.state === 'available'
           ? <input type="checkbox" className="size-4" checked={checked} disabled={disabled} onChange={toggle} aria-label={`Select moment at ${start}`} />

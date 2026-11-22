@@ -50,7 +50,8 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await expect(page.getByText('Could not queue this moment. Select it again.')).toBeVisible()
   await expect(page.getByText('Waiting for queue capacity')).toBeVisible()
   await expect(page.getByText('Clip ready', { exact: true })).toBeVisible({ timeout: 10_000 })
-  await expect(page.getByText('1 picked · 1 clip ready')).toBeVisible()
+  await expect(page.getByLabel('Recording figures')).toContainText('Picked1')
+  await expect(page.getByLabel('Recording figures')).toContainText('Clips ready1')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 
   await page.getByRole('link', { name: 'Watch and review' }).click()

@@ -9,10 +9,10 @@ Carbon is ClipFarm's dark workspace for finding moments in a recording and revie
 | Product | An owner's tool for turning long streamer recordings into reviewed vertical clips |
 | Character | Nocturnal, exact, editorial |
 | World | A late-night edit bay: timelines, scrub heads, render bars |
-| Moments | The recording player with its moment timeline, and the clip preview. These carry the color; the chrome stays graphite |
+| Moments | The recording player with its heat-mapped moment timeline, the recording figures and the clip posters. These carry the color; the chrome stays graphite |
 | Signature | The moment timeline: marks on a graphite track that select what plays |
 
-The chrome stays quiet so the footage and the moments read first. Color appears only in media and in status dots that carry meaning.
+The chrome stays quiet so the footage and the moments read first. Color appears in media, in the one accent, and in status dots that carry meaning.
 
 ## Workspace
 
@@ -28,6 +28,7 @@ The desktop sidebar links to **Find moments**, **Recordings**, **Clips** and **S
 | Panel | `#171719` |
 | Divider | `#2B2B30` |
 | Primary text | `#FAFAFA` |
+| Accent (electric lime, like a scrub head) | `#C6F432`, hover `#B4E01F`, text on it `#0D0D0F` |
 | Secondary text | `#A1A1AA` |
 | Live, approved, ready | `#4CC38A` |
 | Waiting, needs review, not running | `#D9A441` |
@@ -35,7 +36,8 @@ The desktop sidebar links to **Find moments**, **Recordings**, **Clips** and **S
 | Error | `#EF6F73` |
 
 - Surfaces, borders and text come from the graphite ramp; borders use the divider or `#52525B` on hover.
-- The primary action is an off-white button with dark text, one per view.
+- The accent marks only: the primary action (one lime button per view, dark text), the selected moment (row edge and timeline mark), the clips-ready figure when above zero, and checkboxes.
+- Timeline heat: each moment mark mixes 25% to 90% accent into graphite by its audio strength relative to the recording, so loud moments read first.
 - Status colors only mark meaning and always sit next to a text label. No gradients, glows or colored shadows.
 - Scan progress is a 4px graphite track with an ink fill, like a render bar.
 
@@ -45,6 +47,11 @@ The desktop sidebar links to **Find moments**, **Recordings**, **Clips** and **S
 - Two weights: 400 for text and 500 for titles, headings and emphasis. Hierarchy comes from size and color, not weight.
 - Sentence case everywhere. Backend codes like `coverage_gaps` render as `Coverage gaps`, never CSS title case.
 - No negative letter spacing below 16px; page titles use at most `-0.01em`.
+
+## Figures and posters
+
+- The recording header shows three figures, Moments found, Picked and Clips ready, at 28px weight 500 with tabular numerals (24px on phones).
+- Recent clips on the dashboard are vertical 9:16 posters in a three-column grid (two on phones), with the status dot and title below. Media covers the frame.
 
 ## Spacing and shape
 

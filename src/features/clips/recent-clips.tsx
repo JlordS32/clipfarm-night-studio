@@ -2,7 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { ReadError } from '../../shared/feedback'
 import { clipPages } from './api'
-import { ClipQueue } from './clip-card'
+import { ClipPosters } from './clip-card'
 
 const recentCount = 6
 
@@ -18,7 +18,7 @@ export function RecentClips() {
       {query.isPending && <p role="status" className="text-muted">Loading clips…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
       {query.isSuccess && clips.length === 0 && <p className="text-muted">No clips yet. Pick moments in a recording to make some.</p>}
-      {clips.length > 0 && <ClipQueue clips={clips} compact />}
+      {clips.length > 0 && <ClipPosters clips={clips} />}
     </section>
   )
 }

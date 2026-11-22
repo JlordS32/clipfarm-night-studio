@@ -8,6 +8,9 @@
   --color-ink: #fafafa;
   --color-muted: #a1a1aa;
   --color-primary-hover: #e4e4e7;
+  --color-accent: #c6f432;
+  --color-accent-hover: #b4e01f;
+  --color-accent-ink: #0d0d0f;
   --color-status-live: #4cc38a;
   --color-status-wait: #d9a441;
   --color-status-active: #7aa2d6;
@@ -33,7 +36,7 @@
 @layer components {
   .panel { @apply rounded-lg border border-line bg-panel p-4; }
   .action { @apply inline-flex min-h-10 items-center gap-2 rounded-md border border-line px-3 py-2 text-sm font-medium text-ink hover:border-line-hover disabled:cursor-not-allowed disabled:opacity-50; }
-  .primary { @apply border-transparent bg-white text-ground hover:border-transparent hover:bg-primary-hover; }
+  .primary { @apply border-transparent bg-accent text-accent-ink hover:border-transparent hover:bg-accent-hover; }
   .field { @apply mt-1 block w-full rounded-md border border-line bg-ground px-3 py-2 text-ink; }
   .status-dot { @apply inline-block size-1.5 shrink-0 rounded-full bg-muted; }
   .status-dot[data-tone="live"] { background: var(--color-status-live); }
