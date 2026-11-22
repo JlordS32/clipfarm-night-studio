@@ -12,6 +12,7 @@
 .workspace-sidebar nav a:last-child {margin-top:12px}
 .workspace-sidebar a:hover,.workspace-bar button:hover {color:var(--color-ink)}
 .workspace-sidebar nav a[aria-current=page] {color:var(--color-primary);background:var(--workspace-primary-tint);box-shadow:inset 2px 0 0 var(--color-primary)}
+.workspace-nav-count {margin-inline-start:auto;min-width:22px;padding:1px 5px;border:1px solid var(--color-line);border-radius:5px;background:var(--workspace-selected);color:var(--color-ink);font-size:11px;font-variant-numeric:tabular-nums;text-align:center}
 .workspace-shortcuts,.workspace-local {border-top:1px solid var(--color-line);margin:20px 4px 0;padding-top:16px;font-size:12px;color:var(--color-muted-foreground)}
 .workspace-shortcuts h2 {margin-bottom:6px}.workspace-shortcuts a {padding:5px 0;font-size:12px}.workspace-shortcuts span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.workspace-shortcuts svg {flex:none}
 .workspace-local {margin-top:auto}.workspace-local:before {content:"";display:inline-block;width:6px;height:6px;background:var(--color-status-live);border-radius:50%;margin-right:8px}

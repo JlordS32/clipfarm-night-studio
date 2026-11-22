@@ -4,6 +4,7 @@ import { QueryError } from '../../shared/feedback'
 import { dateLabel, label } from '../../shared/presentation'
 import { recentScansQuery, scanPages, type ScanSummary } from './api'
 import { recordingTitle, scanLabels } from './presentation'
+import { RecordingLibrary } from './recording-library'
 import { Button } from '@/components/ui/button'
 
 function RecordingRows({ scans }: { scans: ScanSummary[] }) {
@@ -44,17 +45,14 @@ export function RecordingsListPage() {
   const scans = [...new Map(query.data?.pages.flat().map((scan) => [scan.id, scan])).values()]
   return (
     <section className="grid gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-medium tracking-tight">Recordings</h1>
-          <p className="mt-1 text-muted-foreground">Every recording you have scanned, newest first.</p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-medium tracking-tight">Recordings</h1>
         <Button asChild><Link to="/">Find moments in a new recording</Link></Button>
       </div>
       {query.isPending && <p role="status" className="text-muted-foreground">Loading recordings…</p>}
       <QueryError query={query} what="recordings" />
       {query.isSuccess && scans.length === 0 && <p className="text-muted-foreground">No recordings yet.</p>}
-      {scans.length > 0 && <RecordingRows scans={scans} />}
+      {scans.length > 0 && <RecordingLibrary scans={scans} />}
       {query.hasNextPage && <Button variant="outline" className="justify-self-start" type="button" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>
         {query.isFetchingNextPage ? 'Loading more…' : 'Load more'}
       </Button>}

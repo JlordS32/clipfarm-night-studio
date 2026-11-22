@@ -50,7 +50,7 @@ function serveStatic(request: IncomingMessage, response: ServerResponse) {
   response.setHeader('X-Content-Type-Options', 'nosniff')
   response.setHeader('Referrer-Policy', 'same-origin')
   response.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
-  response.setHeader('Content-Security-Policy', "default-src 'self'; frame-src https://www.youtube-nocookie.com https://player.twitch.tv; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
+  response.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' https://i.ytimg.com; frame-src https://www.youtube-nocookie.com https://player.twitch.tv; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
   void stat(file).then((info) => {
     if (!info.isFile()) {
       response.writeHead(404).end()

@@ -37,6 +37,10 @@ export const busyStates = new Set(['queued', 'running'])
 export const retryStates = new Set(['failed', 'blocked', 'waiting_quota', 'auth_required'])
 export const resumableStates = new Set(['waiting_quota', 'auth_required', 'blocked'])
 
+export function loadedRuns(pages: Run[][] | undefined) {
+  return [...new Map(pages?.flat().map(run => [run.id, run])).values()]
+}
+
 export const runPages = infiniteQueryOptions({
   queryKey: ['runs', 'pages'],
   initialPageParam: null as string | null,

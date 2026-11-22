@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Trash2 } from 'lucide-react'
+import { Ellipsis, Trash2 } from 'lucide-react'
+import { DropdownMenu } from 'radix-ui'
 import { ApiError, apiErrorMessage } from '../../shared/api'
 import { useToast } from '../../shared/use-toast'
 import { byteLabel, deleteItem, type DeletableKind, type Deletion } from './api'
@@ -19,10 +20,12 @@ function outcome(name: string, result: Deletion) {
 }
 
 // Deletion names exactly what goes before anything is sent, then says what space came back and what is deferred.
-export function DeleteButton({ kind, id, name, consequence, onDeleted, size = 'default' }: {
-  kind: DeletableKind; id: string; name: string; consequence: string; onDeleted?: () => void; size?: 'default' | 'sm'
+export function DeleteButton({ kind, id, name, consequence, onDeleted, size = 'default', menuLabel }: {
+  kind: DeletableKind; id: string; name: string; consequence: string; onDeleted?: () => void; size?: 'default' | 'sm'; menuLabel?: string
 }) {
   const [open, setOpen] = useState(false)
+  const menuTrigger = useRef<HTMLButtonElement>(null)
+  const openingFromMenu = useRef(false)
   const cache = useQueryClient()
   const notify = useToast()
   const removal = useMutation({
@@ -44,12 +47,35 @@ export function DeleteButton({ kind, id, name, consequence, onDeleted, size = 'd
   })
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+      {menuLabel ? <DropdownMenu.Root modal={false}>
+        <DropdownMenu.Trigger asChild>
+          <Button ref={menuTrigger} type="button" variant="outline" size="icon-sm" aria-label={menuLabel}>
+            <Ellipsis aria-hidden="true" />
+          </Button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content align="end" sideOffset={4}
+            className="z-50 rounded-md border border-line-hover bg-popover p-1 text-popover-foreground"
+            onCloseAutoFocus={(event) => {
+              if (openingFromMenu.current) event.preventDefault()
+              openingFromMenu.current = false
+            }}>
+            <DropdownMenu.Item className="flex cursor-pointer items-center gap-2 rounded px-3 py-2 text-sm text-destructive outline-none data-highlighted:bg-accent"
+              onSelect={() => { openingFromMenu.current = true; setOpen(true) }}>
+              <Trash2 className="size-4" aria-hidden="true" />Delete {kindNames[kind]}
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root> : <DialogTrigger asChild>
         <Button variant="outline" size={size} type="button" className="text-destructive hover:border-destructive/60">
           <Trash2 aria-hidden="true" />Delete {kindNames[kind]}
         </Button>
-      </DialogTrigger>
-      <DialogContent className="border-line-hover bg-popover sm:max-w-md">
+      </DialogTrigger>}
+      <DialogContent className="border-line-hover bg-popover sm:max-w-md" onCloseAutoFocus={(event) => {
+        if (!menuTrigger.current) return
+        event.preventDefault()
+        menuTrigger.current.focus()
+      }}>
         <DialogHeader>
           <DialogTitle className="font-medium">Delete {name}?</DialogTitle>
           <DialogDescription>{consequence} This cannot be undone.</DialogDescription>

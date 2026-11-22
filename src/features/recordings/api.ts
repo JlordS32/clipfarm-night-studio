@@ -13,7 +13,7 @@ const time = z.number().int().nonnegative()
 const maybeText = z.string().nullish()
 const scan = z.object({
   id: identifier, url: z.string(), model: z.string(), name: maybeText, state: z.string(), reason: maybeText,
-  creator: maybeText, scanned_through_ms: time, scan_end_ms: time.nullable(), created_at: z.string(),
+  creator: maybeText, duration_ms: time.nullish(), scanned_through_ms: time, scan_end_ms: time.nullable(), created_at: z.string(),
 })
 const scanSummary = scan.extend({ candidate_count: z.number() })
 const candidate = z.object({

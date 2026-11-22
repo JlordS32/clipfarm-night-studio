@@ -33,6 +33,7 @@ const reviewToasts: Record<ReviewAction, string> = {
 const reviewKeys: Record<string, ReviewAction> = { a: 'approve', r: 'reject', c: 'changes_requested' }
 const shortcutFor = Object.fromEntries(Object.entries(reviewKeys).map(([key, action]) => [action, key.toUpperCase()]))
 const conflicts = 409
+const deleteConsequence = 'Removes every rendered version of this clip from the library. The source and the clip job history stay.'
 
 
 export function ClipPlayback() {
@@ -55,20 +56,22 @@ function ClipPage({ runId }: { runId: string }) {
 }
 
 // A clip's player, details and owner decision, loaded by run ID. The review queue reuses it with shortcuts on.
-export function ClipReview({ runId, pageLink, onDecided }: { runId: string; pageLink?: string; onDecided?: () => void }) {
+type ClipReviewProps = { runId: string; onDeleted?: (runId: string) => void; onDecided?: () => void }
+
+export function ClipReview({ runId, onDeleted, onDecided }: ClipReviewProps) {
   const query = useQuery(clipQuery(runId))
   return <>
     {query.isPending && <p role="status" className="text-muted-foreground">Loading revision…</p>}
     <QueryError query={query} what="this clip" />
-    {query.data && <ClipInspector clip={query.data} runId={runId} pageLink={pageLink} onDecided={onDecided}
+    {query.data && <ClipInspector clip={query.data} runId={runId} onDeleted={onDeleted} onDecided={onDecided}
       refresh={async () => (await query.refetch({ throwOnError: true })).data} />}
   </>
 }
 
-function ClipInspector({ clip, runId, refresh, pageLink, onDecided }: {
-  clip: ClipDetail; runId: string; refresh: () => Promise<ClipDetail | undefined>; pageLink?: string; onDecided?: () => void
+function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipReviewProps & {
+  clip: ClipDetail; refresh: () => Promise<ClipDetail | undefined>
 }) {
-  const shortcuts = Boolean(pageLink)
+  const inQueue = Boolean(onDeleted)
   const [opened, setOpened] = useState(clip.current_revision_id)
   const [loadedRevision, setLoadedRevision] = useState<number>()
   const [unconfirmed, setUnconfirmed] = useState(false)
@@ -103,6 +106,7 @@ function ClipInspector({ clip, runId, refresh, pageLink, onDecided }: {
     },
   })
   const revision = clip.revisions.find((item) => item.id === opened)
+  const clipName = revision?.decision?.title || 'this clip'
   const current = clip.current_revision_id === opened
   const credit = run.data?.source_metadata.credit
   const source = externalUrl(credit?.original_url ?? run.data?.source_metadata.video_link?.url)
@@ -118,20 +122,22 @@ function ClipInspector({ clip, runId, refresh, pageLink, onDecided }: {
   // An approved or rejected revision shows its decision; the buttons return only when the owner changes it.
   const settledAction = lastReview?.action === 'approve' || lastReview?.action === 'reject' ? lastReview.action
     : clip.approved_revision_id === opened ? 'approve' : undefined
-  const settled = current && !changing && settledAction
+  const settled = current && settledAction
     ? { action: settledAction, at: lastReview?.action === settledAction ? lastReview.created_at : undefined } : undefined
+  const settledLabel = settled?.action === 'approve' ? 'Approved' : 'Rejected'
   const open = (id: number) => {
     setLoadedRevision(undefined)
     setOpened(id)
+    setChanging(false)
     decision.reset()
   }
 
   useEffect(() => {
-    if (!shortcuts) return
+    if (!inQueue) return
     function handleKey(event: KeyboardEvent) {
       if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return
       const action = reviewKeys[event.key.toLowerCase()]
-      if (!action || !canDecide(action) || editing || settled) return
+      if (!action || !canDecide(action) || editing || (settled && (!changing || settled.action === action))) return
       event.preventDefault()
       act(action)
     }
@@ -155,9 +161,8 @@ function ClipInspector({ clip, runId, refresh, pageLink, onDecided }: {
           {revision && <Button asChild variant="outline" size="sm">
             <a href={artifactUrl(revision.artifact_id)} download={downloadName(revision)}><Download aria-hidden="true" />Download</a>
           </Button>}
-          {pageLink && <Button asChild variant="outline" size="sm">
-            <Link to={pageLink}>Open clip page <ArrowUpRight aria-hidden="true" /></Link>
-          </Button>}
+          {onDeleted && <DeleteButton kind="clip" id={runId} name={clipName} consequence={deleteConsequence} menuLabel="More clip actions"
+            onDeleted={() => onDeleted(runId)} />}
         </div>
       </header>
 
@@ -170,22 +175,25 @@ function ClipInspector({ clip, runId, refresh, pageLink, onDecided }: {
 
         <div className="clip-inspector">
           <div className="clip-inspector-section grid gap-3">
-            {settled ? <div className="flex flex-wrap items-center justify-between gap-3">
-              <div role="status">
-                <p className="flex items-center gap-2 font-medium">
+            {settled && <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="grid gap-1">
+                {changing && <h3 className="font-medium">Change decision</h3>}
+                <p className={changing ? 'flex items-center gap-2 text-sm text-muted-foreground' : 'flex items-center gap-2 font-medium'} role="status">
                   <span className="status-dot" data-tone={settled.action === 'approve' ? 'live' : 'neutral'} aria-hidden="true" />
-                  {settled.action === 'approve' ? 'Approved' : 'Rejected'}
+                  {changing ? `Currently ${settledLabel.toLowerCase()}` : settledLabel}
                 </p>
-                {settled.at && <p className="mt-1 text-xs text-muted-foreground">{dateLabel(settled.at)}</p>}
+                {!changing && settled.at && <p className="text-xs text-muted-foreground">{dateLabel(settled.at)}</p>}
               </div>
-              <Button variant="outline" size="sm" type="button" onClick={() => setChanging(true)}>Change decision</Button>
-            </div> : <div className="flex flex-wrap gap-1.5" role="group" aria-label="Owner decision">
-              {(Object.keys(reviewLabels) as ReviewAction[]).map((action) => <Button
+              <Button variant={changing ? 'ghost' : 'outline'} size="sm" type="button" onClick={() => setChanging(!changing)}>
+                {changing ? 'Cancel' : 'Change decision'}
+              </Button>
+            </div>}
+            {(!settled || changing) && <div className="flex flex-wrap gap-1.5" role="group" aria-label="Owner decision">
+              {(Object.keys(reviewLabels) as ReviewAction[]).filter(action => action !== settled?.action).map((action) => <Button
                 variant={action === 'approve' ? 'default' : 'outline'} size="sm" className="h-9 gap-1.5 px-2.5" type="button" key={action}
                 disabled={!canDecide(action)} onClick={() => act(action)}
-                aria-keyshortcuts={shortcuts ? shortcutFor[action] : undefined}
-              >{reviewLabels[action]}{shortcuts && <kbd className="keycap" aria-hidden="true">{shortcutFor[action]}</kbd>}</Button>)}
-              {changing && <Button variant="ghost" type="button" onClick={() => setChanging(false)}>Cancel</Button>}
+                aria-keyshortcuts={inQueue ? shortcutFor[action] : undefined}
+              >{reviewLabels[action]}{inQueue && <kbd className={action === 'approve' ? 'keycap clip-approve-key' : 'keycap'} aria-hidden="true">{shortcutFor[action]}</kbd>}</Button>)}
             </div>}
             {pendingEdit && <p role="status" className="text-sm text-muted-foreground">Rendering revision {revisionNumber(pendingEdit.revision)} with your changes. This version stays playable until it is ready.</p>}
             {clip.state !== clipCompleteState && !pendingEdit && <p className="text-sm text-muted-foreground">Review opens after the run completes assessment.</p>}
@@ -232,8 +240,8 @@ function ClipInspector({ clip, runId, refresh, pageLink, onDecided }: {
               {!!editRequests.length && <EditHistory requests={editRequests} open={(id) => clip.revisions.some(item => item.id === id) && open(id)} />}
             </CollapsibleContent>
           </Collapsible>
-          {!pageLink && <div className="clip-inspector-section"><DeleteButton kind="clip" id={runId} name={revision?.decision?.title || 'this clip'} size="sm"
-            consequence="Removes every rendered version of this clip from the library. The source and the clip job history stay."
+          {!inQueue && <div className="clip-inspector-section"><DeleteButton kind="clip" id={runId} name={clipName} size="sm"
+            consequence={deleteConsequence}
             onDeleted={() => void navigate('/clips')} /></div>}
         </div>
       </div>

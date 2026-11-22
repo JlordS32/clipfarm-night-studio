@@ -4,6 +4,10 @@ export const layoutNames: Record<string, string> = { stack: 'Facecam + title + g
 
 const closedDispositions = new Set(['reject', 'changes_requested'])
 
+export function loadedClips(pages: Clip[][] | undefined) {
+  return [...new Map(pages?.flat().map(clip => [clip.run_id, clip])).values()]
+}
+
 export function reviewGroup(clip: Clip) {
   if (clip.approved_revision_id === clip.current_revision_id || closedDispositions.has(clip.disposition ?? '')) return 'reviewed'
   return clip.state === clipCompleteState ? 'ready' : 'assessing'

@@ -17,6 +17,7 @@ let revision = 1
 let revisionConflict = true
 let importKey: string | undefined
 let rejectImport = true
+let stillDeleted = false
 const reviews: { id: number; revision_id: number; action: string; created_at: string }[] = []
 const approvedRevision = () => reviews.findLast((review) => review.revision_id === revision)?.action === 'approve' ? revision : null
 const run = {
@@ -28,7 +29,7 @@ const artifact = 'b'.repeat(64)
 const stillArtifact = 'c'.repeat(64)
 const scan = {
   id: 'recording-one', state: 'partial', url, model: 'fixture-model', creator: 'Fixture recording', name: null as string | null,
-  created_at: timestamp,
+  created_at: timestamp, duration_ms: 120000,
   reason: 'coverage_gaps', scanned_through_ms: 60000, scan_end_ms: 90000, candidate_count: 2,
   coverage: [[0, 60000]], gaps: [{ start_ms: 60000, end_ms: 90000, reason: 'source_unavailable' }],
   webcam_box: null as Record<string, number> | null, webcam_box_origin: null as string | null, webcam_preview_artifact_id: artifact,
@@ -85,10 +86,10 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
     case '/v1/clips': return json(response, [
       { ...run, run_id: runId, current_revision_id: revision, approved_revision_id: approvedRevision(), artifact_id: artifact,
         decision: { title: 'Fixture clip', layout: 'react' }, technical: { duration_ms: 8000 } },
-      { ...run, run_id: 'fixture-still', current_revision_id: 3, approved_revision_id: 3, artifact_id: stillArtifact,
-        decision: { title: 'Fixture still', layout: 'fill' } },
+      ...(!stillDeleted ? [{ ...run, run_id: 'fixture-still', current_revision_id: 3, approved_revision_id: 3, artifact_id: stillArtifact,
+        decision: { title: 'Fixture still', layout: 'fill' } }] : []),
     ])
-    case '/v1/clips/fixture-still': return json(response, {
+    case '/v1/clips/fixture-still': return stillDeleted ? json(response, {}, 404) : json(response, {
       state: 'succeeded', current_revision_id: 3, approved_revision_id: 3, reviews: [],
       revisions: [{ id: 3, revision: 0, artifact_id: stillArtifact }],
     })
@@ -158,7 +159,9 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
 function deletes(path: string, response: ServerResponse) {
   const removed = { deleted: true, reclaimed_bytes: 12582912, reclaimed_artifacts: 1, deferred_artifacts: 0 }
   switch (path) {
-    case '/v1/clips/fixture-still': return json(response, { ...removed, run_id: 'fixture-still' })
+    case '/v1/clips/fixture-still':
+      stillDeleted = true
+      return json(response, { ...removed, run_id: 'fixture-still' })
     case '/v1/jobs/fixture-failed': return json(response, { ...removed, run_id: 'fixture-failed', deferred_artifacts: 1 })
     default: return json(response, {}, 409)
   }

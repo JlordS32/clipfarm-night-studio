@@ -4,7 +4,7 @@ import { apiErrorMessage } from '../../shared/api'
 import { QueryError } from '../../shared/feedback'
 import { dateLabel, offset, sentence } from '../../shared/presentation'
 import { useToast } from '../../shared/use-toast'
-import { busyStates, changeRun, retryStates, runPages, type Run } from './api'
+import { busyStates, changeRun, loadedRuns, retryStates, runPages, type Run } from './api'
 import { ImportDialog } from './import-dialog'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -64,7 +64,7 @@ export function JobsPage() {
   const query = useInfiniteQuery(runPages)
   const [params, setParams] = useSearchParams()
   const selected = (groups.find(group => group.id === params.get('show')) ?? groups[0])
-  const runs = [...new Map(query.data?.pages.flat().map(run => [run.id, run])).values()]
+  const runs = loadedRuns(query.data?.pages)
   const counts = Object.fromEntries(groups.map(group => [group.id, runs.filter(run => group.states.includes(run.state)).length]))
   const visible = runs.filter(run => selected.states.includes(run.state))
   return (

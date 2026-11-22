@@ -1,13 +1,13 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Search } from 'lucide-react'
 import { QueryError } from '../../shared/feedback'
 import { isTyping } from '../../shared/keyboard'
-import { clipPages, type Clip } from './api'
+import { clipPages, clipQuery, type Clip } from './api'
 import { ClipCard } from './clip-card'
 import { ClipReview } from './clip-playback'
-import { clipLink, reviewGroup } from './presentation'
+import { clipLink, loadedClips, reviewGroup } from './presentation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -40,15 +40,12 @@ function useWideLayout() {
   return useSyncExternalStore(subscribeToLayout, () => window.matchMedia(wideLayout).matches)
 }
 
-function loadedClips(pages: Clip[][] | undefined) {
-  return [...new Map(pages?.flat().map((clip) => [clip.run_id, clip])).values()]
-}
-
 function isTab(value: string | null): value is Tab {
   return tabs.some((tab) => tab.id === value)
 }
 
 export function ClipsPage() {
+  const cache = useQueryClient()
   const query = useInfiniteQuery(clipPages)
   const [params, setParams] = useSearchParams()
   const location = useLocation()
@@ -88,9 +85,17 @@ export function ClipsPage() {
 
   // A decision takes the clip out of To review, so the next one takes its place. The tab stays put after the last one
   // instead of falling back to All.
-  function decided() {
+  function advanceWithinTab() {
     if (window.location.pathname !== location.pathname || window.location.search !== location.search) return
-    update({ status: 'review', clip: (visible[position + 1] ?? visible[position - 1])?.run_id ?? null })
+    update({ status: tab, clip: (visible[position + 1] ?? visible[position - 1])?.run_id ?? null })
+  }
+
+  function removed(runId: string) {
+    cache.removeQueries({ queryKey: clipQuery(runId).queryKey, exact: true })
+    cache.setQueryData(clipPages.queryKey, (data) => data && {
+      ...data, pages: data.pages.map(page => page.filter(clip => clip.run_id !== runId)),
+    })
+    advanceWithinTab()
   }
 
   useEffect(() => {
@@ -155,7 +160,7 @@ export function ClipsPage() {
           </div>}
         </div>
         {wide && active && <div className="min-w-0">
-          <ClipReview key={active.run_id} runId={active.run_id} pageLink={clipLink(active)} onDecided={tab === 'review' ? decided : undefined} />
+          <ClipReview key={active.run_id} runId={active.run_id} onDeleted={removed} onDecided={tab === 'review' ? advanceWithinTab : undefined} />
         </div>}
       </div>}
       {visible.length === 0 && loadMore}

@@ -5,6 +5,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { recentScansQuery, recordingTitle, scanPages } from '../recordings'
 import { clipPages, clipLink, clipTitle } from '../clips'
 import { destinations, keyboardShortcut, quickAccessLimit } from './navigation'
+import { useWorkBadges } from './use-work-badges'
 import { CommandError } from '../../shared/feedback'
 import { Button } from '@/components/ui/button'
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -51,6 +52,7 @@ function WorkspaceSearch({ open, setOpen }: { open: boolean; setOpen: (open: boo
 export function WorkspaceShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   const recent = useQuery(recentScansQuery)
+  const badges = useWorkBadges()
   const [searching, setSearching] = useState(false)
   useEffect(() => {
     function handleKey(event: KeyboardEvent) {
@@ -68,7 +70,13 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const title = detail ? ({ recordings: 'Recording', clips: 'Clip', runs: 'Clip job' } as Record<string,string>)[section] : current?.label
   return <div className="workspace-shell"><aside className="workspace-sidebar">
     <Link className="workspace-brand" to="/"><span className="brand-mark" aria-hidden="true" />ClipFarm</Link>
-    <nav aria-label="Workspace">{destinations.map(item => <NavLink key={item.path} end={item.path === '/'} to={item.path}><Icon path={item.symbol} />{item.label}</NavLink>)}</nav>
+    <nav aria-label="Workspace">{destinations.map(item => {
+      const badge = badges.get(item.path)
+      return <NavLink key={item.path} end={item.path === '/'} to={item.path} aria-label={item.label} aria-description={badge?.description}>
+        <Icon path={item.symbol} />{item.label}
+        {badge && <span className="workspace-nav-count" title={badge.description} aria-hidden="true">{badge.text}</span>}
+      </NavLink>
+    })}</nav>
     {!!recent.data?.length && <div className="workspace-shortcuts"><h2>Quick access</h2>{recent.data.slice(0, quickAccessLimit).map(r => <Link key={r.id} to={recordingLink(r.id)}><Icon path={destinations[1].symbol} /><span>{recordingTitle(r)}</span></Link>)}</div>}
     <small className="workspace-local">Local workspace</small>
   </aside><div className="workspace-content"><header className="workspace-bar"><div>Workspace <span>/</span> {current && detail && <><Link to={current.path}>{current.label}</Link> <span>/</span> </>}<b>{title ?? 'Unavailable'}</b></div>
