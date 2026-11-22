@@ -233,6 +233,7 @@ async function writes(path: string, request: IncomingMessage, response: ServerRe
 }
 
 const backend = createServer((request, response) => {
+  if (request.url === '/health/ready') return json(response, { status: 'ready' })
   if (request.headers.authorization !== `Bearer ${token}`) {
     json(response, {}, 401)
     return

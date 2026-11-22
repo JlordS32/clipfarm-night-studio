@@ -1,10 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { processesQuery } from './api'
+import { useBackendDown } from './use-backend-down'
 
 // Without a scanner or worker, requests are accepted but sit queued; say so instead of waiting silently.
 export function ProcessBanner() {
   const { data } = useQuery(processesQuery)
-  if (!data) return null
+  const backendDown = useBackendDown()
+  // Process heartbeats mean nothing while the backend itself is down; its banner says so instead.
+  if (!data || backendDown) return null
   const missing = [
     data.scanners_online === 0 && 'scanner (new scans stay queued)',
     data.workers_online === 0 && 'worker (picked moments are not turned into clips)',

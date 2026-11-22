@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { QueryError } from '../../shared/feedback'
 import { qualityQuery } from './api'
 
 const unavailable = 'Not yet'
@@ -6,8 +7,13 @@ const percent = (rate: number | null) => rate === null ? unavailable : `${Math.r
 
 // Three figures for recording scans, each with the counts behind it; a null rate has no denominator yet.
 export function QualityFigures() {
-  const { data, isPending, isError } = useQuery(qualityQuery)
-  if (isPending || isError || !data) return null
+  const query = useQuery(qualityQuery)
+  const { data } = query
+  if (query.isPending) return null
+  if (!data) return <section aria-labelledby="quality-heading" className="grid gap-3">
+    <h2 id="quality-heading" className="font-medium">How it is going</h2>
+    <QueryError query={query} what="the quality figures" />
+  </section>
   const figures = [
     { label: 'Pick rate', value: percent(data.pick_rate), detail: `${data.picked_candidates} of ${data.candidates} moments picked` },
     { label: 'Approval rate', value: percent(data.approval_rate), detail: `${data.approved_clips} of ${data.reviewed_clips} reviewed clips approved` },

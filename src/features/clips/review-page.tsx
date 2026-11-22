@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { ReadError } from '../../shared/feedback'
+import { QueryError } from '../../shared/feedback'
 import { clipPages, type Clip } from './api'
 import { isTyping } from '../../shared/keyboard'
 import { ClipReview } from './clip-playback'
@@ -71,7 +71,7 @@ export function ReviewPage() {
         </div>
       </div>
       <p className="text-sm text-muted-foreground">Keys: <b className="font-medium text-ink">A</b> approve, <b className="font-medium text-ink">R</b> reject, <b className="font-medium text-ink">C</b> request changes, <b className="font-medium text-ink">J</b> skip, <b className="font-medium text-ink">K</b> back. A decision moves to the next clip.</p>
-      {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
+      <QueryError query={query} what="the review queue" />
       {query.isSuccess && !current && <div className="rounded-lg border border-dashed border-line p-6">
         <p className="font-medium">Nothing left to review.</p>
         <p className="mt-1 text-sm text-muted-foreground">New clips appear here once they are rendered and assessed. {reviewed > 0 && `You worked through ${reviewed} this session.`}</p>

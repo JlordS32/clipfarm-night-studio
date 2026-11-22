@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
-import { ReadError } from '../../shared/feedback'
+import { QueryError } from '../../shared/feedback'
 import { dateLabel, sentence } from '../../shared/presentation'
 import { Select } from '../../shared/select'
 import { activityPages } from './api'
@@ -41,7 +41,7 @@ export function ActivityPage() {
         </label>
       </div>
       {query.isPending && <p role="status" className="text-muted-foreground">Loading activity…</p>}
-      {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
+      <QueryError query={query} what="the activity history" />
       {query.isSuccess && visible.length === 0 && <p className="rounded-lg border border-dashed border-line p-5 text-muted-foreground">No matching events in the loaded history.</p>}
       {visible.length > 0 && <ol className="activity-feed rounded-lg border border-line bg-panel py-4 pr-5 pl-9" aria-label="Activity history">
         {visible.map(event => {

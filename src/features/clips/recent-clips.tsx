@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { ReadError } from '../../shared/feedback'
+import { QueryError } from '../../shared/feedback'
 import { clipPages } from './api'
 import { ClipPosters } from './clip-card'
 
@@ -16,7 +16,7 @@ export function RecentClips() {
         <Link className="text-sm text-muted-foreground hover:text-ink" to="/clips">View all clips →</Link>
       </div>
       {query.isPending && <p role="status" className="text-muted-foreground">Loading clips…</p>}
-      {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
+      <QueryError query={query} what="recent clips" />
       {query.isSuccess && clips.length === 0 && <p className="text-muted-foreground">No clips yet. Pick moments in a recording to make some.</p>}
       {clips.length > 0 && <ClipPosters clips={clips} />}
     </section>

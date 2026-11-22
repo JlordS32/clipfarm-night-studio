@@ -227,5 +227,16 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   await confirm.getByRole('button', { name: 'Delete clip' }).click()
   await expect(page.getByText(/^Deleted .+ and freed 12 MB\.$/)).toBeVisible()
   await expect(page).toHaveURL(/\/clips$/)
+
+  // Errors say what failed and what to do, inside the block, with a retry; unknown addresses get a page of their own.
+  await expect(page.getByRole('alert', { name: 'Backend status' })).toHaveCount(0)
+  await page.goto('/clips/missing-clip')
+  const failure = page.getByRole('alert').filter({ hasText: "Couldn't load this clip." })
+  await expect(failure).toContainText('Not found.')
+  await failure.getByRole('button', { name: 'Details' }).click()
+  await expect(failure).toContainText('HTTP 404 · GET /v1/clips/missing-clip')
+  await expect(failure.getByRole('button', { name: 'Retry' })).toBeEnabled()
+  await page.goto('/no-such-page')
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
   await context.close()
 })

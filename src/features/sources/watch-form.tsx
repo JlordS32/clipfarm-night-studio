@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../shared/api'
-import { CommandError } from '../../shared/feedback'
+import { CommandError, FieldError } from '../../shared/feedback'
 import { saveWatch, watchConfig, watchesQuery, watchTuning, type Watch, type WatchConfig } from './api'
 import { Select } from '../../shared/select'
 import { Button } from '@/components/ui/button'
@@ -79,7 +79,7 @@ export function WatchForm({ watch, close }: { watch?: Watch; close: () => void }
         <label className="flex items-center gap-2"><Checkbox name="enabled" defaultChecked />Enable capture</label>
         <label className="flex items-center gap-2"><Checkbox name="candidate_enabled" defaultChecked />Allow new candidates</label>
       </fieldset>}
-      {validation && <p className="text-destructive" role="alert">{validation}</p>}
+      <FieldError message={validation} />
       <CommandError error={save.error} />
       <div className="flex gap-2">
         <Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save watch'}</Button>

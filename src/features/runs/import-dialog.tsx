@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
-import { CommandError } from '../../shared/feedback'
+import { CommandError, FieldError } from '../../shared/feedback'
 import { Select } from '../../shared/select'
 import { useCommandIdentity } from '../../shared/use-command-identity'
 import { useToast } from '../../shared/use-toast'
@@ -76,7 +76,7 @@ function ImportForm({ done }: { done: () => void }) {
       </div>
       <label className="grid gap-1 text-sm">Editorial model<Select key={configuredModel} name="model" defaultValue={configuredModel} options={modelOptions(configuredModel)} className="mt-0" /></label>
       <p className="text-sm text-muted-foreground">A blank end uses up to 120 seconds from the start.</p>
-      {validation && <p className="text-sm text-destructive" role="alert">{validation}</p>}
+      <FieldError message={validation} />
       <CommandError error={submission.error} />
       <Button className="justify-self-start" type="submit" disabled={submission.isPending}>{submission.isPending ? 'Queueing…' : 'Queue clip'}</Button>
     </form>

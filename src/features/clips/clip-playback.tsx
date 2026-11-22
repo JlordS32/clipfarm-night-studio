@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ChevronDown, Download } from 'lucide-react'
 import { ApiError } from '../../shared/api'
-import { CommandError, ReadError } from '../../shared/feedback'
+import { CommandError, FieldError, QueryError } from '../../shared/feedback'
 import { dateLabel, externalUrl, label, sentence } from '../../shared/presentation'
 import { Select } from '../../shared/select'
 import { isTyping } from '../../shared/keyboard'
@@ -56,7 +56,7 @@ export function ClipReview({ runId, shortcuts = false, onDecided }: { runId: str
   const query = useQuery(clipQuery(runId))
   return <>
     {query.isPending && <p role="status" className="text-muted-foreground">Loading revision…</p>}
-    {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
+    <QueryError query={query} what="this clip" />
     {query.data && <ClipInspector clip={query.data} runId={runId} shortcuts={shortcuts} onDecided={onDecided}
       refresh={async () => (await query.refetch({ throwOnError: true })).data} />}
   </>
@@ -162,8 +162,8 @@ function ClipInspector({ clip, runId, refresh, shortcuts, onDecided }: {
               aria-keyshortcuts={shortcuts ? shortcutFor[action] : undefined}
             >{reviewLabels[action]}{shortcuts && <kbd className="ml-1 rounded border border-current/30 px-1 font-sans text-xs opacity-70">{shortcutFor[action]}</kbd>}</Button>)}
           </div>
-          {decision.error instanceof ApiError && decision.error.status === conflicts
-            ? <p role="alert" className="text-destructive">The backend rejected the decision. Check the current revision and run state before reviewing again.</p>
+          {decision.error instanceof ApiError && decision.error.status === conflicts && !decision.error.detail
+            ? <FieldError message="The backend refused the decision because this revision or its run changed. Refresh, check the current revision, then decide again." />
             : <CommandError error={decision.error} />}
           {unconfirmed && <Button variant="outline" type="button" className="justify-self-start" onClick={() => {
             void refresh().then(() => { setUnconfirmed(false); decision.reset() }, () => undefined)

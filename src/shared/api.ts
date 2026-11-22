@@ -1,20 +1,64 @@
-import type { ZodType } from 'zod'
+import { ZodError, type ZodType } from 'zod'
+
+// Status 0 marks a request that never got an HTTP answer (backend or Night Studio unreachable).
+const unreachable = 0
+const maximumDetailLength = 300
 
 export class ApiError extends Error {
   readonly status: number
+  readonly detail?: string
+  readonly request?: string
 
-  constructor(status: number) {
-    super(`ClipFarm returned HTTP ${status}`)
+  constructor(status: number, detail?: string, request?: string) {
+    super(status === unreachable ? 'ClipFarm could not be reached' : `ClipFarm returned HTTP ${status}`)
     this.name = 'ApiError'
     this.status = status
+    this.detail = detail
+    this.request = request
+  }
+}
+
+// The backend answered with data this build cannot read, usually because the app and backend versions differ.
+export class ContractError extends Error {
+  readonly request: string
+
+  constructor(request: string) {
+    super('ClipFarm returned an unexpected response')
+    this.name = 'ContractError'
+    this.request = request
+  }
+}
+
+// FastAPI errors carry `detail` as a sentence or a list of validation issues; keep the first readable line.
+async function errorDetail(response: Response) {
+  try {
+    const body: unknown = await response.json()
+    if (!body || typeof body !== 'object' || !('detail' in body)) return undefined
+    const { detail } = body
+    const text = typeof detail === 'string' ? detail
+      : Array.isArray(detail) && detail[0] && typeof detail[0] === 'object' && 'msg' in detail[0] ? String(detail[0].msg) : undefined
+    return text && text !== 'Not Found' ? text.slice(0, maximumDetailLength) : undefined
+  } catch {
+    return undefined
   }
 }
 
 async function requestJson<T>(url: string, schema: ZodType<T>, options: RequestInit) {
-  const response = await fetch(url, { ...options, cache: 'no-store' })
-  if (!response.ok) throw new ApiError(response.status)
-  const body: unknown = await response.json()
-  return schema.parse(body)
+  const request = `${options.method ?? 'GET'} ${url.split('?')[0]}`
+  let response: Response
+  try {
+    response = await fetch(url, { ...options, cache: 'no-store' })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    throw new ApiError(unreachable, undefined, request)
+  }
+  if (!response.ok) throw new ApiError(response.status, await errorDetail(response), request)
+  try {
+    return schema.parse(await response.json())
+  } catch (error) {
+    if (error instanceof ZodError || error instanceof SyntaxError) throw new ContractError(request)
+    throw error
+  }
 }
 
 export function readJson<T>(url: string, schema: ZodType<T>, signal?: AbortSignal) {
@@ -32,13 +76,45 @@ export function deleteJson<T>(url: string, schema: ZodType<T>) {
   return requestJson(url, schema, { method: 'DELETE' })
 }
 
-export function apiErrorMessage(error: unknown) {
-  if (error instanceof ApiError) {
-    if (error.status === 401) return 'Check CLIPFARM_API_TOKEN in .env.local, then restart Night Studio.'
-    if (error.status === 404) return 'This item is no longer available.'
-    if (error.status === 405) return 'The dev server (npm run dev) is read-only. Set CLIPFARM_DEV_COMMANDS=1 in .env.local and restart it, or use npm start.'
-    if (error.status === 409) return 'The backend rejected the command in its current state. Refresh and check its status.'
-    if (error.status === 422) return 'The backend rejected one or more fields. Check your inputs.'
+export type ErrorExplanation = { summary: string; hint: string; technical?: string }
+
+// What went wrong in owner terms, what to do about it, and the request for anyone debugging.
+export function explainError(error: unknown): ErrorExplanation {
+  const technical = error instanceof ApiError
+    ? [error.status === unreachable ? 'No response' : `HTTP ${error.status}`, error.request].filter(Boolean).join(' · ')
+    : error instanceof ContractError ? `Unexpected response · ${error.request}` : undefined
+  // The backend's own reason is more specific than any generic hint when it sends one.
+  const withDetail = (hint: string) => error instanceof ApiError && error.detail
+    ? (error.detail.endsWith('.') ? error.detail : `${error.detail}.`) : hint
+  if (error instanceof ContractError) return {
+    summary: 'The backend replied in a format this app does not expect.',
+    hint: 'The app and backend are probably different versions. Update both, then restart clipfarm start and Night Studio.',
+    technical,
   }
-  return 'ClipFarm could not confirm the result. Check that the local backend is running.'
+  if (!(error instanceof ApiError)) return { summary: 'Something went wrong in the app.', hint: 'Reload the page and try again.', technical: error instanceof Error ? error.message : undefined }
+  switch (true) {
+    case error.status === unreachable || error.status === 502 || error.status === 504: return {
+      summary: 'The ClipFarm backend is not responding.', hint: 'Check that clipfarm start is running, then retry.', technical }
+    case error.status === 401: return {
+      summary: 'The backend refused the Night Studio token.', hint: 'Check CLIPFARM_API_TOKEN in .env.local, then restart Night Studio.', technical }
+    case error.status === 404: return {
+      summary: 'Not found.', hint: 'It may have been deleted. If everything shows this, the backend may be older than this app: restart clipfarm start.', technical }
+    case error.status === 405: return {
+      summary: 'The development server is read-only.', hint: 'Set CLIPFARM_DEV_COMMANDS=1 in .env.local and restart npm run dev, or use npm start.', technical }
+    case error.status === 409: return {
+      summary: 'The backend refused this in its current state.', hint: withDetail('Refresh to see its latest state, then try again.'), technical }
+    case error.status === 422: return {
+      summary: 'The backend rejected some of the input.', hint: withDetail('Check the fields and try again.'), technical }
+    case error.status === 503: return {
+      summary: 'The backend is not ready.', hint: withDetail('Run clipfarm migrate, then restart clipfarm start.'), technical }
+    case error.status >= 500: return {
+      summary: 'The backend hit an error.', hint: 'Check the clipfarm start terminal for details, then retry.', technical }
+    default: return { summary: `The backend returned HTTP ${error.status}.`, hint: withDetail('Retry, or check the backend terminal.'), technical }
+  }
+}
+
+// One-line form for toasts and inline command errors.
+export function apiErrorMessage(error: unknown) {
+  const { summary, hint } = explainError(error)
+  return `${summary} ${hint}`
 }

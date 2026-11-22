@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ReadError } from '../../shared/feedback'
+import { QueryError } from '../../shared/feedback'
 import { apiErrorMessage } from '../../shared/api'
 import { useToast } from '../../shared/use-toast'
 import { operationalFields, saveSettings, settingsQuery, type OperationalSettings, type Settings } from './api'
@@ -86,7 +86,7 @@ export function SettingsPage() {
         <p className="mt-1 text-muted-foreground">Changes save as you make them and apply to the next scan or clip job. Work already queued keeps the settings it started with.</p>
       </div>
       {query.isPending && <p role="status" className="text-muted-foreground">Loading settings…</p>}
-      {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
+      <QueryError query={query} what="settings" />
       {query.data && <>
         <SettingsForm current={query.data.operational} />
         <SettingsSection title="Storage" description="Space used by rendered clips and their sources. Delete clips, clip jobs or recordings to free it.">

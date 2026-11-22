@@ -76,6 +76,14 @@ Token names follow shadcn so its components theme themselves (`src/index.css`): 
 - **Not running** (amber) when no scanner or worker heartbeat is live.
 - **Editorial account** (red) when the model account is out of quota, needs sign-in or is blocked while editing is on: it says why, the recorded reason and expected reset, and offers **Resume**, disabled while model calls are still running. Both sit under the top bar on every page.
 
+## Errors
+
+- **Inside the block that failed, never a full-page takeover.** `QueryError` (`src/shared/feedback.tsx`) names what failed ("Couldn't load clip jobs."), explains it in owner terms with the next step, offers **Retry** (spinning while it retries), and hides the request (`HTTP 404 · GET /v1/clips/…`) behind **Details**. A failed refresh over data already on screen keeps the data and says how old it is.
+- **Messages come from one place.** `explainError` (`src/shared/api.ts`) maps no response and 502/504 to "backend not responding", 401 to the token, 404 to "not found" with the stale-backend hint, 405 to the read-only dev server, 409/422/503 to the backend's own `detail` sentence when it sends one, other 5xx to "check the clipfarm start terminal", and an unreadable response to an app/backend version mismatch.
+- **Commands and validation** use `CommandError` and `FieldError` beside the control: red only on the small icon, the reason in ink, the hint muted. Toasts use the same one-line message.
+- **Backend banner.** `/health/ready` is polled; a 503 says the schema does not match the running code (run `clipfarm migrate`, then restart `clipfarm start`), and no response says the backend is down. The process banner hides while it shows.
+- **Crashes and dead links.** A route-keyed error boundary replaces only the page area with "This page hit a problem", the message, **Reload page** and **Back to Find moments**; unknown addresses get a **Page not found** page. Counts and figures show nothing rather than a false zero while their data is missing.
+
 ## Deletion
 
 Recordings (when not scanning), finished clip jobs and clips have a **Delete** action. A confirmation names the item and says what goes and what stays; nothing is sent before it. The result toast reports freed space, or that files still in use are freed later by `clipfarm cleanup --apply`. A 409 means the work must finish or be cancelled first.

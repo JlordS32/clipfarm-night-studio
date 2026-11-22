@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { ReadError } from '../../shared/feedback'
+import { QueryError } from '../../shared/feedback'
 import { dateLabel, label } from '../../shared/presentation'
 import { recentScansQuery, scanPages, type ScanSummary } from './api'
 import { recordingTitle, scanLabels } from './presentation'
@@ -32,7 +32,7 @@ export function RecentRecordings() {
         <Link className="text-sm text-muted-foreground hover:text-ink" to="/recordings">View all recordings →</Link>
       </div>
       {query.isPending && <p role="status" className="text-muted-foreground">Loading recordings…</p>}
-      {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
+      <QueryError query={query} what="recent recordings" />
       {query.isSuccess && query.data.length === 0 && <p className="text-muted-foreground">No recordings yet. Paste a link above to start.</p>}
       {query.isSuccess && query.data.length > 0 && <RecordingRows scans={query.data} />}
     </section>
@@ -52,7 +52,7 @@ export function RecordingsListPage() {
         <Button asChild><Link to="/">Find moments in a new recording</Link></Button>
       </div>
       {query.isPending && <p role="status" className="text-muted-foreground">Loading recordings…</p>}
-      {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
+      <QueryError query={query} what="recordings" />
       {query.isSuccess && scans.length === 0 && <p className="text-muted-foreground">No recordings yet.</p>}
       {scans.length > 0 && <RecordingRows scans={scans} />}
       {query.hasNextPage && <Button variant="outline" className="justify-self-start" type="button" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>

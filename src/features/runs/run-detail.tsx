@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../../shared/api'
-import { CommandError, ReadError } from '../../shared/feedback'
+import { CommandError, QueryError } from '../../shared/feedback'
 import { dateLabel, externalUrl, label, offset, sentence } from '../../shared/presentation'
 import { busyStates, changeRun, retryStates, runQuery } from './api'
 import { useToast } from '../../shared/use-toast'
@@ -40,7 +40,7 @@ function RunDetail({ runId }: { runId: string }) {
       <Link className="text-sm text-muted-foreground hover:text-ink" to={run?.source_metadata.origin?.scan_id ? `/recordings/${encodeURIComponent(run.source_metadata.origin.scan_id)}` : '/jobs'}>{run?.source_metadata.origin?.scan_id ? '← Back to recording' : '← All clip jobs'}</Link>
       <h1 className="text-3xl font-medium">{credit?.creator ?? 'Clip job'}</h1>
       {query.isPending && <p role="status">Loading clip job…</p>}
-      {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
+      <QueryError query={query} what="this clip job" />
       {run && <div className="grid gap-5 lg:grid-cols-2 lg:items-start"><div className="panel grid gap-3">
         <p className="wrap-anywhere font-mono text-xs text-muted-foreground">{run.id}</p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">

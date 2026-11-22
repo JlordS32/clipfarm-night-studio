@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
-import { CommandError } from '../../shared/feedback'
+import { CommandError, FieldError } from '../../shared/feedback'
 import { useCommandIdentity } from '../../shared/use-command-identity'
 import { defaultEditorialModel, editorialModels, modelOptions, settingsQuery } from '../settings'
 import { maximumNameLength, scanFields, startScan } from './api'
@@ -73,7 +73,7 @@ export function ScanForm() {
       <div className="composer-options"><label>Editorial model<Select key={configuredModel} name="model" compact defaultValue={rememberedModel(configuredModel)}
         options={modelOptions(configuredModel)} /></label>
       <label>Name (optional)<input name="name" maxLength={maximumNameLength} placeholder="Add name" /></label></div>
-      {validation && <p className="p-3 text-destructive" role="alert">{validation}</p>}
+      <div className="px-4 pb-3 empty:hidden"><FieldError message={validation} /></div>
       <CommandError error={creation.error} />
     </form>
   )

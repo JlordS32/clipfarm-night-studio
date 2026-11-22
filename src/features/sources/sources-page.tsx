@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../shared/api'
-import { CommandError, ReadError } from '../../shared/feedback'
+import { CommandError, QueryError } from '../../shared/feedback'
 import { dateLabel, externalUrl, label, offset, sentence } from '../../shared/presentation'
 import { DrillDown, Metric } from '../../shared/telemetry'
 import { changeWatch, liveQuery, watchesQuery, type CaptureSession, type Watch, type WatchScope } from './api'
@@ -70,7 +70,7 @@ export function SourcesPage() {
       <div className="panel" id="service-health">
         <h2 className="font-medium">Service health</h2>
         {live.isPending && <p className="mt-2 text-muted-foreground" role="status">Loading live status…</p>}
-        {live.isError && <ReadError error={live.error} retry={() => void live.refetch()} />}
+        <QueryError query={live} what="live status" />
         {live.data && <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
           <div><dt className="text-muted-foreground">Observer</dt><dd>{live.data.observer.active ? 'Lease active' : 'Lease inactive'}</dd><dd className="text-xs text-muted-foreground">{dateLabel(live.data.observer.updated_at)}</dd></div>
           <div><dt className="text-muted-foreground">Recorder capacity</dt><dd>{live.data.capacity.recorder_slots} slots · {live.data.capacity.node_slots} per node</dd></div>
@@ -80,7 +80,7 @@ export function SourcesPage() {
       {editing === newWatch && <WatchForm close={() => setEditing(undefined)} />}
       {editing && editing !== newWatch && <WatchForm key={editing.id} watch={editing} close={() => setEditing(undefined)} />}
       {watches.isPending && <p className="text-muted-foreground" role="status">Loading watched channels…</p>}
-      {watches.isError && <ReadError error={watches.error} retry={() => void watches.refetch()} />}
+      <QueryError query={watches} what="watches" />
       {watches.isSuccess && watches.data.length === 0 && <p className="panel text-muted-foreground">No channels are being watched. Add a watch to configure a source.</p>}
       <div className="grid gap-3 lg:grid-cols-2">
         {watches.data?.map((watch) => <WatchCard key={watch.id} watch={watch}

@@ -15,3 +15,11 @@ export const processesQuery = queryOptions({
   queryFn: ({ signal }) => readJson(processesPath, status, signal),
   refetchInterval: refreshMs,
 })
+
+// Readiness covers the database and schema; a 503 means migrations are missing or the API predates them.
+export const readinessQuery = queryOptions({
+  queryKey: ['readiness'],
+  queryFn: ({ signal }) => readJson('/health/ready', z.object({ status: z.string() }), signal),
+  refetchInterval: refreshMs,
+  retry: false,
+})

@@ -7,7 +7,9 @@ import { ClipLibrary, ClipPlayback, ReviewPage } from './features/clips'
 import { AccountBanner, JobsPage, RunDetailPage } from './features/runs'
 import { RecordingPage, RecordingsListPage } from './features/recordings'
 import { Dashboard } from './pages/dashboard'
-import { ProcessBanner } from './features/processes'
+import { BackendBanner, ProcessBanner } from './features/processes'
+import { PageErrorBoundary } from './shared/error-boundary'
+import { Button } from '@/components/ui/button'
 import { SettingsPage } from './features/settings'
 import { ActivityPage, EventToasts } from './features/activity'
 import { Toaster } from '@/components/ui/sonner'
@@ -22,10 +24,12 @@ function Workspace() {
   useEntrance(main, 'page', pathname)
   return (
     <WorkspaceShell>
+      <BackendBanner />
       <ProcessBanner />
       <AccountBanner />
       <EventToasts />
       <main ref={main} className="workspace-main" key={pathname}>
+        <PageErrorBoundary key={pathname}>
         <Routes>
           <Route index element={<Dashboard />} />
           <Route path="recordings" element={<RecordingsListPage />} />
@@ -38,8 +42,13 @@ function Workspace() {
           <Route path="activity" element={<ActivityPage />} />
           <Route path="runs/:runId" element={<RunDetailPage />} />
           <Route path="settings" element={<SettingsPage />} />
-          <Route path="*" element={<p>This page is unavailable. <Link className="text-ink underline" to="/">Back to Find moments</Link>.</p>} />
+          <Route path="*" element={<section className="grid max-w-xl gap-3">
+            <h1 className="text-3xl font-medium">Page not found</h1>
+            <p className="text-muted-foreground">There is no page at this address. It may have moved, or the link is incomplete.</p>
+            <Button asChild className="justify-self-start"><Link to="/">Back to Find moments</Link></Button>
+          </section>} />
         </Routes>
+        </PageErrorBoundary>
       </main>
     </WorkspaceShell>
   )

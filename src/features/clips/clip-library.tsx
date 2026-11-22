@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
-import { apiErrorMessage } from '../../shared/api'
+import { QueryError } from '../../shared/feedback'
 import { clipCardRevision, clipPages, type Clip } from './api'
 import { ClipQueue } from './clip-card'
 import { clipTitle, reviewGroup, revisionNumber } from './presentation'
@@ -71,12 +71,7 @@ export function ClipLibrary() {
         {clips.length > 0 && <span className="font-mono text-xs text-muted-foreground">{clips.length} loaded</span>}
       </div>
       {query.isPending && <p role="status" className="rounded-lg border border-line bg-panel p-5 text-muted-foreground">Loading clips…</p>}
-      {query.isError && (
-        <div className="rounded-lg border border-line bg-panel p-5" role="alert">
-          <p>{apiErrorMessage(query.error)}</p>
-          <button className="mt-3 font-medium text-ink" type="button" onClick={() => void query.refetch()}>Try again</button>
-        </div>
-      )}
+      <QueryError query={query} what="clips" />
       {query.isSuccess && clips.length === 0 && (
         <p className="rounded-lg border border-dashed border-line p-5 text-muted-foreground">No rendered clips yet. New clips appear here after the backend renders them.</p>
       )}

@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, X } from 'lucide-react'
 import { ApiError } from '../../shared/api'
-import { CommandError } from '../../shared/feedback'
+import { CommandError, FieldError, QueryError } from '../../shared/feedback'
 import { offset } from '../../shared/presentation'
 import { Select } from '../../shared/select'
 import { useCommandIdentity } from '../../shared/use-command-identity'
@@ -43,7 +43,7 @@ export function EditDialog({ runId, revisionId, open, setOpen, canReview, onSubm
           <DialogDescription>Change what you need and render a new version. Only changed fields are sent; the current version stays available.</DialogDescription>
         </DialogHeader>
         {inputs.isPending && <p role="status" className="text-sm text-muted-foreground">Loading the clip's edit settings…</p>}
-        {inputs.isError && <p role="alert" className="text-sm text-destructive">The edit settings could not be loaded.</p>}
+        <QueryError query={inputs} what="the edit settings" />
         {inputs.data && <EditForm key={inputs.data.current_revision_id} runId={runId} revisionId={revisionId} inputs={inputs.data}
           canReview={canReview} done={() => { setOpen(false); onSubmitted?.() }} />}
       </DialogContent>
@@ -146,7 +146,7 @@ function EditForm({ runId, revisionId, inputs, canReview, done }: {
         </CollapsibleContent>
       </Collapsible>
       <label className="grid gap-1 text-sm">Notes for this version<Textarea name="notes" maxLength={2000} placeholder="What should change, for your own history" /></label>
-      {validation && <p className="text-sm text-destructive" role="alert">{validation}</p>}
+      <FieldError message={validation} />
       <CommandError error={submission.error} />
       <Button className="justify-self-start" type="submit" disabled={submission.isPending}>{submission.isPending ? 'Queueing…' : 'Render new version'}</Button>
     </form>

@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
 import { apiErrorMessage } from '../../shared/api'
-import { ReadError } from '../../shared/feedback'
+import { QueryError } from '../../shared/feedback'
 import { dateLabel, offset, sentence } from '../../shared/presentation'
 import { useToast } from '../../shared/use-toast'
 import { busyStates, changeRun, retryStates, runPages, type Run } from './api'
@@ -77,11 +77,11 @@ export function JobsPage() {
       </div>
       <Tabs className="min-w-0 overflow-x-auto" value={selected.id} onValueChange={(value) => setParams(value === 'active' ? {} : { show: value }, { replace: true })}>
         <TabsList aria-label="Job status">
-          {groups.map(group => <TabsTrigger key={group.id} value={group.id}>{group.label}<span className="ml-1.5 text-muted-foreground tabular-nums">{counts[group.id]}</span></TabsTrigger>)}
+          {groups.map(group => <TabsTrigger key={group.id} value={group.id}>{group.label}{query.data && <span className="ml-1.5 text-muted-foreground tabular-nums">{counts[group.id]}</span>}</TabsTrigger>)}
         </TabsList>
       </Tabs>
       {query.isPending && <p role="status" className="text-muted-foreground">Loading clip jobs…</p>}
-      {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
+      <QueryError query={query} what="clip jobs" />
       {query.isSuccess && visible.length === 0 && <p className="rounded-lg border border-dashed border-line p-5 text-muted-foreground">{selected.empty}</p>}
       {visible.length > 0 && <div className="min-w-0 rounded-lg border border-line bg-panel">
         <Table>

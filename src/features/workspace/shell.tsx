@@ -5,6 +5,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { recentScansQuery, recordingTitle, scanPages } from '../recordings'
 import { clipPages, clipLink, clipTitle } from '../clips'
 import { destinations, keyboardShortcut, quickAccessLimit } from './navigation'
+import { CommandError } from '../../shared/feedback'
 import { Button } from '@/components/ui/button'
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 
@@ -39,7 +40,7 @@ function WorkspaceSearch({ open, setOpen }: { open: boolean; setOpen: (open: boo
       </CommandGroup>)}
     </CommandList>
     {(clips.isLoading || scans.isLoading) && <p role="status" className="px-4 py-2 text-sm text-muted-foreground">Loading workspace items…</p>}
-    {(clips.isError || scans.isError) && <p role="alert" className="px-4 py-2 text-sm text-destructive">Some workspace items could not be loaded.</p>}
+    {(clips.isError || scans.isError) && <div className="px-4 py-2"><CommandError error={clips.error ?? scans.error} /></div>}
     {(scans.hasNextPage || clips.hasNextPage) && <div className="flex flex-wrap gap-2 border-t border-line p-3">
       {scans.hasNextPage && <Button size="sm" variant="outline" disabled={scans.isFetching} onClick={() => void scans.fetchNextPage()}>Load more recordings</Button>}
       {clips.hasNextPage && <Button size="sm" variant="outline" disabled={clips.isFetching} onClick={() => void clips.fetchNextPage()}>Load more clips</Button>}

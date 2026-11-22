@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { ReadError } from '../../shared/feedback'
+import { QueryError } from '../../shared/feedback'
 import { dateLabel } from '../../shared/presentation'
 import { activityQuery } from './api'
 import { describe, routineKinds } from './describe'
@@ -16,7 +16,7 @@ export function ActivityFeed() {
         <Link className="text-sm text-muted-foreground hover:text-ink" to="/activity">View all activity →</Link>
       </div>
       {query.isPending && <p role="status" className="mt-2 text-sm text-muted-foreground">Loading activity…</p>}
-      {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
+      <QueryError query={query} what="recent activity" />
       {query.isSuccess && events.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Nothing has happened yet.</p>}
       {events.length > 0 && <ol className="mt-3 border-l border-line pl-3">
         {events.map((event) => {

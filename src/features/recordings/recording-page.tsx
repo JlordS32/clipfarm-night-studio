@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams, useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api'
-import { CommandError, ReadError } from '../../shared/feedback'
+import { CommandError, QueryError } from '../../shared/feedback'
 import { externalUrl, label, offset, sentence } from '../../shared/presentation'
 import { activeScanStates, cancelScan, maximumNameLength, maximumPicks, pickCandidates, renameScan, scanQuery, type Candidate, type PickResult } from './api'
 import { MomentTimeline } from './moment-timeline'
@@ -120,7 +120,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
     <section className="grid gap-5">
       <Link className="text-sm text-muted-foreground hover:text-ink" to="/recordings">← All recordings</Link>
       {query.isPending && <p role="status" className="text-muted-foreground">Loading recording…</p>}
-      {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
+      <QueryError query={query} what="this recording" />
       {scan && <>
         <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div className="grid gap-2">
