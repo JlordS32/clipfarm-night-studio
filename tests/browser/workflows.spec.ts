@@ -13,7 +13,7 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await page.getByRole('button', { name: 'Sign in' }).click()
 
   const navigation = page.getByRole('navigation', { name: 'Workspace' })
-  await expect(navigation.getByRole('link')).toHaveText(['Find moments', 'Recordings', 'Review', 'Clips', 'Clip jobs', 'Activity', 'Settings'])
+  await expect(navigation.getByRole('link')).toHaveText(['Find moments', 'Recordings', 'Clips', 'Clip jobs', 'Activity', 'Settings'])
   await expect(page.getByRole('heading', { name: 'Find moments' })).toBeVisible()
   await expect(page.getByText('No recordings yet.', { exact: false })).toBeVisible()
   await expect(page.getByText('Not running:')).toHaveCount(0)
@@ -126,14 +126,16 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
 
   await navigation.getByRole('link', { name: 'Clips' }).click()
   await expect(page.getByRole('heading', { name: 'Clips' })).toBeVisible()
-  const stillRow = page.getByRole('button', { name: /Fixture still/ })
-  await stillRow.click()
-  await expect(stillRow).toHaveAttribute('aria-pressed', 'true')
-  const preview = page.getByRole('link', { name: /Fixture still.*Review clip/ })
-  await expect(preview).toHaveAttribute('href', '/clips/fixture-still')
-  await expect(preview.getByText('Still', { exact: true })).toBeVisible()
-  await page.getByRole('searchbox', { name: 'Find a loaded clip' }).fill('missing clip')
-  await expect(page.getByText('No loaded clips match your filters.')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^To review/ })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: /^Approved/ }).click()
+  // On a phone a clip opens on its own page; an approved clip shows its decision instead of the buttons.
+  await page.getByRole('button', { name: /Fixture still/ }).click()
+  await expect(page).toHaveURL(/\/clips\/fixture-still$/)
+  await expect(page.getByRole('button', { name: 'Change decision' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0)
+  await page.goBack()
+  await page.getByRole('searchbox', { name: 'Find a clip' }).fill('missing clip')
+  await expect(page.getByText('No clips match your search.')).toBeVisible()
   await page.setViewportSize({ width: 1440, height: 900 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440)
 
@@ -207,15 +209,16 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   await expect(page).toHaveURL(/\/runs\/sample-run$/)
   await expect(page.getByText('Clip job queued for the chosen range')).toBeVisible()
 
-  // The review queue decides by keyboard and moves on.
-  await navigation.getByRole('link', { name: 'Review' }).click()
-  await expect(page.getByText('Now reviewing')).toContainText('Fixture clip')
-  await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.readyState)).toBeGreaterThan(0)
+  // Clips opens on the clips waiting for review; a decision by keyboard moves on.
+  await navigation.getByRole('link', { name: 'Clips' }).click()
+  await expect(page.getByRole('button', { name: /^To review 1/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: /Fixture clip/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => page.getByRole('region', { name: /Video Player/ }).locator('video').evaluate((video: HTMLVideoElement) => video.readyState)).toBeGreaterThan(0)
   await page.keyboard.press('a')
   await expect(page.getByText('Clip approved')).toBeVisible()
-  await expect(page.getByText('Nothing left to review.')).toBeVisible()
-  await page.keyboard.press('k')
-  await expect(page.getByText('Revisiting')).toContainText('Fixture clip')
+  await expect(page.getByText('Nothing waiting for review.', { exact: false })).toBeVisible()
+  await page.goto('/review')
+  await expect(page).toHaveURL(/\/clips\?status=review$/)
 
   // Clip detail: download and side-by-side revisions.
   await page.goto('/clips/sample-run')
@@ -267,5 +270,24 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Not found.' })).toBeVisible()
   await page.goto('/no-such-page')
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
+
+  // A matching clip may only appear on a later page.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route(/\/v1\/clips\?/, (route) => {
+    const params = new URL(route.request().url()).searchParams
+    const pageSize = Number(params.get('limit'))
+    const clip = (id: number, title: string) => ({
+      run_id: `paginated-${id}`, state: 'succeeded', disposition: 'keep',
+      current_revision_id: id, approved_revision_id: null, created_at: '2026-01-01T00:00:00Z',
+      decision: { title },
+    })
+    return route.fulfill({ json: params.has('before')
+      ? [clip(1, 'Older match')]
+      : Array.from({ length: pageSize }, (_, index) => clip(pageSize + 1 - index, 'Newer clip')) })
+  })
+  await page.goto('/clips?status=all&q=older')
+  await expect(page.getByText('No loaded clips match your filters.')).toBeVisible()
+  await page.getByRole('button', { name: 'Load more' }).click()
+  await expect(page.getByRole('button', { name: /Older match/ })).toBeVisible()
   await context.close()
 })

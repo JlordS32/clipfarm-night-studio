@@ -70,6 +70,7 @@ function ClipInspector({ clip, runId, refresh, shortcuts, onDecided }: {
   const [loadedRevision, setLoadedRevision] = useState<number>()
   const [unconfirmed, setUnconfirmed] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [changing, setChanging] = useState(false)
   const navigate = useNavigate()
   const edits = useQuery(clipEditsQuery(runId))
   const cache = useQueryClient()
@@ -83,6 +84,7 @@ function ClipInspector({ clip, runId, refresh, shortcuts, onDecided }: {
     },
     onSuccess: (_, action) => {
       notify({ text: reviewToasts[action] })
+      setChanging(false)
       onDecided?.()
     },
     onError: (error) => {
@@ -108,6 +110,11 @@ function ClipInspector({ clip, runId, refresh, shortcuts, onDecided }: {
   // Request changes opens the edit form; the form records the review and queues the re-render.
   const act = (action: ReviewAction) => action === 'changes_requested' ? setEditing(true) : decision.mutate(action)
   const pendingEdit = edits.data?.requests.find(isPendingEdit)
+  // An approved or rejected revision shows its decision; the buttons return only when the owner changes it.
+  const settledAction = lastReview?.action === 'approve' || lastReview?.action === 'reject' ? lastReview.action
+    : clip.approved_revision_id === opened ? 'approve' : undefined
+  const settled = current && !changing && settledAction
+    ? { action: settledAction, at: lastReview?.action === settledAction ? lastReview.created_at : undefined } : undefined
   const open = (id: number) => {
     setLoadedRevision(undefined)
     setOpened(id)
@@ -119,7 +126,7 @@ function ClipInspector({ clip, runId, refresh, shortcuts, onDecided }: {
     function handleKey(event: KeyboardEvent) {
       if (event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return
       const action = reviewKeys[event.key.toLowerCase()]
-      if (!action || !canDecide(action) || editing) return
+      if (!action || !canDecide(action) || editing || settled) return
       event.preventDefault()
       act(action)
     }
@@ -156,13 +163,22 @@ function ClipInspector({ clip, runId, refresh, shortcuts, onDecided }: {
           {revision && <EditorialDetails revision={revision} />}
           {pendingEdit && <p role="status" className="rounded-md border border-line-hover p-3 text-sm">Rendering revision {revisionNumber(pendingEdit.revision)} with your changes. This version stays playable until it is ready.</p>}
           {clip.state !== clipCompleteState && !pendingEdit && <p className="text-sm text-muted-foreground">Review opens after the run completes assessment.</p>}
-          <div className="flex flex-wrap gap-2" aria-label="Owner decision">
+          {settled && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-white/[0.04] px-4 py-3" role="status">
+            <p className="flex items-center gap-2 text-sm">
+              <span className="status-dot" data-tone={settled.action === 'approve' ? 'live' : 'neutral'} aria-hidden="true" />
+              <span><span className="font-medium">{settled.action === 'approve' ? 'Approved' : 'Rejected'}</span>
+                <span className="text-muted-foreground"> · Revision {revision ? revisionNumber(revision.revision) : ''}{settled.at && ` · ${dateLabel(settled.at)}`}</span></span>
+            </p>
+            <Button variant="outline" size="sm" type="button" onClick={() => setChanging(true)}>Change decision</Button>
+          </div>}
+          {!settled && <div className="flex flex-wrap gap-2" aria-label="Owner decision">
             {(Object.keys(reviewLabels) as ReviewAction[]).map((action) => <Button
               variant={action === 'approve' ? 'default' : 'outline'} type="button" key={action}
               disabled={!canDecide(action)} onClick={() => act(action)}
               aria-keyshortcuts={shortcuts ? shortcutFor[action] : undefined}
-            >{reviewLabels[action]}{shortcuts && <kbd className="ml-1 rounded border border-current/30 px-1 font-sans text-xs opacity-70">{shortcutFor[action]}</kbd>}</Button>)}
-          </div>
+            >{reviewLabels[action]}{shortcuts && <kbd className="keycap ml-1">{shortcutFor[action]}</kbd>}</Button>)}
+            {changing && <Button variant="ghost" type="button" onClick={() => setChanging(false)}>Cancel</Button>}
+          </div>}
           {decision.error instanceof ApiError && decision.error.status === conflicts && !decision.error.detail
             ? <FieldError message="The backend refused the decision because this revision or its run changed. Refresh, check the current revision, then decide again." />
             : <CommandError error={decision.error} />}
@@ -182,9 +198,9 @@ function ClipInspector({ clip, runId, refresh, shortcuts, onDecided }: {
             {clip.reviews.length === 0 && <p className="mt-2 text-sm text-muted-foreground">No owner decisions yet.</p>}
           </div>
           {!!edits.data?.requests.length && <EditHistory requests={edits.data.requests} open={(id) => clip.revisions.some(item => item.id === id) && open(id)} />}
-          {!shortcuts && <DeleteButton kind="clip" id={runId} name={revision?.decision?.title || 'this clip'} size="sm"
+          {!shortcuts && <div><DeleteButton kind="clip" id={runId} name={revision?.decision?.title || 'this clip'} size="sm"
             consequence="Removes every rendered version of this clip from the library. The source and the clip job history stay."
-            onDeleted={() => void navigate('/clips')} />}
+            onDeleted={() => void navigate('/clips')} /></div>}
         </div>
       </div>
       {clip.revisions.length > 1 && <RevisionCompare clip={clip} />}

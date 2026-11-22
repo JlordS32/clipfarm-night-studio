@@ -16,7 +16,7 @@ Open [Night Studio](http://127.0.0.1:4173) and enter the one-time code printed i
 
 Use `npm run dev` for Vite hot reload at [the development address](http://127.0.0.1:5173). The development gateway uses the configured token server-side and defaults to read-only. Set `CLIPFARM_DEV_COMMANDS=1` when testing commands with an isolated backend on a trusted machine. Use the built app and its sign-in step for normal operation.
 
-Night Studio covers the owner's loop: paste a recording link, pick moments, review the clips (one by one with keyboard shortcuts on **Review**), and follow or recover clip jobs, the model account and the activity history.
+Night Studio lets you paste a recording link, pick moments, review clips, and follow clip jobs, the model account and activity history. On desktop, use keyboard shortcuts to work through **To review** on the **Clips** page.
 
 | Step | Required backend processes |
 | --- | --- |

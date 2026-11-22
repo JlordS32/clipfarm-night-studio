@@ -18,6 +18,7 @@ let revisionConflict = true
 let importKey: string | undefined
 let rejectImport = true
 const reviews: { id: number; revision_id: number; action: string; created_at: string }[] = []
+const approvedRevision = () => reviews.findLast((review) => review.revision_id === revision)?.action === 'approve' ? revision : null
 const run = {
   id: runId, state: 'succeeded', disposition: 'keep', current_revision_id: 1, created_at: timestamp,
   source_metadata: { credit: { creator: 'Fixture creator', original_url: url }, video_link: { start_ms: 0, end_ms: 10000, url }, origin: { scan_id: 'recording-one' }, media_artifact_id: 'b'.repeat(64) },
@@ -82,7 +83,7 @@ function artifactResponse(request: IncomingMessage, response: ServerResponse) {
 async function reads(path: string, request: IncomingMessage, response: ServerResponse) {
   switch (path) {
     case '/v1/clips': return json(response, [
-      { ...run, run_id: runId, current_revision_id: revision, approved_revision_id: null, artifact_id: artifact,
+      { ...run, run_id: runId, current_revision_id: revision, approved_revision_id: approvedRevision(), artifact_id: artifact,
         decision: { title: 'Fixture clip', layout: 'react' }, technical: { duration_ms: 8000 } },
       { ...run, run_id: 'fixture-still', current_revision_id: 3, approved_revision_id: 3, artifact_id: stillArtifact,
         decision: { title: 'Fixture still', layout: 'fill' } },
@@ -92,7 +93,7 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
       revisions: [{ id: 3, revision: 0, artifact_id: stillArtifact }],
     })
     case '/v1/clips/sample-run': return json(response, {
-      state: 'succeeded', current_revision_id: revision, approved_revision_id: null, reviews,
+      state: 'succeeded', current_revision_id: revision, approved_revision_id: approvedRevision(), reviews,
       revisions: Array.from({ length: revision }, (_, index) => ({
         id: index + 1, revision: index, artifact_id: artifact, decision: { title: 'Fixture clip', disposition: 'keep' },
       })),

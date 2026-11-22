@@ -1,97 +1,145 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { Link, useSearchParams } from 'react-router'
+import { useEffect, useSyncExternalStore } from 'react'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { QueryError } from '../../shared/feedback'
-import { clipCardRevision, clipPages, type Clip } from './api'
-import { ClipQueue } from './clip-card'
-import { clipTitle, reviewGroup, revisionNumber } from './presentation'
-import { Select } from '../../shared/select'
+import { isTyping } from '../../shared/keyboard'
+import { clipPages, type Clip } from './api'
+import { ClipCard } from './clip-card'
+import { ClipReview } from './clip-playback'
+import { clipLink, reviewGroup } from './presentation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
-const filterOptions = { all: 'All clips', ready: 'Needs review', reviewed: 'Reviewed', assessing: 'Processing' }
-
-export function ReviewQueue() {
-  const query = useInfiniteQuery(clipPages)
-  const ready = loadedClips(query.data?.pages).filter((clip) => reviewGroup(clip) === 'ready')
-  const next = ready[0]
-  const total = `${ready.length} clip${ready.length === 1 ? '' : 's'} ready to review`
-
-  return (
-    <section className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-lg border border-line bg-panel px-4 py-3">
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <h1 className="text-sm font-medium">{query.isPending ? 'Loading review queue…' : query.isError ? 'Review queue unavailable' : total}</h1>
-        {next && <NextClip clip={next} />}
-      </div>
-      {next && <Button asChild className="min-h-9 shrink-0 py-1.5"><Link to="/review">
-        Start reviewing <span aria-hidden="true">→</span>
-      </Link></Button>}
-    </section>
-  )
+type Tab = 'review' | 'approved' | 'rejected' | 'all'
+const tabs: { id: Tab; label: string; matches: (clip: Clip) => boolean }[] = [
+  { id: 'review', label: 'To review', matches: (clip) => reviewGroup(clip) === 'ready' },
+  { id: 'approved', label: 'Approved', matches: (clip) => clip.approved_revision_id === clip.current_revision_id },
+  { id: 'rejected', label: 'Rejected', matches: (clip) => clip.disposition === 'reject' },
+  { id: 'all', label: 'All', matches: () => true },
+]
+// Older links used the review filter names of the clip library.
+const legacyTabs = new Map<string, Tab>([['ready', 'review'], ['reviewed', 'approved'], ['assessing', 'all']])
+const emptyTabs: Record<Tab, string> = {
+  review: 'Nothing waiting for review. New clips appear here once they are rendered and assessed.',
+  approved: 'No approved clips yet.',
+  rejected: 'No rejected clips.',
+  all: 'No rendered clips yet. New clips appear here after the backend renders them.',
 }
+const nextKey = 'j'
+const previousKey = 'k'
 
-function NextClip({ clip }: { clip: Clip }) {
-  const detail = useQuery(clipCardRevision(clip))
-  const revision = detail.data?.revision
-  return <Tooltip>
-    <TooltipTrigger asChild><p className="min-w-0 truncate text-sm text-muted-foreground">
-      <span aria-hidden="true" className="mr-2">·</span>{clipTitle(clip)}{revision != null && ` (Rev ${revisionNumber(revision)})`}
-    </p></TooltipTrigger>
-    <TooltipContent>{clipTitle(clip)}</TooltipContent>
-  </Tooltip>
+// The list and its review pane sit side by side from this width; narrower screens open each clip on its own page.
+const wideLayout = '(min-width: 1024px)'
+function subscribeToLayout(change: () => void) {
+  const media = window.matchMedia(wideLayout)
+  media.addEventListener('change', change)
+  return () => media.removeEventListener('change', change)
+}
+function useWideLayout() {
+  return useSyncExternalStore(subscribeToLayout, () => window.matchMedia(wideLayout).matches)
 }
 
 function loadedClips(pages: Clip[][] | undefined) {
   return [...new Map(pages?.flat().map((clip) => [clip.run_id, clip])).values()]
 }
 
-export function ClipLibrary() {
+function isTab(value: string | null): value is Tab {
+  return tabs.some((tab) => tab.id === value)
+}
+
+export function ClipsPage() {
   const query = useInfiniteQuery(clipPages)
   const [params, setParams] = useSearchParams()
-  const filter = params.get('status') ?? 'all'
-  const search = params.get('q') ?? ''
+  const location = useLocation()
+  const navigate = useNavigate()
+  const wide = useWideLayout()
   const clips = loadedClips(query.data?.pages)
+  const counts = Object.fromEntries(tabs.map((tab) => [tab.id, clips.filter(tab.matches).length])) as Record<Tab, number>
+  const requested = params.get('status')
+  const tab: Tab = isTab(requested) ? requested : legacyTabs.get(requested ?? '') ?? (counts.review > 0 ? 'review' : 'all')
+  const search = params.get('q') ?? ''
   const term = search.trim().toLowerCase()
-  const visible = clips.filter((clip) => (
-    (!Object.hasOwn(filterOptions, filter) || filter === 'all' || reviewGroup(clip) === filter) &&
-    (!term || `${clip.decision?.title ?? ''} ${clip.current_revision_id} ${clip.run_id}`.toLowerCase().includes(term))
-  ))
+  const matches = tabs.find((item) => item.id === tab)?.matches ?? (() => true)
+  const visible = clips.filter((clip) => matches(clip) &&
+    (!term || `${clip.decision?.title ?? ''} ${clip.current_revision_id} ${clip.run_id}`.toLowerCase().includes(term)))
+  const active = visible.find((clip) => clip.run_id === params.get('clip')) ?? visible[0]
+  const position = active ? visible.indexOf(active) : -1
 
-  function updateParam(key: string, value: string) {
+  function update(changes: Record<string, string | null>) {
     const next = new URLSearchParams(params)
-    if (value) next.set(key, value)
-    else next.delete(key)
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value)
+      else next.delete(key)
+    }
     setParams(next, { replace: true })
   }
 
+  function select(clip: Clip | undefined) {
+    if (clip) update({ clip: clip.run_id })
+  }
+
+  // A decision takes the clip out of To review, so the next one takes its place. The tab stays put after the last one
+  // instead of falling back to All.
+  function decided() {
+    if (window.location.pathname !== location.pathname || window.location.search !== location.search) return
+    update({ status: 'review', clip: (visible[position + 1] ?? visible[position - 1])?.run_id ?? null })
+  }
+
+  useEffect(() => {
+    if (!wide) return
+    function handleKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return
+      const offset = event.key === nextKey ? 1 : event.key === previousKey ? -1 : 0
+      const target = visible[position + offset]
+      if (!offset || !target) return
+      event.preventDefault()
+      select(target)
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  })
+
   return (
-    <section className="mt-7" aria-labelledby="library-heading" aria-busy={query.isPending}>
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="library-heading" className="text-lg font-medium">Clip library</h2>
-        {clips.length > 0 && <span className="font-mono text-xs text-muted-foreground">{clips.length} loaded</span>}
+    <section className="grid gap-5" aria-labelledby="clips-heading" aria-busy={query.isPending}>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h1 id="clips-heading" className="text-3xl font-medium tracking-tight">Clips</h1>
+        {clips.length > 0 && <Input className="w-full sm:w-64" type="search" aria-label="Find a clip" placeholder="Search"
+          value={search} onChange={(event) => update({ q: event.target.value, clip: null })} />}
       </div>
-      {query.isPending && <p role="status" className="rounded-lg border border-line bg-panel p-5 text-muted-foreground">Loading clips…</p>}
+
+      <nav className="flex flex-wrap gap-x-6 border-b border-line" aria-label="Review status">
+        {tabs.map((item) => <button key={item.id} type="button" aria-pressed={item.id === tab}
+          className="-mb-px border-b-2 border-transparent pb-2 text-sm text-muted-foreground transition-colors hover:text-ink aria-pressed:border-primary aria-pressed:text-ink"
+          onClick={() => update({ status: item.id, clip: null })}>
+          {item.label} <span className="ml-1 tabular-nums text-muted-foreground">{counts[item.id]}</span>
+        </button>)}
+      </nav>
+
+      {query.isPending && <p role="status" className="text-muted-foreground">Loading clips…</p>}
       <QueryError query={query} what="clips" />
-      {query.isSuccess && clips.length === 0 && (
-        <p className="rounded-lg border border-dashed border-line p-5 text-muted-foreground">No rendered clips yet. New clips appear here after the backend renders them.</p>
-      )}
-      {clips.length > 0 && (
-        <div className="mb-3 grid gap-3 sm:grid-cols-2">
-          <label className="text-sm text-muted-foreground">Review status<Select value={Object.hasOwn(filterOptions, filter) ? filter : 'all'}
-            options={Object.entries(filterOptions).map(([value, description]) => ({ value, label: description }))}
-            onChange={(value) => updateParam('status', value === 'all' ? '' : value)} /></label>
-          <label className="text-sm text-muted-foreground">Find a loaded clip<Input className="mt-1" type="search" value={search} onChange={(event) => updateParam('q', event.target.value)} /></label>
+      {query.isSuccess && visible.length === 0 && <p className="rounded-lg border border-dashed border-line p-5 text-muted-foreground">
+        {query.hasNextPage ? 'No loaded clips match your filters.' : term ? 'No clips match your search.' : emptyTabs[tab]}
+      </p>}
+
+      {visible.length > 0 && <div className="grid gap-6 lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)] lg:items-start">
+        <div className="grid min-w-0 content-start gap-3">
+          <ul className="overflow-hidden rounded-lg border border-line bg-panel" aria-label="Clips">
+            {visible.map((clip) => <ClipCard key={clip.run_id} clip={clip}
+              selected={wide && clip.run_id === active?.run_id}
+              select={() => (wide ? select(clip) : void navigate(clipLink(clip)))} />)}
+          </ul>
+          {wide && <p className="text-xs text-muted-foreground">
+            <kbd className="keycap">J</kbd> next · <kbd className="keycap">K</kbd> previous · <kbd className="keycap">A</kbd> approve · <kbd className="keycap">R</kbd> reject · <kbd className="keycap">C</kbd> request changes
+          </p>}
         </div>
-      )}
-      {clips.length > 0 && visible.length === 0 && <p className="panel text-muted-foreground">No loaded clips match your filters.</p>}
-      {visible.length > 0 && (
-        <ClipQueue clips={visible} />
-      )}
-      {query.hasNextPage && (
-        <Button variant="outline" className="mt-4" type="button" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>
-          {query.isFetchingNextPage ? 'Loading more…' : 'Load more'}
-        </Button>
-      )}
+        {wide && active && <div className="grid min-w-0 gap-2">
+          <Link className="justify-self-end text-sm text-muted-foreground hover:text-ink" to={clipLink(active)}>Open clip page</Link>
+          <ClipReview key={active.run_id} runId={active.run_id} shortcuts onDecided={tab === 'review' ? decided : undefined} />
+        </div>}
+      </div>}
+      {query.hasNextPage && <Button className="justify-self-start" variant="outline" type="button" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>
+        {query.isFetchingNextPage ? 'Loading more…' : 'Load more'}
+      </Button>}
     </section>
   )
 }
