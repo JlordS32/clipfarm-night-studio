@@ -8,6 +8,7 @@ import { externalUrl, label, offset, sentence } from '../../shared/presentation'
 import { activeScanStates, cancelScan, maximumNameLength, maximumPicks, pickCandidates, renameScan, scanQuery, type Candidate, type PickResult } from './api'
 import { MomentTimeline } from './moment-timeline'
 import { MomentPlayer } from './player'
+import { WebcamBoxPanel } from './webcam-box'
 import { production, recordingTitle, scanLabels, strengthLabel, type Tone } from './presentation'
 import { useToast } from '../../shared/use-toast'
 import { Button } from '@/components/ui/button'
@@ -151,6 +152,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
           </ul>}
         </section>}
         <CommandError error={cancel.error} />
+        <WebcamBoxPanel scan={scan} />
 
         <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(22rem,2fr)] lg:items-start">
           <div className="lg:sticky lg:top-4">

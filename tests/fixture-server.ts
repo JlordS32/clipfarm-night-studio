@@ -30,6 +30,7 @@ const scan = {
   created_at: timestamp,
   reason: 'coverage_gaps', scanned_through_ms: 60000, scan_end_ms: 90000, candidate_count: 2,
   coverage: [[0, 60000]], gaps: [{ start_ms: 60000, end_ms: 90000, reason: 'source_unavailable' }],
+  webcam_box: null as Record<string, number> | null, webcam_box_origin: null as string | null, webcam_preview_artifact_id: artifact,
 }
 let picked = false
 let accountState = 'waiting_quota'
@@ -214,6 +215,11 @@ async function writes(path: string, request: IncomingMessage, response: ServerRe
     case '/v1/scans/recording-one/name':
       if (typeof input.name === 'string' && input.name.length > 120) return json(response, {}, 422)
       scan.name = input.name ?? null
+      return json(response, { ...scan })
+    case '/v1/scans/recording-one/webcam':
+      if (input.box && (input.box.width < 0.03 || input.box.height < 0.03)) return json(response, {}, 422)
+      scan.webcam_box = input.box ?? null
+      scan.webcam_box_origin = input.box ? 'owner' : null
       return json(response, { ...scan })
     case '/v1/scans/recording-one/picks':
       if (!input.candidate_ids.includes(1) || !input.candidate_ids.includes(2)) return json(response, {}, 422)

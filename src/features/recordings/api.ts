@@ -22,10 +22,15 @@ const candidate = z.object({
   run_id: identifier.nullable(),
   run: z.object({ state: z.string(), disposition: maybeText, current_revision_id: z.number().nullable() }).nullable(),
 })
+const share = z.number().min(0).max(1)
+const webcamBox = z.object({ x: share, y: share, width: share, height: share })
 const scanDetail = scan.extend({
   coverage: z.array(z.tuple([time, time])),
   gaps: z.array(z.object({ start_ms: time, end_ms: time, reason: z.string() })),
   candidates: z.array(candidate),
+  webcam_box: webcamBox.nullish(),
+  webcam_box_origin: z.enum(['detected', 'owner']).nullish(),
+  webcam_preview_artifact_id: maybeText,
 })
 const pickResult = z.object({
   candidate_id: z.number(), status: z.string(), reason: maybeText, run_id: identifier.optional(),
@@ -37,6 +42,8 @@ export const scanFields = recordingFields.extend({
 })
 
 export type Candidate = z.infer<typeof candidate>
+export type WebcamBox = z.infer<typeof webcamBox>
+export type ScanDetail = z.infer<typeof scanDetail>
 export type PickResult = z.infer<typeof pickResult>
 export type ScanSummary = z.infer<typeof scanSummary>
 export const maximumPicks = 50
@@ -87,4 +94,8 @@ export function cancelScan(id: string) {
 
 export function pickCandidates(id: string, ids: number[]) {
   return postJson(`${scanUrl(id)}/picks`, z.object({ results: z.array(pickResult) }), { candidate_ids: ids })
+}
+
+export function setWebcamBox(id: string, box: WebcamBox | null) {
+  return postJson(`${scanUrl(id)}/webcam`, z.object({ id: identifier }), { box })
 }

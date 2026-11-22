@@ -17,7 +17,7 @@ const commands = [
   route('/v1/(?:imports|scans|watches|settings|operations/resume-account)'),
   route(`/v1/clips/${identifier}/(?:reviews|edits)`),
   route(`/v1/jobs/${identifier}/(?:retry|cancel)`),
-  route(`/v1/scans/${identifier}/(?:picks|cancel|name)`),
+  route(`/v1/scans/${identifier}/(?:picks|cancel|name|webcam)`),
   route(`/v1/watches/${identifier}/state`),
 ]
 const deletions = [route(`/v1/(?:clips|jobs|scans)/${identifier}`)]
