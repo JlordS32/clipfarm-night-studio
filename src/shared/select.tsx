@@ -33,7 +33,10 @@ export function Select({ options, name, value: requested, defaultValue, onChange
         className={cn(compact ? 'max-w-40 bg-[var(--workspace-bar)]' : 'mt-1 w-full', className)}>
         <SelectValue />
       </SelectTrigger>
-      <SelectContent position="popper" className="max-w-[min(360px,90vw)]">
+      {/* The list opens under the field's left edge: as wide as the field, or wider for a compact field whose
+          options carry hints. */}
+      <SelectContent position="popper" align="start"
+        className={compact ? 'min-w-(--radix-select-trigger-width) max-w-[min(360px,90vw)]' : 'w-(--radix-select-trigger-width)'}>
         {options.map(option => <SelectItem key={option.value} value={encode(option.value)} description={option.hint}>{option.label}</SelectItem>)}
       </SelectContent>
     </SelectRoot>
