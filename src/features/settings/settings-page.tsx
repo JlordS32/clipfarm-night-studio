@@ -28,17 +28,17 @@ export function SettingsPage() {
     onSuccess: (saved) => cache.setQueryData(settingsQuery.queryKey, saved),
   })
   return (
-    <section className="mx-auto grid max-w-3xl gap-6">
+    <section className="grid gap-6">
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
         <p className="mt-1 text-muted">Changes apply to the next scan or clip job. Work already queued keeps the settings it started with.</p>
       </div>
       {query.isPending && <p role="status" className="text-muted">Loading settings…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
-      {query.data && <>
+      {query.data && <div className="carbon-settings">
         <SettingsForm key={JSON.stringify(query.data.operational)} current={query.data.operational} save={save} />
         <EnvironmentPanel environment={query.data.environment} />
-      </>}
+      </div>}
     </section>
   )
 }

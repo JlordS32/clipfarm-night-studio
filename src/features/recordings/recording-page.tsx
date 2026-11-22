@@ -6,6 +6,7 @@ import { ApiError } from '../../shared/api'
 import { CommandError, ReadError } from '../../shared/feedback'
 import { externalUrl, label, offset } from '../../shared/presentation'
 import { activeScanStates, cancelScan, maximumNameLength, maximumPicks, pickCandidates, renameScan, scanQuery, type Candidate, type PickResult } from './api'
+import { MomentTimeline } from './moment-timeline'
 import { MomentPlayer } from './player'
 import { production, recordingTitle, scanLabels, strengthLabel, type Tone } from './presentation'
 
@@ -130,9 +131,10 @@ function RecordingDetail({ scanId }: { scanId: string }) {
         <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(22rem,2fr)] lg:items-start">
           <div className="lg:sticky lg:top-4">
             <MomentPlayer recordingUrl={scan.url} moment={active} />
+            <MomentTimeline candidates={scan.candidates} end={scan.scan_end_ms ?? scan.scanned_through_ms} active={active?.id} select={setPlaying} />
           </div>
 
-          <section className="grid gap-3" aria-label="Moments">
+          <section className="panel grid min-w-0 gap-3" aria-label="Moments">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-semibold">Moments <span className="font-normal text-muted">({scan.candidates.length})</span></h2>

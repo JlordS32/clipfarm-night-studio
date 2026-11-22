@@ -22,7 +22,7 @@ function clipStatus(clip: Clip) {
   return { text: state.charAt(0).toUpperCase() + state.slice(1), tone: 'neutral' }
 }
 
-export function ClipCard({ clip }: { clip: Clip }) {
+function ClipCard({ clip, select, selected }: { clip: Clip; select?: () => void; selected?: boolean }) {
   const card = useRef<HTMLLIElement>(null)
   const [nearViewport, setNearViewport] = useState(() => typeof IntersectionObserver === 'undefined')
   useEffect(() => {
@@ -44,22 +44,32 @@ export function ClipCard({ clip }: { clip: Clip }) {
   const media = clip.artifact_id ?? detail.data?.artifact_id
   const status = clipStatus(clip)
 
-  return (
-    <li ref={card}>
-      <Link className="block h-full overflow-hidden rounded-lg border border-line bg-panel hover:border-line-hover" to={clipLink(clip)}>
-        <div className="relative isolate aspect-video overflow-hidden bg-ground">
-          {nearViewport && <Thumbnail key={media} media={media} duration={clip.technical?.duration_ms} pending={detail.isPending} />}
-          <span className="absolute top-2 left-2 inline-flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-full border border-white/15 bg-black/75 px-2 py-1 text-xs leading-4 font-medium text-white backdrop-blur-sm">
-            <span className="status-dot" data-tone={status.tone} aria-hidden="true" />{status.text}
-          </span>
-        </div>
-        <div className="px-3 py-2.5">
-          <h3 className="truncate text-sm font-medium" title={clipTitle(clip)}>{clipTitle(clip)}</h3>
-          {metadata.length > 0 && <p className="mt-0.5 truncate text-xs text-muted">{metadata.join(' · ')}</p>}
-        </div>
-      </Link>
-    </li>
-  )
+  const frame = <div className="clip-frame">
+    {nearViewport && <Thumbnail key={media} media={media} duration={clip.technical?.duration_ms} pending={detail.isPending} />}
+  </div>
+  const caption = <span className="clip-caption">
+    <span className="clip-status"><i className="status-dot" data-tone={status.tone} />{status.text}</span>
+    <strong>{clipTitle(clip)}</strong>
+    {!select && <><small>{metadata.join(' · ')}</small><span className="review-link">Review clip →</span></>}
+  </span>
+  return <li ref={card}>{select
+    ? <button className="clip-row" type="button" aria-pressed={selected} onClick={select}>{frame}{caption}</button>
+    : <Link className="clip-preview" to={clipLink(clip)}>{frame}{caption}</Link>}</li>
+}
+
+export function ClipQueue({ clips, compact = false }: { clips: Clip[]; compact?: boolean }) {
+  const lead = useRef<HTMLUListElement>(null)
+  const [selectedId, setSelectedId] = useState<string>()
+  const active = clips.find(c => c.run_id === selectedId) ?? clips[0]
+  if (!active) return null
+  return <div className={compact ? 'clip-queue compact' : 'clip-queue'}>
+    <ul className="clip-lead" ref={lead}><ClipCard key={active.run_id} clip={active} /></ul>
+    <ul className="clip-rows">{clips.filter(c => !compact || c.run_id !== active.run_id).map(c =>
+      <ClipCard key={c.run_id} clip={c} select={() => {
+        setSelectedId(c.run_id)
+        if (compact) requestAnimationFrame(() => lead.current?.querySelector('a')?.focus({ preventScroll: true }))
+      }} selected={c.run_id === active.run_id} />)}</ul>
+  </div>
 }
 
 function Thumbnail({ media, duration, pending }: { media?: string | null; duration?: number; pending: boolean }) {

@@ -60,18 +60,18 @@ export function ScanForm() {
   }
 
   return (
-    <form className="panel grid gap-3" onSubmit={submit}>
-      <label>Recording link<input className="field" name="url" type="url" required placeholder="https://www.youtube.com/watch?v=…" /></label>
-      <label>Name <span className="text-sm text-muted">(optional)</span>
-        <input className="field" name="name" maxLength={maximumNameLength} placeholder="e.g. Kai Cenat GTA RP, day 3" />
-      </label>
-      <label>Editorial model<select key={configuredModel} className="field" name="model" required defaultValue={rememberedModel(configuredModel)}>
-        {editorialModels.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
+    <form className="scan-composer" onSubmit={submit}>
+      <div className="composer-entry">
+        <label className="grow min-w-0"><span className="sr-only">Recording link</span><input className="w-full" name="url" type="url" required placeholder="Paste a recording link…" /></label>
+        <button className="action primary" disabled={creation.isPending}>{creation.isPending ? 'Submitting…' : 'Find moments'} <span aria-hidden="true">→</span></button>
+      </div>
+      <div className="composer-options"><label>Editorial model<select key={configuredModel} name="model" required defaultValue={rememberedModel(configuredModel)}>
+        {!editorialModels.some(model => model.id === configuredModel) && <option value={configuredModel}>{configuredModel}</option>}
+        {editorialModels.map(model => <option key={model.id} value={model.id} title={model.label}>{model.label.split(' (')[0]}</option>)}
       </select></label>
-      <p className="-mt-1 text-xs text-muted">Chooses the cut and checks each clip. It must be available on your ChatGPT plan.</p>
-      {validation && <p className="text-alert" role="alert">{validation}</p>}
+      <label>Name (optional)<input name="name" maxLength={maximumNameLength} placeholder="Add name" /></label></div>
+      {validation && <p className="p-3 text-alert" role="alert">{validation}</p>}
       <CommandError error={creation.error} />
-      <button className="action primary justify-self-start" type="submit" disabled={creation.isPending}>{creation.isPending ? 'Submitting…' : 'Find moments'}</button>
     </form>
   )
 }

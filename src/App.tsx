@@ -1,5 +1,6 @@
+import { WorkspaceShell } from './features/workspace'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router'
 import { ClipLibrary, ClipPlayback } from './features/clips'
 import { RunDetailPage } from './features/runs'
 import { RecordingPage, RecordingsListPage } from './features/recordings'
@@ -8,34 +9,12 @@ import { ProcessBanner } from './features/processes'
 import { SettingsPage } from './features/settings'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-// The core loop: find moments in a recording, then review the clips made from picks.
-const workspaceLinks = [
-  { path: '/', label: 'Find moments', end: true },
-  { path: '/recordings', label: 'Recordings', end: false },
-  { path: '/clips', label: 'Clips', end: false },
-  { path: '/settings', label: 'Settings', end: true },
-]
-
 function Workspace() {
   const { pathname } = useLocation()
   return (
-    <>
-      <header className="border-b border-line bg-panel">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-7 px-4 sm:px-8">
-          <Link className="inline-flex min-h-14 items-center gap-3 font-semibold" to="/">
-            <span className="brand-mark" aria-hidden="true" />
-            ClipFarm
-          </Link>
-          <nav aria-label="Workspace" className="flex gap-x-5">
-            {workspaceLinks.map(({ path, label, end }) => <NavLink
-              end={end} key={path} to={path}
-              className="inline-flex min-h-12 items-center border-b-2 border-transparent text-sm text-muted aria-[current=page]:border-line-hover aria-[current=page]:text-ink"
-            >{label}</NavLink>)}
-          </nav>
-        </div>
-      </header>
+    <WorkspaceShell>
       <ProcessBanner />
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-8" key={pathname}>
+      <main className="workspace-main" key={pathname}>
         <Routes>
           <Route index element={<Dashboard />} />
           <Route path="recordings" element={<RecordingsListPage />} />
@@ -47,7 +26,7 @@ function Workspace() {
           <Route path="*" element={<p>This page is unavailable. <Link className="text-ink underline" to="/">Back to Find moments</Link>.</p>} />
         </Routes>
       </main>
-    </>
+    </WorkspaceShell>
   )
 }
 

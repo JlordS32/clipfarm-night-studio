@@ -74,7 +74,7 @@ function RunDetail({ runId }: { runId: string }) {
       <h1 className="text-3xl font-semibold">{credit?.creator ?? 'Processing run'}</h1>
       {query.isPending && <p role="status">Loading run…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
-      {run && <div className="panel grid gap-3">
+      {run && <div className="grid gap-5 lg:grid-cols-2 lg:items-start"><div className="panel grid gap-3">
         <p className="wrap-anywhere font-mono text-xs text-muted">{run.id}</p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
           <dt>Status</dt><dd className="capitalize text-muted">{label(run.state)}</dd>
@@ -91,7 +91,7 @@ function RunDetail({ runId }: { runId: string }) {
           {busyStates.has(run.state) && <button className="action" type="button" disabled={command.isPending} onClick={() => command.mutate('cancel')}>Cancel run</button>}
         </div>
         <CommandError error={command.error} />
-        <h2 className="mt-2 font-semibold">Processing stages</h2>
+        </div><div className="panel grid gap-3"><h2 className="font-semibold">Processing stages</h2>
         {run.jobs.length === 0 && <p className="text-muted">No stages recorded yet.</p>}
         <ol className="divide-y divide-line">
           {run.jobs.map((job) => <li className="grid grid-cols-[1fr_1fr_auto] gap-2 py-2 text-sm" key={job.id}>
@@ -99,7 +99,7 @@ function RunDetail({ runId }: { runId: string }) {
           </li>)}
         </ol>
         {run.invocations.length > 0 && <p className="text-sm text-muted">Editorial invocations {run.invocations.map((item) => label(item.state)).join(', ')}</p>}
-      </div>}
+      </div></div>}
     </section>
   )
 }

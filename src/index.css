@@ -1,18 +1,18 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ground: #09090b;
-  --color-panel: #141416;
-  --color-line: #222225;
+  --color-ground: #0d0d0f;
+  --color-panel: #171719;
+  --color-line: #2b2b30;
   --color-line-hover: #52525b;
   --color-ink: #fafafa;
   --color-muted: #a1a1aa;
   --color-primary-hover: #e4e4e7;
-  --color-status-live: #10b981;
-  --color-status-wait: #f59e0b;
-  --color-status-active: #3b82f6;
+  --color-status-live: #afbfb5;
+  --color-status-wait: #b2adcf;
+  --color-status-active: #a5adc5;
   --color-alert: #fda4af;
-  --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "DM Sans", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", Consolas, monospace;
 }
 

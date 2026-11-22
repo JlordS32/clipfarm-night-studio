@@ -7,9 +7,9 @@ import { recordingTitle, scanLabels } from './presentation'
 
 function RecordingRows({ scans }: { scans: ScanSummary[] }) {
   return (
-    <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-panel">
+    <ul className="divide-y divide-line border-y border-line">
       {scans.map((scan) => <li key={scan.id}>
-        <Link className="grid gap-0.5 px-4 py-3 hover:bg-white/[0.03] sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-x-4" to={`/recordings/${encodeURIComponent(scan.id)}`}>
+        <Link className="grid gap-0.5 px-1 py-4 hover:bg-white/[0.03] sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-x-4" to={`/recordings/${encodeURIComponent(scan.id)}`}>
           <span className="min-w-0">
             <span className="block truncate font-medium">{recordingTitle(scan)}</span>
             {scan.name && scan.creator && <span className="block truncate text-xs text-muted">{scan.creator}</span>}
@@ -44,7 +44,7 @@ export function RecordingsListPage() {
   const query = useInfiniteQuery(scanPages)
   const scans = [...new Map(query.data?.pages.flat().map((scan) => [scan.id, scan])).values()]
   return (
-    <section className="mx-auto grid max-w-4xl gap-5">
+    <section className="grid gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Recordings</h1>

@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
 import { apiErrorMessage } from '../../shared/api'
 import { clipCardRevision, clipPages, type Clip } from './api'
-import { ClipCard } from './clip-card'
+import { ClipQueue } from './clip-card'
 import { clipLink, clipTitle, reviewGroup, revisionNumber } from './presentation'
 
 const filterOptions = { all: 'All clips', ready: 'Needs review', reviewed: 'Reviewed', assessing: 'Processing' }
@@ -83,9 +83,7 @@ export function ClipLibrary() {
       )}
       {clips.length > 0 && visible.length === 0 && <p className="panel text-muted">No loaded clips match your filters.</p>}
       {visible.length > 0 && (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {visible.map((clip) => <ClipCard key={clip.run_id} clip={clip} />)}
-        </ul>
+        <ClipQueue clips={visible} />
       )}
       {query.hasNextPage && (
         <button className="action mt-4" type="button" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>

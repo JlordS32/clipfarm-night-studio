@@ -67,7 +67,7 @@ function ClipInspector({ clip, runId, refresh }: { clip: ClipDetail; runId: stri
   const lastReview = clip.reviews.findLast((review) => review.revision_id === opened)
 
   return (
-    <div className="grid overflow-hidden rounded-xl border border-line bg-panel md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <div className="grid items-start gap-6 border-t border-line pt-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       {revision ? <ClipVideo key={revision.id} id={revision.artifact_id} onReady={(ready) => setLoadedRevision(ready ? opened : undefined)} /> :
         <p className="p-5 text-muted">This revision has no playable render.</p>}
       <div className="grid gap-4 p-5 sm:p-6">
@@ -130,7 +130,7 @@ function ClipVideo({ id, onReady }: { id: string; onReady: (ready: boolean) => v
   const [format, setFormat] = useState<'video' | 'image' | 'unavailable'>('video')
   const [attempt, setAttempt] = useState(0)
   return (
-    <figure className="grid min-h-64 place-content-center bg-ground p-4">
+    <figure className="grid min-h-64 place-content-center rounded-lg border border-line bg-panel p-4">
       {format === 'video' && <video key={attempt} className="max-h-[65dvh] max-w-full" aria-label="Opened clip render" src={artifactUrl(id)} controls playsInline preload="metadata"
         onLoadedMetadata={() => onReady(true)} onError={() => { setFormat('image'); onReady(false) }} />}
       {format === 'image' && <img className="max-h-[65dvh] max-w-full object-contain" src={artifactUrl(id)} alt="Opened still frame"

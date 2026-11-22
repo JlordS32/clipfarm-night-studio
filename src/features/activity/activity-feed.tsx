@@ -59,7 +59,7 @@ export function ActivityFeed() {
   const query = useQuery(activityQuery)
   const events = (query.data ?? []).filter((event) => !hiddenKinds.has(event.kind)).slice(0, shownCount)
   return (
-    <section className="panel" aria-labelledby="activity-heading">
+    <section className="activity-feed" aria-labelledby="activity-heading">
       <h2 id="activity-heading" className="font-semibold">Activity</h2>
       {query.isPending && <p role="status" className="mt-2 text-sm text-muted">Loading activity…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
