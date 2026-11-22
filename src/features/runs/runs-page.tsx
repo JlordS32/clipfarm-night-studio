@@ -2,7 +2,7 @@ import { useMutation, useInfiniteQuery, useQuery, useQueryClient } from '@tansta
 import { Link, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../shared/api'
 import { CommandError, ReadError } from '../../shared/feedback'
-import { dateLabel, externalUrl, label, offset } from '../../shared/presentation'
+import { dateLabel, externalUrl, label, offset, sentence } from '../../shared/presentation'
 import { Metric } from '../../shared/telemetry'
 import { accountQuery, activityQuery, busyStates, changeRun, resumableStates, resumeAccount, retryStates, runPages, runQuery } from './api'
 import { ImportForm } from './import-form'
@@ -13,13 +13,13 @@ export function RunsPage() {
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold tracking-tight">Processing runs</h1>
+        <h1 className="text-3xl font-medium tracking-tight">Processing runs</h1>
         <Link className="action" to="/recordings">Find moments</Link>
       </div>
       <AccountPanel />
       <ImportForm />
       <section className="panel">
-        <h2 className="font-semibold">Recent jobs</h2>
+        <h2 className="font-medium">Recent jobs</h2>
         {query.isPending && <p role="status">Loading jobs…</p>}
         {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
         {query.isSuccess && rows.length === 0 && <p className="mt-2 text-muted">No processing runs yet.</p>}
@@ -28,7 +28,7 @@ export function RunsPage() {
             <li key={run.id}>
               <Link className="grid gap-1 py-3 sm:grid-cols-[1fr_auto_auto] sm:gap-5 hover:text-white" to={`/runs/${encodeURIComponent(run.id)}`}>
                 <span className="min-w-0 truncate">{run.source_metadata.credit?.creator ?? run.id}</span>
-                <span className="capitalize text-muted">{label(run.state)}</span>
+                <span className="text-muted">{sentence(run.state)}</span>
                 <span className="text-sm text-muted">{dateLabel(run.created_at)}</span>
               </Link>
             </li>
@@ -71,14 +71,14 @@ function RunDetail({ runId }: { runId: string }) {
   return (
     <section className="grid gap-4">
       <Link className="text-sm text-muted hover:text-ink" to={run?.source_metadata.origin?.scan_id ? `/recordings/${encodeURIComponent(run.source_metadata.origin.scan_id)}` : '/'}>← Back to recording</Link>
-      <h1 className="text-3xl font-semibold">{credit?.creator ?? 'Processing run'}</h1>
+      <h1 className="text-3xl font-medium">{credit?.creator ?? 'Processing run'}</h1>
       {query.isPending && <p role="status">Loading run…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
       {run && <div className="grid gap-5 lg:grid-cols-2 lg:items-start"><div className="panel grid gap-3">
         <p className="wrap-anywhere font-mono text-xs text-muted">{run.id}</p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-          <dt>Status</dt><dd className="capitalize text-muted">{label(run.state)}</dd>
-          <dt>Disposition</dt><dd className="capitalize">{label(run.disposition)}</dd>
+          <dt>Status</dt><dd className="text-muted">{sentence(run.state)}</dd>
+          <dt>Disposition</dt><dd className="">{sentence(run.disposition)}</dd>
           <dt>Created</dt><dd>{dateLabel(run.created_at)}</dd>
           {window && <><dt>Requested range</dt><dd>{offset(window.start_ms ?? 0)} to {window.end_ms == null ? 'automatic end' : offset(window.end_ms)}</dd></>}
           {capture && <><dt>Capture window</dt><dd>{offset(capture.start_ms)} to {offset(capture.end_ms)} (capture-relative)</dd></>}
@@ -91,11 +91,11 @@ function RunDetail({ runId }: { runId: string }) {
           {busyStates.has(run.state) && <button className="action" type="button" disabled={command.isPending} onClick={() => command.mutate('cancel')}>Cancel run</button>}
         </div>
         <CommandError error={command.error} />
-        </div><div className="panel grid gap-3"><h2 className="font-semibold">Processing stages</h2>
+        </div><div className="panel grid gap-3"><h2 className="font-medium">Processing stages</h2>
         {run.jobs.length === 0 && <p className="text-muted">No stages recorded yet.</p>}
         <ol className="divide-y divide-line">
           {run.jobs.map((job) => <li className="grid grid-cols-[1fr_1fr_auto] gap-2 py-2 text-sm" key={job.id}>
-            <span className="capitalize">{job.stage}</span><span className="capitalize">{label(job.status)}</span><span className="text-muted">Attempts {job.attempts}</span>
+            <span className="capitalize">{job.stage}</span><span className="">{sentence(job.status)}</span><span className="text-muted">Attempts {job.attempts}</span>
           </li>)}
         </ol>
         {run.invocations.length > 0 && <p className="text-sm text-muted">Editorial invocations {run.invocations.map((item) => label(item.state)).join(', ')}</p>}
@@ -147,13 +147,13 @@ export function AccountPanel({ compact = false }: { compact?: boolean }) {
 
   return (
     <section className="panel" id="account-recovery" aria-label="AI Editor">
-      <h2 className="font-semibold">AI Editor</h2>
+      <h2 className="font-medium">AI Editor</h2>
       {account.isPending && <p role="status" className="text-muted">Loading account…</p>}
       {account.isError && <ReadError error={account.error} retry={() => void account.refetch()} />}
       {account.data && <div className="mt-2 grid gap-2 text-sm">
         <p className="text-ink">{status}</p>
         <p className="text-muted">{account.data.editorial_enabled ? 'Editing on' : 'Editing off'}</p>
-        {account.data.reason && <p className="text-muted capitalize">{label(account.data.reason)}</p>}
+        {account.data.reason && <p className="text-muted">{sentence(account.data.reason)}</p>}
         {account.data.reset_at && <p>Recorded retry time {dateLabel(account.data.reset_at)}</p>}
         {resumableStates.has(account.data.state) && <>
           <p className="text-muted">Restore sign-in or quota before resuming eligible runs. Use the backend CLI to reconcile ambiguous invocations.</p>
@@ -181,7 +181,7 @@ export function ActivityPanel({ compact = false }: { compact?: boolean }) {
   const matching = events.filter((event) => !kind || event.kind === kind)
   return (
     <section className="panel">
-      <h2 className="font-semibold">Activity</h2>
+      <h2 className="font-medium">Activity</h2>
       {query.isPending && <p role="status">Loading activity…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
       {!compact && kinds.length > 0 && <label className="mt-3 block text-sm">Event type<select className="field" value={kind} onChange={(event) => setParams(event.target.value ? { event: event.target.value } : {})}>

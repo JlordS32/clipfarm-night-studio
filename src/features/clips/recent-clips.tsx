@@ -12,7 +12,7 @@ export function RecentClips() {
   return (
     <section aria-labelledby="recent-clips">
       <div className="mb-2 flex items-baseline justify-between gap-3">
-        <h2 id="recent-clips" className="font-semibold">Recent clips</h2>
+        <h2 id="recent-clips" className="font-medium">Recent clips</h2>
         <Link className="text-sm text-muted hover:text-ink" to="/clips">View all clips →</Link>
       </div>
       {query.isPending && <p role="status" className="text-muted">Loading clips…</p>}

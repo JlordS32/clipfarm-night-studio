@@ -70,7 +70,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   }, [])
   const [section, detail] = pathname.split('/').slice(1)
   const current = destinations.find(item => item.path === '/' + section)
-  const title = detail ? ({ recordings: 'Recording detail', clips: 'Clip review', runs: 'Processing run' } as Record<string,string>)[section] : current?.label
+  const title = detail ? ({ recordings: 'Recording', clips: 'Clip', runs: 'Clip job' } as Record<string,string>)[section] : current?.label
   return <div className="workspace-shell"><aside className="workspace-sidebar">
     <Link className="workspace-brand" to="/"><span className="brand-mark" aria-hidden="true" />ClipFarm</Link>
     <nav aria-label="Workspace">{destinations.map(item => <NavLink key={item.path} end={item.path === '/'} to={item.path}><Icon path={item.symbol} />{item.label}</NavLink>)}</nav>

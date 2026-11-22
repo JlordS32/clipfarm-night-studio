@@ -51,7 +51,7 @@ export function WatchForm({ watch, close }: { watch?: Watch; close: () => void }
 
   return (
     <form className="panel grid gap-4" onSubmit={submit}>
-      <h2 className="text-lg font-semibold">{watch ? `Edit ${watch.config.creator}` : 'Add watch'}</h2>
+      <h2 className="text-lg font-medium">{watch ? `Edit ${watch.config.creator}` : 'Add watch'}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <label>Provider<select className="field" name="provider" defaultValue={watch?.provider ?? 'youtube'} disabled={!!watch}>
           <option value="youtube">YouTube</option><option value="twitch">Twitch</option>
@@ -69,7 +69,7 @@ export function WatchForm({ watch, close }: { watch?: Watch; close: () => void }
         </div>
       </details>
       {!watch && <fieldset className="grid gap-2">
-        <legend className="mb-2 font-semibold">Initial state</legend>
+        <legend className="mb-2 font-medium">Initial state</legend>
         <label><input className="me-2" type="checkbox" name="enabled" defaultChecked />Enable capture</label>
         <label><input className="me-2" type="checkbox" name="candidate_enabled" defaultChecked />Allow new candidates</label>
       </fieldset>}

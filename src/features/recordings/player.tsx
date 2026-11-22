@@ -26,7 +26,7 @@ export function MomentPlayer({ recordingUrl, moment }: { recordingUrl: string; m
           {external && <a className="text-muted hover:text-ink" href={external} target="_blank" rel="noreferrer">Open on site ↗</a>}
         </div>
         {moment.evidence.summary && <p className="text-muted">{moment.evidence.summary}</p>}
-        {status?.clipReady && moment.run_id && <Link className="font-semibold text-ink underline-offset-4 hover:underline" to={`/clips/${encodeURIComponent(moment.run_id)}`}>Watch the clip made from this moment →</Link>}
+        {status?.clipReady && moment.run_id && <Link className="font-medium text-ink underline-offset-4 hover:underline" to={`/clips/${encodeURIComponent(moment.run_id)}`}>Watch the clip made from this moment →</Link>}
       </figcaption>
     </figure>
   )

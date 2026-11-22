@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../../shared/api'
 import { CommandError, ReadError } from '../../shared/feedback'
-import { externalUrl, label, offset } from '../../shared/presentation'
+import { externalUrl, label, offset, sentence } from '../../shared/presentation'
 import { activeScanStates, cancelScan, maximumNameLength, maximumPicks, pickCandidates, renameScan, scanQuery, type Candidate, type PickResult } from './api'
 import { MomentTimeline } from './moment-timeline'
 import { MomentPlayer } from './player'
@@ -40,7 +40,7 @@ function RecordingName({ scanId, name, title }: { scanId: string; name: string |
 
   if (!editing) {
     return <div className="flex flex-wrap items-baseline gap-x-3">
-      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+      <h1 className="text-3xl font-medium tracking-tight">{title}</h1>
       <button type="button" className="text-sm text-muted hover:text-ink" onClick={() => setEditing(true)}>Rename</button>
     </div>
   }
@@ -121,7 +121,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
         {(!complete || scan.reason || scan.gaps.length > 0) && <section className="panel grid gap-2" aria-label="Scan progress">
           <span className="text-sm">Scanned {offset(scan.scanned_through_ms)}{scan.scan_end_ms !== null && ` of ${offset(scan.scan_end_ms)}`}</span>
           {scan.scan_end_ms !== null && scan.scan_end_ms > 0 && <progress className="h-1.5 w-full accent-white" aria-label="Scan progress" value={scan.scanned_through_ms} max={scan.scan_end_ms} />}
-          {scan.reason && scan.state !== 'ready' && <p className="text-sm capitalize text-muted">{label(scan.reason)}</p>}
+          {scan.reason && scan.state !== 'ready' && <p className="text-sm text-muted">{sentence(scan.reason)}</p>}
           {scan.gaps.length > 0 && <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
             {scan.gaps.map((gap) => <li key={`${gap.start_ms}-${gap.end_ms}-${gap.reason}`}>Not scanned {offset(gap.start_ms)} to {offset(gap.end_ms)} · {label(gap.reason)}</li>)}
           </ul>}
@@ -137,7 +137,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
           <section className="panel grid min-w-0 gap-3" aria-label="Moments">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="font-semibold">Moments <span className="font-normal text-muted">({scan.candidates.length})</span></h2>
+                <h2 className="font-medium">Moments <span className="font-normal text-muted">({scan.candidates.length})</span></h2>
                 <p className="text-xs text-muted">Click to play. Tick the ones you want as clips.</p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -189,10 +189,10 @@ function MomentRow({ item, result, checked, active, disabled, toggle, play }: {
           {item.evidence.summary && <span className="text-xs text-muted">{item.evidence.summary}</span>}
         </button>
         {pickProblem && <p className="text-alert" role="status">{pickProblem}</p>}
-        {item.reason && item.state === 'available' && !pickProblem && <p className="text-xs capitalize text-muted">{label(item.reason)}</p>}
+        {item.reason && item.state === 'available' && !pickProblem && <p className="text-xs text-muted">{sentence(item.reason)}</p>}
         {status && <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span role="status">{status.text}</span>
-          {status.clipReady && run && <Link className="font-semibold text-ink underline-offset-4 hover:underline" to={`/clips/${encodeURIComponent(run)}`}>Watch and review →</Link>}
+          {status.clipReady && run && <Link className="font-medium text-ink underline-offset-4 hover:underline" to={`/clips/${encodeURIComponent(run)}`}>Watch and review →</Link>}
           {!status.clipReady && run && <Link className="text-muted hover:text-ink" to={`/runs/${encodeURIComponent(run)}`}>Details</Link>}
         </div>}
       </div>

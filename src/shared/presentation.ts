@@ -4,6 +4,12 @@ export function label(value: string | null | undefined) {
   return value ? value.replaceAll('_', ' ') : 'Unavailable'
 }
 
+// Sentence case for backend codes, like `coverage_gaps` to `Coverage gaps`.
+export function sentence(value: string | null | undefined) {
+  const text = label(value)
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
 export function externalUrl(value: string | null | undefined) {
   if (!value) return undefined
   try {

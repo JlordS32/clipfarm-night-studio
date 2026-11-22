@@ -13,7 +13,7 @@ export function ProcessBanner() {
   return (
     <div role="alert" className="border-b border-status-wait/40 bg-status-wait/10">
       <p className="mx-auto max-w-7xl px-4 py-2 text-sm sm:px-8">
-        <span className="font-semibold text-status-wait">Not running:</span> {missing.join(' and ')}.
+        <span className="font-medium text-status-wait">Not running:</span> {missing.join(' and ')}.
         Start the backend with <code className="font-mono">clipfarm start</code>.
       </p>
     </div>

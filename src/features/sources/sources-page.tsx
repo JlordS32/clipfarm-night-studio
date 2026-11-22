@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../shared/api'
 import { CommandError, ReadError } from '../../shared/feedback'
-import { dateLabel, externalUrl, label, offset } from '../../shared/presentation'
+import { dateLabel, externalUrl, label, offset, sentence } from '../../shared/presentation'
 import { DrillDown, Metric } from '../../shared/telemetry'
 import { changeWatch, liveQuery, watchesQuery, type CaptureSession, type Watch, type WatchScope } from './api'
 import { WatchForm } from './watch-form'
@@ -40,7 +40,7 @@ export function SourceMonitor() {
   const watch = query.data?.find((item) => !item.stale && item.observed_state === 'live') ?? query.data?.[0]
   return (
     <section className="panel">
-      <div className="flex items-baseline justify-between gap-3"><h2 className="font-semibold">Source monitor</h2><DrillDown to="/sources">Sources</DrillDown></div>
+      <div className="flex items-baseline justify-between gap-3"><h2 className="font-medium">Source monitor</h2><DrillDown to="/sources">Sources</DrillDown></div>
       {query.isPending && <p className="mt-2 text-sm text-muted" role="status">Checking sources…</p>}
       {query.isError && <p className="mt-2 text-sm text-muted">Sources unavailable.</p>}
       {query.isSuccess && !watch && <p className="mt-2 text-sm text-muted">No watched sources.</p>}
@@ -63,17 +63,17 @@ export function SourcesPage() {
   return (
     <section className="grid gap-5">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold tracking-tight">Sources</h1>
+        <h1 className="text-3xl font-medium tracking-tight">Sources</h1>
         <button className="action primary" type="button" onClick={() => setEditing(newWatch)} disabled={!!editing}>Add watch</button>
       </div>
       <div className="panel" id="service-health">
-        <h2 className="font-semibold">Service health</h2>
+        <h2 className="font-medium">Service health</h2>
         {live.isPending && <p className="mt-2 text-muted" role="status">Loading live status…</p>}
         {live.isError && <ReadError error={live.error} retry={() => void live.refetch()} />}
         {live.data && <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
           <div><dt className="text-muted">Observer</dt><dd>{live.data.observer.active ? 'Lease active' : 'Lease inactive'}</dd><dd className="text-xs text-muted">{dateLabel(live.data.observer.updated_at)}</dd></div>
           <div><dt className="text-muted">Recorder capacity</dt><dd>{live.data.capacity.recorder_slots} slots · {live.data.capacity.node_slots} per node</dd></div>
-          <div><dt className="text-muted">Chat signals</dt><dd className="capitalize">{label(live.data.chat_capability)}</dd></div>
+          <div><dt className="text-muted">Chat signals</dt><dd className="">{sentence(live.data.chat_capability)}</dd></div>
         </dl>}
       </div>
       {editing === newWatch && <WatchForm close={() => setEditing(undefined)} />}
@@ -110,7 +110,7 @@ function WatchCard({ watch, session, observedAt, segmentSeconds, edit, editing }
   return (
     <article className="panel grid gap-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div><h2 className="font-semibold">{watch.config.creator}</h2><p className="text-sm text-muted">{watch.channel_id} · <span className="capitalize">{watch.provider}</span></p></div>
+        <div><h2 className="font-medium">{watch.config.creator}</h2><p className="text-sm text-muted">{watch.channel_id} · <span className="capitalize">{watch.provider}</span></p></div>
         <button className="action" type="button" onClick={edit} disabled={editing || command.isPending}>Edit watch</button>
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
@@ -149,7 +149,7 @@ function CaptureDetails({ session, observedAt, segmentSeconds }: { session: Capt
     </dd>
     <dt className="text-muted">Detector</dt><dd>{detector ? `Processed through ${offset(detector.through_ms)}` : 'No detector progress for this recording epoch'}
       {detector && latest !== null && <span className="block text-muted">Lag {offset(Math.max(0, latest - detector.through_ms))}</span>}
-      {detector?.last_issue && <span className="block capitalize text-alert">{label(detector.last_issue)}</span>}
+      {detector?.last_issue && <span className="block text-alert">{sentence(detector.last_issue)}</span>}
     </dd>
   </>
 }

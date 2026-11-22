@@ -30,7 +30,7 @@ export function SettingsPage() {
   return (
     <section className="grid gap-6">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
+        <h1 className="text-3xl font-medium tracking-tight">Settings</h1>
         <p className="mt-1 text-muted">Changes apply to the next scan or clip job. Work already queued keeps the settings it started with.</p>
       </div>
       {query.isPending && <p role="status" className="text-muted">Loading settings…</p>}
@@ -72,7 +72,7 @@ function SettingsForm({ current, save }: { current: OperationalSettings; save: S
   return (
     <form className="grid gap-5" onSubmit={submit}>
       <fieldset className="panel grid gap-4">
-        <legend className="px-1 font-semibold">Editorial</legend>
+        <legend className="px-1 font-medium">Editorial</legend>
         <label className="flex items-start gap-3 text-sm">
           <input type="checkbox" name="editorial_enabled" className="mt-0.5 size-4" defaultChecked={current.editorial_enabled} />
           <span><span className="font-medium">Use the editorial model</span>
@@ -88,7 +88,7 @@ function SettingsForm({ current, save }: { current: OperationalSettings; save: S
       </fieldset>
 
       <fieldset className="panel grid gap-4 sm:grid-cols-2">
-        <legend className="px-1 font-semibold">Find moments</legend>
+        <legend className="px-1 font-medium">Find moments</legend>
         <Field label="Moments kept per recording" hint="The strongest moments are kept, so this is also the most clips one recording can produce (1-200).">
           <input className="field mt-0" name="manual_max_clips" type="number" min={1} max={200} required defaultValue={current.manual_max_clips} />
         </Field>
@@ -98,7 +98,7 @@ function SettingsForm({ current, save }: { current: OperationalSettings; save: S
       </fieldset>
 
       <fieldset className="panel grid gap-4 sm:grid-cols-3">
-        <legend className="px-1 font-semibold">Clip production</legend>
+        <legend className="px-1 font-medium">Clip production</legend>
         <Field label="Preparing at once" hint="Fetching, transcribing and sampling picked moments.">
           <input className="field mt-0" name="max_running_prepare" type="number" min={1} max={64} required defaultValue={current.max_running_prepare} />
         </Field>
@@ -133,7 +133,7 @@ function EnvironmentPanel({ environment }: { environment: Settings['environment'
   return (
     <section className="panel grid gap-3">
       <div>
-        <h2 className="font-semibold">Environment</h2>
+        <h2 className="font-medium">Environment</h2>
         <p className="text-sm text-muted">Set in the backend's .env file. Edit it there and restart the backend to change these.</p>
       </div>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm">

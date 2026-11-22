@@ -8,10 +8,10 @@
   --color-ink: #fafafa;
   --color-muted: #a1a1aa;
   --color-primary-hover: #e4e4e7;
-  --color-status-live: #afbfb5;
-  --color-status-wait: #b2adcf;
-  --color-status-active: #a5adc5;
-  --color-alert: #fda4af;
+  --color-status-live: #4cc38a;
+  --color-status-wait: #d9a441;
+  --color-status-active: #7aa2d6;
+  --color-alert: #ef6f73;
   --font-sans: "DM Sans", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", Consolas, monospace;
 }

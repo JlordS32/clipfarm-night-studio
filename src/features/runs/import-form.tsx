@@ -40,7 +40,7 @@ export function ImportForm() {
 
   return (
     <form className="panel mt-5 grid gap-3" onSubmit={submit}>
-      <h2 className="font-semibold">Clip a known range</h2>
+      <h2 className="font-medium">Clip a known range</h2>
       <label>Recording URL<input className="field" type="url" name="url" required placeholder="https://www.youtube.com/watch?v=…" /></label>
       <label>Model<input className="field" name="model" maxLength={100} required /></label>
       <div className="grid gap-3 sm:grid-cols-2">

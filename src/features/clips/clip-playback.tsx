@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../../shared/api'
 import { CommandError, ReadError } from '../../shared/feedback'
-import { dateLabel, externalUrl, label } from '../../shared/presentation'
+import { dateLabel, externalUrl, label, sentence } from '../../shared/presentation'
 import { runQuery } from '../runs'
 import { artifactUrl, clipCompleteState, clipQuery, reviewClip, type ClipDetail, type ReviewAction } from './api'
 import { revisionNumber } from './presentation'
@@ -29,7 +29,7 @@ function ClipPage({ runId }: { runId: string }) {
       {recording
         ? <Link className="text-sm text-muted hover:text-ink" to={`/recordings/${encodeURIComponent(recording)}`}>← Back to recording</Link>
         : <Link className="text-sm text-muted hover:text-ink" to="/clips">← All clips</Link>}
-      <h1 id="clip-heading" className="my-4 text-3xl font-semibold tracking-tight">Clip review</h1>
+      <h1 id="clip-heading" className="my-4 text-3xl font-medium tracking-tight">Clip review</h1>
       {query.isPending && <p role="status" className="text-muted">Loading revision…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
       {query.data && <ClipInspector clip={query.data} runId={runId} refresh={async () => (await query.refetch({ throwOnError: true })).data} />}
@@ -72,9 +72,9 @@ function ClipInspector({ clip, runId, refresh }: { clip: ClipDetail; runId: stri
         <p className="p-5 text-muted">This revision has no playable render.</p>}
       <div className="grid gap-4 p-5 sm:p-6">
         <div>
-          <h2 className="text-xl font-semibold">{revision?.decision?.title || 'Rendered clip'}</h2>
+          <h2 className="text-xl font-medium">{revision?.decision?.title || 'Rendered clip'}</h2>
           {credit?.creator && <p className="mt-1 text-sm text-muted">{credit.creator}</p>}
-          {source && <a className="mt-1 inline-block text-sm text-ink" href={source} target="_blank" rel="noreferrer">Open original source</a>}
+          {source && <a className="mt-1 inline-block text-sm text-muted underline-offset-4 hover:text-ink hover:underline" href={source} target="_blank" rel="noreferrer">Open original source ↗</a>}
         </div>
         <label className="text-sm">Opened revision<select className="field" value={opened} disabled={decision.isPending} onChange={(event) => {
           setLoadedRevision(undefined)
@@ -85,14 +85,14 @@ function ClipInspector({ clip, runId, refresh }: { clip: ClipDetail; runId: stri
         </select></label>
         {!current && <div className="rounded-md border border-line-hover p-3 text-sm" role="status">
           <p>The opened revision is older than the current render.</p>
-          <button type="button" className="mt-2 font-semibold text-ink" onClick={() => {
+          <button type="button" className="mt-2 font-medium text-ink" onClick={() => {
             setLoadedRevision(undefined)
             setOpened(clip.current_revision_id)
             decision.reset()
           }}>Open current revision</button>
         </div>}
-        {revision?.decision && <div><h3 className="font-semibold">Editorial decision</h3><p className="text-sm capitalize text-muted">{label(revision.decision.disposition)}{revision.decision.layout && ` · ${label(revision.decision.layout)}`}</p><p className="text-sm text-muted">{revision.decision.reason}</p></div>}
-        {revision?.assessment && <div><h3 className="font-semibold">Assessment</h3><p className="text-sm capitalize text-muted">{label(revision.assessment.outcome)}</p><p className="text-sm text-muted">{revision.assessment.reason}</p></div>}
+        {revision?.decision && <div><h3 className="font-medium">Editorial decision</h3><p className="text-sm text-muted">{sentence(revision.decision.disposition)}{revision.decision.layout && ` · ${label(revision.decision.layout)}`}</p><p className="text-sm text-muted">{revision.decision.reason}</p></div>}
+        {revision?.assessment && <div><h3 className="font-medium">Assessment</h3><p className="text-sm text-muted">{sentence(revision.assessment.outcome)}</p><p className="text-sm text-muted">{revision.assessment.reason}</p></div>}
         {revision?.technical && <details><summary className="cursor-pointer text-sm text-ink">Technical checks</summary><pre className="mt-2 whitespace-pre-wrap wrap-anywhere text-xs text-muted">{JSON.stringify(revision.technical, null, 2)}</pre></details>}
         {clip.state !== clipCompleteState && <p className="text-sm text-muted">Review opens after the run completes assessment.</p>}
         <div className="flex flex-wrap gap-2" aria-label="Owner decision">
@@ -109,7 +109,7 @@ function ClipInspector({ clip, runId, refresh }: { clip: ClipDetail; runId: stri
         {unconfirmed && <button type="button" className="action justify-self-start" onClick={() => {
           void refresh().then(() => { setUnconfirmed(false); decision.reset() }, () => undefined)
         }}>Refresh history before trying again</button>}
-        <div><h3 className="font-semibold">Review history</h3>
+        <div><h3 className="font-medium">Review history</h3>
           <ol className="mt-2 divide-y divide-line">
             {clip.reviews.toReversed().map((entry) => {
               const reviewedRevision = clip.revisions.find((item) => item.id === entry.revision_id)
@@ -137,7 +137,7 @@ function ClipVideo({ id, onReady }: { id: string; onReady: (ready: boolean) => v
         onError={() => setFormat('unavailable')} />}
       {format === 'unavailable' && <figcaption className="mt-3 text-center text-sm" role="alert">
         <p>The render could not be played. It may no longer be in storage.</p>
-        <button className="mt-2 font-semibold text-ink" type="button" onClick={() => {
+        <button className="mt-2 font-medium text-ink" type="button" onClick={() => {
           setFormat('video')
           setAttempt((value) => value + 1)
         }}>Retry playback</button>

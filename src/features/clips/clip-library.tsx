@@ -16,7 +16,7 @@ export function ReviewQueue() {
   return (
     <section className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-lg border border-line bg-panel px-4 py-3">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <h1 className="text-sm font-semibold">{query.isPending ? 'Loading review queue…' : query.isError ? 'Review queue unavailable' : total}</h1>
+        <h1 className="text-sm font-medium">{query.isPending ? 'Loading review queue…' : query.isError ? 'Review queue unavailable' : total}</h1>
         {next && <NextClip clip={next} />}
       </div>
       {next && <Link className="action primary min-h-9 shrink-0 py-1.5" to={clipLink(next)}>
@@ -60,14 +60,14 @@ export function ClipLibrary() {
   return (
     <section className="mt-7" aria-labelledby="library-heading" aria-busy={query.isPending}>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="library-heading" className="text-lg font-semibold">Clip library</h2>
+        <h2 id="library-heading" className="text-lg font-medium">Clip library</h2>
         {clips.length > 0 && <span className="font-mono text-xs text-muted">{clips.length} loaded</span>}
       </div>
       {query.isPending && <p role="status" className="rounded-lg border border-line bg-panel p-5 text-muted">Loading clips…</p>}
       {query.isError && (
         <div className="rounded-lg border border-line bg-panel p-5" role="alert">
           <p>{apiErrorMessage(query.error)}</p>
-          <button className="mt-3 font-semibold text-ink" type="button" onClick={() => void query.refetch()}>Try again</button>
+          <button className="mt-3 font-medium text-ink" type="button" onClick={() => void query.refetch()}>Try again</button>
         </div>
       )}
       {query.isSuccess && clips.length === 0 && (

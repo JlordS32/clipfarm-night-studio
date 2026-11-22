@@ -27,7 +27,7 @@ export function RecentRecordings() {
   return (
     <section aria-labelledby="recent-recordings">
       <div className="mb-2 flex items-baseline justify-between gap-3">
-        <h2 id="recent-recordings" className="font-semibold">Recent recordings</h2>
+        <h2 id="recent-recordings" className="font-medium">Recent recordings</h2>
         <Link className="text-sm text-muted hover:text-ink" to="/recordings">View all recordings →</Link>
       </div>
       {query.isPending && <p role="status" className="text-muted">Loading recordings…</p>}
@@ -45,7 +45,7 @@ export function RecordingsListPage() {
     <section className="grid gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Recordings</h1>
+          <h1 className="text-3xl font-medium tracking-tight">Recordings</h1>
           <p className="mt-1 text-muted">Every recording you have scanned, newest first.</p>
         </div>
         <Link className="action primary" to="/">Find moments in a new recording</Link>

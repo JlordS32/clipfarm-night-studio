@@ -23,7 +23,7 @@ function Workspace() {
           <Route index element={<Dashboard />} />
           <Route path="recordings" element={<RecordingsListPage />} />
           <Route path="recordings/:scanId" element={<RecordingPage />} />
-          <Route path="clips" element={<><h1 className="text-3xl font-semibold tracking-tight">Clips</h1><ClipLibrary /></>} />
+          <Route path="clips" element={<><h1 className="text-3xl font-medium tracking-tight">Clips</h1><ClipLibrary /></>} />
           <Route path="clips/:runId" element={<ClipPlayback />} />
           <Route path="runs/:runId" element={<RunDetailPage />} />
           <Route path="settings" element={<SettingsPage />} />

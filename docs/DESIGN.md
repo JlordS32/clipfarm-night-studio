@@ -2,13 +2,25 @@
 
 Carbon is ClipFarm's dark workspace for finding moments in a recording and reviewing the resulting clips. Recording names, candidate windows, job states and revision details come from the backend. Empty collections have explicit empty states.
 
+## Direction
+
+| | |
+| --- | --- |
+| Product | An owner's tool for turning long streamer recordings into reviewed vertical clips |
+| Character | Nocturnal, exact, editorial |
+| World | A late-night edit bay: timelines, scrub heads, render bars |
+| Moments | The recording player with its moment timeline, and the clip preview. These carry the color; the chrome stays graphite |
+| Signature | The moment timeline: marks on a graphite track that select what plays |
+
+The chrome stays quiet so the footage and the moments read first. Color appears only in media and in status dots that carry meaning.
+
 ## Workspace
 
-The desktop sidebar links to **Find moments**, **Recordings**, **Clips** and **Settings**. Quick access opens the two most recent recordings when available. On narrow screens the four destinations move to the top and content stacks vertically.
+The desktop sidebar links to **Find moments**, **Recordings**, **Clips** and **Settings**. Quick access opens the two most recent recordings when available. On narrow screens the four destinations move to the top and content stacks vertically. The top bar's breadcrumb names the page: **Recording**, **Clip**, **Clip job**.
 
 **Search workspace** opens with Ctrl+K or Command+K. It matches page names and loaded recording and clip titles. Load more recordings or clips inside the dialog to extend the search. Arrow keys move through results, Enter opens a match, and Escape closes the dialog. [Workspace shell](../src/features/workspace/shell.tsx)
 
-## Surfaces and type
+## Color
 
 | Role | Value |
 | --- | --- |
@@ -17,11 +29,28 @@ The desktop sidebar links to **Find moments**, **Recordings**, **Clips** and **S
 | Divider | `#2B2B30` |
 | Primary text | `#FAFAFA` |
 | Secondary text | `#A1A1AA` |
-| Live or approved | `#AFBFB5` |
-| Waiting or needs review | `#B2ADCF` |
-| In progress | `#A5ADC5` |
+| Live, approved, ready | `#4CC38A` |
+| Waiting, needs review, not running | `#D9A441` |
+| In progress | `#7AA2D6` |
+| Error | `#EF6F73` |
 
-Use DM Sans for controls and body text, with system fallbacks and tabular numerals. White primary buttons mark the next action. Status markers have adjacent text labels. Keyboard focus uses a visible outline. [Shared theme](../src/index.css)
+- Surfaces, borders and text come from the graphite ramp; borders use the divider or `#52525B` on hover.
+- The primary action is an off-white button with dark text, one per view.
+- Status colors only mark meaning and always sit next to a text label. No gradients, glows or colored shadows.
+- Scan progress is a 4px graphite track with an ink fill, like a render bar.
+
+## Type
+
+- DM Sans for the interface, with system fallbacks and tabular numerals; a mono for durations and counts.
+- Two weights: 400 for text and 500 for titles, headings and emphasis. Hierarchy comes from size and color, not weight.
+- Sentence case everywhere. Backend codes like `coverage_gaps` render as `Coverage gaps`, never CSS title case.
+- No negative letter spacing below 16px; page titles use at most `-0.01em`.
+
+## Spacing and shape
+
+- Every margin, padding and gap is a multiple of 4. Sidebar 200px wide, top bar 56px, page padding 40px top.
+- Radii by size: 4 for small marks and tracks, 6 for nav rows, inputs and small buttons, 8 for cards, panels and the scan composer.
+- Keyboard focus uses a visible neutral outline. Hover is a color or surface step, never a scale.
 
 ## Screens
 
@@ -29,10 +58,12 @@ Use DM Sans for controls and body text, with system fallbacks and tabular numera
 | --- | --- |
 | Find moments | Paste a recording link, optionally name it, and choose an editorial model. The form remembers this browser's last model and falls back to the configured default. Recent recordings, clip previews and activity link back to the owner's work. |
 | Recordings | Open a scan from the newest-first list. Each row shows its timestamp, state and candidate count. Load more to reach older scans. |
-| Recording detail | Inspect coverage and gaps, then choose a candidate from the timeline or moments list. The player uses YouTube start and end bounds or a Twitch start offset. Check the moments to produce and follow their queue states to review or run details. |
+| Recording | Inspect coverage and gaps, then choose a candidate from the timeline or moments list. The player uses YouTube start and end bounds or a Twitch start offset. Check the moments to produce and follow their queue states to review or job details. |
 | Clips | Filter or search loaded clips. Selecting a row updates the preview. **Review clip** opens the revision and its review history. |
-| Clip review | Play the render, inspect its editorial and technical details, and approve, reject or request changes for the opened revision. If a newer render exists, open its revision before submitting another decision. |
-| Processing run | Inspect the run's source range, disposition and recorded stages. Available actions depend on the run state. |
+| Clip review | Play the render, inspect its editorial and technical details, open the original source, and approve, reject or request changes for the opened revision. If a newer render exists, open its revision before submitting another decision. |
+| Clip job | Inspect the job's source range, disposition and recorded stages. Available actions depend on the job state. |
 | Settings | Edit model defaults, scan limits and production concurrency. Saving sends changed fields to the backend. The environment summary is read-only. |
 
-Clip previews load private media from the same-origin artifact endpoint as they approach the viewport. The preview preserves the full frame. Video duration comes from render metadata or the decoded file. **Still** identifies a successfully decoded image, and **Preview unavailable** identifies media the browser cannot render. Revision labels are one-based in the interface. Review commands carry the backend's exact revision ID. [Clip previews](../src/features/clips/clip-card.tsx) · [Browser workflow coverage](../tests/browser/workflows.spec.ts)
+Clip previews load private media from the same-origin artifact endpoint as they approach the viewport. The preview preserves the full frame. Video duration comes from render metadata or the decoded file. **Still** identifies a successfully decoded image, and **Preview unavailable** identifies media the browser cannot render. Revision labels are one-based in the interface. Review commands carry the backend's exact revision ID. [Shared theme](../src/index.css) · [Carbon layout](../src/features/workspace/carbon.css) · [Clip previews](../src/features/clips/clip-card.tsx) · [Browser workflow coverage](../tests/browser/workflows.spec.ts)
+
+The polish pass followed the unslop method by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)), CC BY 4.0.
