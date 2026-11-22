@@ -29,7 +29,7 @@ function Workspace() {
       <ProcessBanner />
       <AccountBanner />
       <EventToasts />
-      <main ref={main} className="workspace-main" key={pathname}>
+      <main ref={main} className="workspace-main" data-layout={pathname === '/clips' ? 'clips' : undefined} key={pathname}>
         <PageErrorBoundary key={pathname}>
         <Routes>
           <Route index element={<Dashboard />} />

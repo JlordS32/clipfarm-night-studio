@@ -18,7 +18,9 @@ function clipStatus(clip: Clip) {
 }
 
 // A clip as a list row that selects it, or as a poster that links to its page.
-export function ClipCard({ clip, select, selected = false, poster = false }: { clip: Clip; select?: () => void; selected?: boolean; poster?: boolean }) {
+export function ClipCard({ clip, select, selected = false, poster = false, showStatus = true }: {
+  clip: Clip; select?: () => void; selected?: boolean; poster?: boolean; showStatus?: boolean
+}) {
   const card = useRef<HTMLLIElement>(null)
   const [nearViewport, setNearViewport] = useState(() => typeof IntersectionObserver === 'undefined')
   useEffect(() => {
@@ -50,7 +52,7 @@ export function ClipCard({ clip, select, selected = false, poster = false }: { c
     </span></Link></li>
   }
   return <li ref={card}><button className="clip-row" type="button" aria-pressed={selected} onClick={select}>{frame}<span className="clip-caption">
-    <strong>{clipTitle(clip)}</strong>{state}{metadata.length > 0 && <small>{metadata.join(' · ')}</small>}
+    <strong>{clipTitle(clip)}</strong>{showStatus && state}{metadata.length > 0 && <small>{metadata.join(' · ')}</small>}
   </span></button></li>
 }
 

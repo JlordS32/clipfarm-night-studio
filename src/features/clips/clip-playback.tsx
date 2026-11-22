@@ -1,19 +1,21 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { MediaPlayerInstance } from '@vidstack/react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ChevronDown, Download } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, Download } from 'lucide-react'
 import { ApiError } from '../../shared/api'
 import { CommandError, FieldError, QueryError } from '../../shared/feedback'
-import { dateLabel, externalUrl, label, sentence } from '../../shared/presentation'
+import { dateLabel, externalUrl, sentence } from '../../shared/presentation'
 import { Select } from '../../shared/select'
 import { isTyping } from '../../shared/keyboard'
-import { VideoPlayer } from '../../shared/media-player'
 import { useToast } from '../../shared/use-toast'
 import { runQuery } from '../runs'
 import { DeleteButton } from '../storage'
 import { artifactUrl, clipCompleteState, clipEditsQuery, clipQuery, isPendingEdit, reviewClip, type ClipDetail, type EditRequest, type ReviewAction } from './api'
 import { EditDialog } from './edit-dialog'
 import { revisionNumber } from './presentation'
+import { RevisionCompare } from './revision-compare'
+import { ClipVideo, EditorialDetails } from './revision-preview'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 
@@ -53,24 +55,26 @@ function ClipPage({ runId }: { runId: string }) {
 }
 
 // A clip's player, details and owner decision, loaded by run ID. The review queue reuses it with shortcuts on.
-export function ClipReview({ runId, shortcuts = false, onDecided }: { runId: string; shortcuts?: boolean; onDecided?: () => void }) {
+export function ClipReview({ runId, pageLink, onDecided }: { runId: string; pageLink?: string; onDecided?: () => void }) {
   const query = useQuery(clipQuery(runId))
   return <>
     {query.isPending && <p role="status" className="text-muted-foreground">Loading revision…</p>}
     <QueryError query={query} what="this clip" />
-    {query.data && <ClipInspector clip={query.data} runId={runId} shortcuts={shortcuts} onDecided={onDecided}
+    {query.data && <ClipInspector clip={query.data} runId={runId} pageLink={pageLink} onDecided={onDecided}
       refresh={async () => (await query.refetch({ throwOnError: true })).data} />}
   </>
 }
 
-function ClipInspector({ clip, runId, refresh, shortcuts, onDecided }: {
-  clip: ClipDetail; runId: string; refresh: () => Promise<ClipDetail | undefined>; shortcuts: boolean; onDecided?: () => void
+function ClipInspector({ clip, runId, refresh, pageLink, onDecided }: {
+  clip: ClipDetail; runId: string; refresh: () => Promise<ClipDetail | undefined>; pageLink?: string; onDecided?: () => void
 }) {
+  const shortcuts = Boolean(pageLink)
   const [opened, setOpened] = useState(clip.current_revision_id)
   const [loadedRevision, setLoadedRevision] = useState<number>()
   const [unconfirmed, setUnconfirmed] = useState(false)
   const [editing, setEditing] = useState(false)
   const [changing, setChanging] = useState(false)
+  const player = useRef<MediaPlayerInstance>(null)
   const navigate = useNavigate()
   const edits = useQuery(clipEditsQuery(runId))
   const cache = useQueryClient()
@@ -109,7 +113,8 @@ function ClipInspector({ clip, runId, refresh, shortcuts, onDecided }: {
     : !blocked && lastReview?.action !== action
   // Request changes opens the edit form; the form records the review and queues the re-render.
   const act = (action: ReviewAction) => action === 'changes_requested' ? setEditing(true) : decision.mutate(action)
-  const pendingEdit = edits.data?.requests.find(isPendingEdit)
+  const editRequests = edits.data?.requests ?? []
+  const pendingEdit = editRequests.find(isPendingEdit)
   // An approved or rejected revision shows its decision; the buttons return only when the owner changes it.
   const settledAction = lastReview?.action === 'approve' || lastReview?.action === 'reject' ? lastReview.action
     : clip.approved_revision_id === opened ? 'approve' : undefined
@@ -124,7 +129,7 @@ function ClipInspector({ clip, runId, refresh, shortcuts, onDecided }: {
   useEffect(() => {
     if (!shortcuts) return
     function handleKey(event: KeyboardEvent) {
-      if (event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return
+      if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return
       const action = reviewKeys[event.key.toLowerCase()]
       if (!action || !canDecide(action) || editing || settled) return
       event.preventDefault()
@@ -135,78 +140,106 @@ function ClipInspector({ clip, runId, refresh, shortcuts, onDecided }: {
   })
 
   return (
-    <div className="grid gap-8">
-      <div className="grid items-start gap-6 border-t border-line pt-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        {revision ? <ClipVideo key={revision.id} id={revision.artifact_id} onReady={(ready) => setLoadedRevision(ready ? opened : undefined)} /> :
-          <p className="p-5 text-muted-foreground">This revision has no playable render.</p>}
-        <div className="grid gap-5 p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="text-xl font-medium">{revision?.decision?.title || 'Rendered clip'}</h2>
-              {credit?.creator && <p className="mt-1 text-sm text-muted-foreground">{credit.creator}</p>}
-              {source && <a className="mt-1 inline-block text-sm text-muted-foreground underline-offset-4 hover:text-ink hover:underline" href={source} target="_blank" rel="noreferrer">Open original source ↗</a>}
-            </div>
-            {revision && <Button asChild variant="outline" size="sm">
-              <a href={artifactUrl(revision.artifact_id)} download={downloadName(revision)}><Download aria-hidden="true" />Download</a>
-            </Button>}
+    <article className="clip-review">
+      <header className="clip-review-header">
+        <div className="min-w-0">
+          <h2 className="text-2xl leading-tight font-semibold tracking-tight wrap-anywhere">{revision?.decision?.title || 'Rendered clip'}</h2>
+          {(credit?.creator || source) && <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            {credit?.creator && <span>{credit.creator}</span>}
+            {source && <a className="inline-flex items-center gap-1 hover:text-ink hover:underline" href={source} target="_blank" rel="noreferrer">
+              Original source <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </a>}
+          </div>}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {revision && <Button asChild variant="outline" size="sm">
+            <a href={artifactUrl(revision.artifact_id)} download={downloadName(revision)}><Download aria-hidden="true" />Download</a>
+          </Button>}
+          {pageLink && <Button asChild variant="outline" size="sm">
+            <Link to={pageLink}>Open clip page <ArrowUpRight aria-hidden="true" /></Link>
+          </Button>}
+        </div>
+      </header>
+
+      <div className="clip-review-body">
+        <div className="clip-stage">
+          {revision ? <ClipVideo key={revision.id} id={revision.artifact_id} playerRef={player}
+            onReady={(ready) => setLoadedRevision(ready ? opened : undefined)} /> :
+            <p className="p-5 text-muted-foreground">This revision has no playable render.</p>}
+        </div>
+
+        <div className="clip-inspector">
+          <div className="clip-inspector-section grid gap-3">
+            {settled ? <div className="flex flex-wrap items-center justify-between gap-3">
+              <div role="status">
+                <p className="flex items-center gap-2 font-medium">
+                  <span className="status-dot" data-tone={settled.action === 'approve' ? 'live' : 'neutral'} aria-hidden="true" />
+                  {settled.action === 'approve' ? 'Approved' : 'Rejected'}
+                </p>
+                {settled.at && <p className="mt-1 text-xs text-muted-foreground">{dateLabel(settled.at)}</p>}
+              </div>
+              <Button variant="outline" size="sm" type="button" onClick={() => setChanging(true)}>Change decision</Button>
+            </div> : <div className="flex flex-wrap gap-1.5" role="group" aria-label="Owner decision">
+              {(Object.keys(reviewLabels) as ReviewAction[]).map((action) => <Button
+                variant={action === 'approve' ? 'default' : 'outline'} size="sm" className="h-9 gap-1.5 px-2.5" type="button" key={action}
+                disabled={!canDecide(action)} onClick={() => act(action)}
+                aria-keyshortcuts={shortcuts ? shortcutFor[action] : undefined}
+              >{reviewLabels[action]}{shortcuts && <kbd className="keycap" aria-hidden="true">{shortcutFor[action]}</kbd>}</Button>)}
+              {changing && <Button variant="ghost" type="button" onClick={() => setChanging(false)}>Cancel</Button>}
+            </div>}
+            {pendingEdit && <p role="status" className="text-sm text-muted-foreground">Rendering revision {revisionNumber(pendingEdit.revision)} with your changes. This version stays playable until it is ready.</p>}
+            {clip.state !== clipCompleteState && !pendingEdit && <p className="text-sm text-muted-foreground">Review opens after the run completes assessment.</p>}
+            {decision.error instanceof ApiError && decision.error.status === conflicts && !decision.error.detail
+              ? <FieldError message="The backend refused the decision because this revision or its run changed. Refresh, check the current revision, then decide again." />
+              : <CommandError error={decision.error} />}
+            {unconfirmed && <Button variant="outline" type="button" className="justify-self-start" onClick={() => {
+              void refresh().then(() => { setUnconfirmed(false); decision.reset() }, () => undefined)
+            }}>Refresh history before trying again</Button>}
           </div>
-          <label className="text-sm">Opened revision<Select value={String(opened)} disabled={decision.isPending}
-            options={clip.revisions.map((item) => ({
-              value: String(item.id),
-              label: `Revision ${revisionNumber(item.revision)}${item.id === clip.current_revision_id ? ' (current)' : ''}`,
-            }))}
-            onChange={(value) => open(Number(value))} /></label>
-          {!current && <div className="rounded-md border border-line-hover p-3 text-sm" role="status">
-            <p>The opened revision is older than the current render.</p>
-            <button type="button" className="mt-2 font-medium text-ink" onClick={() => open(clip.current_revision_id)}>Open current revision</button>
-          </div>}
-          {revision && <EditorialDetails revision={revision} />}
-          {pendingEdit && <p role="status" className="rounded-md border border-line-hover p-3 text-sm">Rendering revision {revisionNumber(pendingEdit.revision)} with your changes. This version stays playable until it is ready.</p>}
-          {clip.state !== clipCompleteState && !pendingEdit && <p className="text-sm text-muted-foreground">Review opens after the run completes assessment.</p>}
-          {settled && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-white/[0.04] px-4 py-3" role="status">
-            <p className="flex items-center gap-2 text-sm">
-              <span className="status-dot" data-tone={settled.action === 'approve' ? 'live' : 'neutral'} aria-hidden="true" />
-              <span><span className="font-medium">{settled.action === 'approve' ? 'Approved' : 'Rejected'}</span>
-                <span className="text-muted-foreground"> · Revision {revision ? revisionNumber(revision.revision) : ''}{settled.at && ` · ${dateLabel(settled.at)}`}</span></span>
-            </p>
-            <Button variant="outline" size="sm" type="button" onClick={() => setChanging(true)}>Change decision</Button>
-          </div>}
-          {!settled && <div className="flex flex-wrap gap-2" aria-label="Owner decision">
-            {(Object.keys(reviewLabels) as ReviewAction[]).map((action) => <Button
-              variant={action === 'approve' ? 'default' : 'outline'} type="button" key={action}
-              disabled={!canDecide(action)} onClick={() => act(action)}
-              aria-keyshortcuts={shortcuts ? shortcutFor[action] : undefined}
-            >{reviewLabels[action]}{shortcuts && <kbd className="keycap ml-1">{shortcutFor[action]}</kbd>}</Button>)}
-            {changing && <Button variant="ghost" type="button" onClick={() => setChanging(false)}>Cancel</Button>}
-          </div>}
-          {decision.error instanceof ApiError && decision.error.status === conflicts && !decision.error.detail
-            ? <FieldError message="The backend refused the decision because this revision or its run changed. Refresh, check the current revision, then decide again." />
-            : <CommandError error={decision.error} />}
-          {unconfirmed && <Button variant="outline" type="button" className="justify-self-start" onClick={() => {
-            void refresh().then(() => { setUnconfirmed(false); decision.reset() }, () => undefined)
-          }}>Refresh history before trying again</Button>}
-          <div><h3 className="font-medium">Review history</h3>
-            <ol className="mt-2 divide-y divide-line">
-              {clip.reviews.toReversed().map((entry) => {
-                const reviewedRevision = clip.revisions.find((item) => item.id === entry.revision_id)
-                return <li className="py-2 text-sm" key={entry.id}>
-                  {reviewLabels[entry.action as ReviewAction] ?? entry.action} · {reviewedRevision ? `Revision ${revisionNumber(reviewedRevision.revision)}` : `Revision ID ${entry.revision_id}`}
-                  <span className="block text-xs text-muted-foreground">{dateLabel(entry.created_at)}</span>
-                </li>
-              })}
-            </ol>
-            {clip.reviews.length === 0 && <p className="mt-2 text-sm text-muted-foreground">No owner decisions yet.</p>}
+
+          <div className="clip-inspector-section grid gap-3">
+            <label className="text-sm font-medium">Opened revision<Select value={String(opened)} disabled={decision.isPending}
+              options={clip.revisions.map((item) => ({
+                value: String(item.id),
+                label: `Revision ${revisionNumber(item.revision)}${item.id === clip.current_revision_id ? ' (current)' : ''}`,
+              }))}
+              onChange={(value) => open(Number(value))} /></label>
+            {!current && <div className="text-sm" role="status">
+              <p className="text-muted-foreground">You're viewing an older revision.</p>
+              <button type="button" className="mt-2 font-medium text-ink hover:underline" onClick={() => open(clip.current_revision_id)}>Open current revision</button>
+            </div>}
+            {clip.revisions.length > 1 && <RevisionCompare clip={clip} title={revision?.decision?.title} onOpen={() => {
+              if (player.current && !player.current.paused) void player.current.pause().catch(() => undefined)
+            }} />}
           </div>
-          {!!edits.data?.requests.length && <EditHistory requests={edits.data.requests} open={(id) => clip.revisions.some(item => item.id === id) && open(id)} />}
-          {!shortcuts && <div><DeleteButton kind="clip" id={runId} name={revision?.decision?.title || 'this clip'} size="sm"
+
+          {revision && <EditorialDetails revision={revision} className="clip-inspector-section" />}
+          <Collapsible className="clip-inspector-section">
+            <CollapsibleTrigger className="clip-disclosure group">Review history
+              <ChevronDown className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <ol className="mt-2 divide-y divide-line">
+                {clip.reviews.toReversed().map((entry) => {
+                  const reviewedRevision = clip.revisions.find((item) => item.id === entry.revision_id)
+                  return <li className="py-2 text-sm" key={entry.id}>
+                    {reviewLabels[entry.action as ReviewAction] ?? entry.action} · {reviewedRevision ? `Revision ${revisionNumber(reviewedRevision.revision)}` : `Revision ID ${entry.revision_id}`}
+                    <span className="block text-xs text-muted-foreground">{dateLabel(entry.created_at)}</span>
+                  </li>
+                })}
+              </ol>
+              {clip.reviews.length === 0 && <p className="mt-2 text-sm text-muted-foreground">No owner decisions yet.</p>}
+              {!!editRequests.length && <EditHistory requests={editRequests} open={(id) => clip.revisions.some(item => item.id === id) && open(id)} />}
+            </CollapsibleContent>
+          </Collapsible>
+          {!pageLink && <div className="clip-inspector-section"><DeleteButton kind="clip" id={runId} name={revision?.decision?.title || 'this clip'} size="sm"
             consequence="Removes every rendered version of this clip from the library. The source and the clip job history stay."
             onDeleted={() => void navigate('/clips')} /></div>}
         </div>
       </div>
-      {clip.revisions.length > 1 && <RevisionCompare clip={clip} />}
       <EditDialog runId={runId} revisionId={opened} open={editing} setOpen={setEditing}
         canReview={current && clip.state === clipCompleteState && !unconfirmed && lastReview?.action !== 'changes_requested'} onSubmitted={onDecided} />
-    </div>
+    </article>
   )
 }
 
@@ -214,8 +247,8 @@ const editStates: Record<string, string> = { queued: 'Queued', running: 'Renderi
 
 // The owner's edit requests with their render state; a published one opens its revision.
 function EditHistory({ requests, open }: { requests: EditRequest[]; open: (revisionId: number) => void }) {
-  return <div>
-    <h3 className="font-medium">Edit requests</h3>
+  return <div className="mt-3 border-t border-line pt-3">
+    <h3 className="text-sm font-medium">Edit requests</h3>
     <ol className="mt-2 divide-y divide-line">
       {requests.map(request => {
         const changed = Object.keys(request.changes).map(key => sentence(key)).join(', ')
@@ -232,89 +265,4 @@ function EditHistory({ requests, open }: { requests: EditRequest[]; open: (revis
 function downloadName(revision: Revision) {
   const title = (revision.decision?.title || 'clip').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
   return `${title || 'clip'}-revision-${revisionNumber(revision.revision)}.mp4`
-}
-
-// Why the editor kept the moment, how it judged the render, and the raw technical checks.
-function EditorialDetails({ revision }: { revision: Revision }) {
-  const { decision, assessment, technical } = revision
-  return <div className="grid gap-4">
-    {decision && <div>
-      <h3 className="font-medium">Editorial decision</h3>
-      <p className="text-sm text-muted-foreground">{[decision.disposition && sentence(decision.disposition), decision.layout && sentence(label(decision.layout))].filter(Boolean).join(' · ') || 'No decision recorded'}</p>
-      {decision.reason && <p className="mt-1 text-sm">{decision.reason}</p>}
-    </div>}
-    {assessment && <div>
-      <h3 className="font-medium">Assessment</h3>
-      {assessment.outcome && <p className="text-sm text-muted-foreground">{sentence(assessment.outcome)}</p>}
-      {assessment.reason && <p className="mt-1 text-sm">{assessment.reason}</p>}
-    </div>}
-    {technical && Object.keys(technical).length > 0 && <Collapsible>
-      <CollapsibleTrigger className="group inline-flex cursor-pointer items-center gap-1 text-sm font-medium text-ink">Technical checks
-        <ChevronDown className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1 text-sm">
-          {Object.entries(technical).map(([key, value]) => <div className="contents" key={key}>
-            <dt className="text-muted-foreground">{sentence(key)}</dt>
-            <dd className="wrap-anywhere tabular-nums">{technicalValue(key, value)}</dd>
-          </div>)}
-        </dl>
-      </CollapsibleContent>
-    </Collapsible>}
-  </div>
-}
-
-function technicalValue(key: string, value: unknown) {
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No'
-  if (typeof value === 'number' && key.endsWith('_ms')) return `${(value / 1000).toFixed(1)} s`
-  if (typeof value === 'number' || typeof value === 'string') return String(value)
-  return JSON.stringify(value)
-}
-
-// Two revisions side by side, each with its own player and editorial summary, before deciding on the current one.
-function RevisionCompare({ clip }: { clip: ClipDetail }) {
-  const ordered = clip.revisions.toSorted((a, b) => a.revision - b.revision)
-  const [left, setLeft] = useState(ordered.at(-2)?.id ?? ordered[0].id)
-  const [right, setRight] = useState(clip.current_revision_id)
-  const options = ordered.map(item => ({
-    value: String(item.id),
-    label: `Revision ${revisionNumber(item.revision)}${item.id === clip.current_revision_id ? ' (current)' : ''}`,
-  }))
-  return (
-    <Collapsible className="border-t border-line pt-5">
-      <CollapsibleTrigger className="group inline-flex cursor-pointer items-center gap-1 text-lg font-medium text-ink">Compare revisions
-        <ChevronDown className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
-      </CollapsibleTrigger>
-      <CollapsibleContent className="mt-4 grid gap-6 md:grid-cols-2">
-        {[{ id: left, set: setLeft, name: 'Left revision' }, { id: right, set: setRight, name: 'Right revision' }].map(side => {
-          const item = clip.revisions.find(revision => revision.id === side.id)
-          return <div className="grid content-start gap-3" key={side.name} role="group" aria-label={side.name}>
-            <Select aria-label={side.name} value={String(side.id)} options={options} onChange={(value) => side.set(Number(value))} className="mt-0" />
-            {item && <ClipVideo key={item.id} id={item.artifact_id} onReady={() => undefined} />}
-            {item && <EditorialDetails revision={item} />}
-          </div>
-        })}
-      </CollapsibleContent>
-    </Collapsible>
-  )
-}
-
-function ClipVideo({ id, onReady }: { id: string; onReady: (ready: boolean) => void }) {
-  const [format, setFormat] = useState<'video' | 'image' | 'unavailable'>('video')
-  const [attempt, setAttempt] = useState(0)
-  return (
-    <figure className="grid min-h-64 place-items-center rounded-lg border border-line bg-panel p-4">
-      {format === 'video' && <VideoPlayer key={attempt} className="w-[min(100%,calc(65dvh*9/16))]" aspectRatio="9/16" source={{ file: artifactUrl(id) }}
-        title="Opened clip render" onReady={() => onReady(true)} onFailed={() => { setFormat('image'); onReady(false) }} />}
-      {format === 'image' && <img className="max-h-[65dvh] max-w-full object-contain" src={artifactUrl(id)} alt="Opened still frame"
-        onError={() => setFormat('unavailable')} />}
-      {format === 'unavailable' && <figcaption className="mt-3 text-center text-sm" role="alert">
-        <p>The render could not be played. It may no longer be in storage.</p>
-        <button className="mt-2 font-medium text-ink" type="button" onClick={() => {
-          setFormat('video')
-          setAttempt((value) => value + 1)
-        }}>Retry playback</button>
-      </figcaption>}
-    </figure>
-  )
 }

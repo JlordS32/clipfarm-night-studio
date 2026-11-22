@@ -89,7 +89,7 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   })
   const approve = page.getByRole('button', { name: 'Approve', exact: true })
   await approve.click()
-  await expect(page.getByText('The opened revision is older than the current render.')).toBeVisible()
+  await expect(page.getByText("You're viewing an older revision.")).toBeVisible()
   await expect(approve).toBeDisabled()
   await page.getByRole('button', { name: 'Open current revision' }).click()
   await page.getByRole('button', { name: 'Request changes' }).click()
@@ -103,6 +103,7 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await edit.getByRole('button', { name: 'Render new version' }).click()
   await expect(page.getByText('Rendering revision 3 with your changes').first()).toBeVisible()
   await page.reload()
+  await page.getByRole('button', { name: 'Review history' }).click()
   await expect(page.getByText('Request changes · Revision 2')).toBeVisible()
 
   const ranged = await page.context().request.get(`/v1/artifacts/${'b'.repeat(64)}`, { headers: { Range: 'bytes=0-1023' } })
@@ -220,13 +221,37 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   await page.goto('/review')
   await expect(page).toHaveURL(/\/clips\?status=review$/)
 
-  // Clip detail: download and side-by-side revisions.
+  // Compare an approved clip from the queue and restore focus when closing the dialog.
+  await page.getByRole('button', { name: /^Approved/ }).click()
+  await page.getByRole('button', { name: /Fixture clip/ }).click()
+  const compareButton = page.getByRole('button', { name: 'Compare revisions' })
+  await compareButton.click()
+  const comparison = page.getByRole('dialog', { name: 'Compare revisions' })
+  await expect(comparison).toBeVisible()
+  const left = comparison.getByRole('group', { name: 'Left revision' })
+  const right = comparison.getByRole('group', { name: 'Right revision' })
+  await expect(left).toContainText('Revision 1')
+  await expect(right).toContainText('Revision 2 (current)')
+  await left.getByRole('combobox').click()
+  await page.getByRole('option', { name: 'Revision 2 (current)' }).click()
+  await expect(left.getByRole('combobox')).toHaveText('Revision 2 (current)')
+  await page.keyboard.press('Escape')
+  await expect(comparison).toBeHidden()
+  await expect(compareButton).toBeFocused()
+  await expect(page.getByRole('button', { name: /Fixture clip/ })).toHaveAttribute('aria-pressed', 'true')
+
+  // The dedicated clip page keeps the same review tools.
   await page.goto('/clips/sample-run')
+  await page.getByRole('button', { name: 'Review history' }).click()
   await expect(page.getByText('Edit requests')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Download' })).toHaveAttribute('href', /\/v1\/artifacts\//)
-  await page.getByRole('button', { name: 'Compare revisions' }).click()
-  await expect(page.getByRole('group', { name: 'Left revision' })).toContainText('Revision 1')
-  await expect(page.getByRole('group', { name: 'Right revision' })).toContainText('Revision 2 (current)')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await compareButton.click()
+  await right.getByRole('combobox').scrollIntoViewIfNeeded()
+  await expect(comparison.getByRole('button', { name: 'Close', exact: true })).toBeInViewport()
+  await comparison.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(comparison).toBeHidden()
+  await page.setViewportSize({ width: 1440, height: 900 })
 
   // Activity: events grouped under their recording and clip, colour-coded by type, filterable, routine on request.
   await navigation.getByRole('link', { name: 'Activity' }).click()
@@ -289,5 +314,20 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   await expect(page.getByText('No loaded clips match your filters.')).toBeVisible()
   await page.getByRole('button', { name: 'Load more' }).click()
   await expect(page.getByRole('button', { name: /Older match/ })).toBeVisible()
+
+  // A long desktop queue scrolls within its own panel and keeps keyboard selection in view.
+  await page.setViewportSize({ width: 1440, height: 650 })
+  await page.goto('/clips?status=all')
+  const queue = page.getByRole('list', { name: 'Clips', exact: true })
+  const rows = queue.getByRole('button')
+  await expect(rows.first()).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Load more' })).toBeInViewport()
+  for (let index = 1; index <= 8; index++) {
+    await page.keyboard.press('j')
+    await expect(rows.nth(index)).toHaveAttribute('aria-pressed', 'true')
+  }
+  await expect(rows.nth(8)).toBeInViewport({ ratio: 0.98 })
+  expect(await queue.evaluate(list => list.scrollTop)).toBeGreaterThan(0)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
   await context.close()
 })

@@ -1,3 +1,5 @@
+import './clips.css'
+
 export { ClipsPage } from './clip-library'
 export { ClipPlayback } from './clip-playback'
 export { RecentClips } from './recent-clips'
