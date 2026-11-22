@@ -8,16 +8,51 @@ import { modelOptions } from './models'
 import { Select } from '../../shared/select'
 
 type SaveMutation = UseMutationResult<Settings, Error, Partial<OperationalSettings>>
+type LimitName = 'manual_max_clips' | 'max_running_scans' | 'max_running_prepare' | 'max_running_render' | 'max_running_media'
+type Limit = { name: LimitName; label: string; hint: string; unit: string; max: number }
 
 const bytesPerGigabyte = 1024 ** 3
 const bytesPerMegabyte = 1024 ** 2
+const maximumSlots = 64
 
-function Field({ label, hint, children }: { label: string; hint: string; children: ReactNode }) {
-  return <label className="grid gap-1 text-sm">
-    <span className="font-medium">{label}</span>
-    {children}
-    <span className="text-xs text-muted">{hint}</span>
-  </label>
+// Numeric limits, grouped by section. Adding a limit is one entry here plus its field in the API schema.
+const scanLimits: Limit[] = [
+  { name: 'manual_max_clips', label: 'Moments kept per recording', unit: 'moments', max: 200,
+    hint: 'The strongest moments are kept, so this is also the most clips one recording can produce.' },
+  { name: 'max_running_scans', label: 'Recordings scanned at once', unit: 'scans', max: 8,
+    hint: 'Scans beyond this wait and start when one finishes.' },
+]
+const productionLimits: Limit[] = [
+  { name: 'max_running_prepare', label: 'Preparing at once', unit: 'jobs', max: maximumSlots,
+    hint: 'Fetching, transcribing and sampling picked moments.' },
+  { name: 'max_running_render', label: 'Rendering at once', unit: 'jobs', max: maximumSlots,
+    hint: 'Building vertical clips with FFmpeg.' },
+  { name: 'max_running_media', label: 'Media jobs in total', unit: 'jobs', max: maximumSlots,
+    hint: 'Combined cap for preparing and rendering together.' },
+]
+
+function SettingsSection({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+  return <section className="settings-section">
+    <header><h2>{title}</h2><p>{description}</p></header>
+    <div className="settings-rows">{children}</div>
+  </section>
+}
+
+// One setting: its name and hint on the left, its control on the right.
+function SettingRow({ label, hint, wide = false, children }: { label: ReactNode; hint: string; wide?: boolean; children: ReactNode }) {
+  return <div className="settings-row">
+    <div>{label}<p>{hint}</p></div>
+    <div className={wide ? 'settings-control wide' : 'settings-control'}>{children}</div>
+  </div>
+}
+
+function LimitRow({ limit, value }: { limit: Limit; value: number }) {
+  return <SettingRow label={<label htmlFor={limit.name}>{limit.label}</label>} hint={`${limit.hint} 1 to ${limit.max}.`}>
+    <span className="settings-number">
+      <input id={limit.name} name={limit.name} type="number" inputMode="numeric" min={1} max={limit.max} required defaultValue={value} />
+      <span aria-hidden="true">{limit.unit}</span>
+    </span>
+  </SettingRow>
 }
 
 export function SettingsPage() {
@@ -29,23 +64,25 @@ export function SettingsPage() {
     onSuccess: (saved) => cache.setQueryData(settingsQuery.queryKey, saved),
   })
   return (
-    <section className="grid gap-6">
+    <section className="settings-page">
       <div>
-        <h1 className="text-3xl font-medium tracking-tight">Settings</h1>
+        <h1 className="text-3xl font-medium">Settings</h1>
         <p className="mt-1 text-muted">Changes apply to the next scan or clip job. Work already queued keeps the settings it started with.</p>
       </div>
       {query.isPending && <p role="status" className="text-muted">Loading settings…</p>}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
-      {query.data && <div className="carbon-settings">
+      {query.data && <>
         <SettingsForm key={JSON.stringify(query.data.operational)} current={query.data.operational} save={save} />
-        <EnvironmentPanel environment={query.data.environment} />
-      </div>}
+        <EnvironmentSection environment={query.data.environment} />
+      </>}
     </section>
   )
 }
 
 function SettingsForm({ current, save }: { current: OperationalSettings; save: SaveMutation }) {
   const [validation, setValidation] = useState('')
+  const [dirty, setDirty] = useState(false)
+  const markDirty = () => setDirty(true)
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -68,74 +105,64 @@ function SettingsForm({ current, save }: { current: OperationalSettings; save: S
     const changes = Object.fromEntries(Object.entries(result.data).filter(([key, value]) =>
       current[key as keyof OperationalSettings] !== value))
     if (Object.keys(changes).length > 0) save.mutate(changes)
+    else setDirty(false)
   }
 
+  const status = save.isPending ? 'Saving…' : dirty ? 'Unsaved changes' : save.isSuccess ? 'Settings saved.' : 'No unsaved changes'
+
   return (
-    <form className="grid gap-5" onSubmit={submit}>
-      <fieldset className="panel grid gap-4">
-        <legend className="px-1 font-medium">Editorial</legend>
-        <label className="flex items-start gap-3 text-sm">
-          <input type="checkbox" name="editorial_enabled" className="mt-0.5 size-4" defaultChecked={current.editorial_enabled} />
-          <span><span className="font-medium">Use the editorial model</span>
-            <span className="block text-xs text-muted">When off, picked moments stop before the editor and no model calls are made.</span></span>
-        </label>
-        <Field label="Default model" hint="Preselected when you find moments. It must be available on your ChatGPT plan.">
-          <Select name="default_model" defaultValue={current.default_model} options={modelOptions(current.default_model)} />
-        </Field>
-      </fieldset>
+    <form className="settings-form" onSubmit={submit} onInput={markDirty}>
+      <SettingsSection title="Editorial" description="The model that reviews picked moments and decides the cut, layout and captions.">
+        <SettingRow label={<label htmlFor="editorial_enabled">Use the editorial model</label>}
+          hint="When off, picked moments stop before the editor and no model calls are made.">
+          <input id="editorial_enabled" className="switch" type="checkbox" role="switch" name="editorial_enabled"
+            defaultChecked={current.editorial_enabled} />
+        </SettingRow>
+        <SettingRow wide label={<span className="settings-label">Default model</span>}
+          hint="Preselected when you find moments. It must be available on your ChatGPT plan.">
+          <Select name="default_model" aria-label="Default model" defaultValue={current.default_model}
+            options={modelOptions(current.default_model)} onChange={markDirty} />
+        </SettingRow>
+      </SettingsSection>
 
-      <fieldset className="panel grid gap-4 sm:grid-cols-2">
-        <legend className="px-1 font-medium">Find moments</legend>
-        <Field label="Moments kept per recording" hint="The strongest moments are kept, so this is also the most clips one recording can produce (1-200).">
-          <input className="field mt-0" name="manual_max_clips" type="number" min={1} max={200} required defaultValue={current.manual_max_clips} />
-        </Field>
-        <Field label="Recordings scanned at once" hint="Scans waiting beyond this start when one finishes (1-8).">
-          <input className="field mt-0" name="max_running_scans" type="number" min={1} max={8} required defaultValue={current.max_running_scans} />
-        </Field>
-      </fieldset>
+      <SettingsSection title="Find moments" description="How much of each recording is kept, and how many recordings are scanned in parallel.">
+        {scanLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={current[limit.name]} />)}
+      </SettingsSection>
 
-      <fieldset className="panel grid gap-4 sm:grid-cols-3">
-        <legend className="px-1 font-medium">Clip production</legend>
-        <Field label="Preparing at once" hint="Fetching, transcribing and sampling picked moments.">
-          <input className="field mt-0" name="max_running_prepare" type="number" min={1} max={64} required defaultValue={current.max_running_prepare} />
-        </Field>
-        <Field label="Rendering at once" hint="Building vertical clips with FFmpeg.">
-          <input className="field mt-0" name="max_running_render" type="number" min={1} max={64} required defaultValue={current.max_running_render} />
-        </Field>
-        <Field label="Media jobs in total" hint="Combined limit for preparing and rendering.">
-          <input className="field mt-0" name="max_running_media" type="number" min={1} max={64} required defaultValue={current.max_running_media} />
-        </Field>
-      </fieldset>
+      <SettingsSection title="Clip production" description="How many picked moments are prepared and rendered at the same time. Higher values finish sooner but use more CPU.">
+        {productionLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={current[limit.name]} />)}
+      </SettingsSection>
 
-      {validation && <p className="text-alert" role="alert">{validation}</p>}
-      <CommandError error={save.error} />
-      <div className="flex items-center gap-3">
+      <div className="settings-savebar">
+        <div className="grid gap-1">
+          <p role="status" className={dirty ? 'text-status-wait' : 'text-muted'}>{status}</p>
+          {validation && <p className="text-alert" role="alert">{validation}</p>}
+          <CommandError error={save.error} />
+        </div>
         <button className="action primary" type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save settings'}</button>
-        {save.isSuccess && <p role="status" className="text-sm text-muted">Settings saved.</p>}
       </div>
     </form>
   )
 }
 
-function EnvironmentPanel({ environment }: { environment: Settings['environment'] }) {
-  const rows: [string, string][] = [
-    ['Database', environment.database],
-    ['Backend token', environment.api_token_configured ? 'Configured' : 'Missing'],
-    ['Twitch credentials', environment.twitch_credentials_configured ? 'Configured' : 'Not configured'],
-    ['Artifact storage limit', `${(environment.storage_limit_bytes / bytesPerGigabyte).toFixed(1)} GB`],
-    ['Upload limit', `${Math.round(environment.upload_limit_bytes / bytesPerMegabyte)} MB`],
-    ['Editorial runtime', environment.editorial_runtime],
-    ['Detector and ranker', `${environment.detector_id} · ${environment.ranker_id}`],
+function EnvironmentSection({ environment }: { environment: Settings['environment'] }) {
+  const configured = (value: boolean, missing: string) =>
+    ({ value: value ? 'Configured' : missing, tone: value ? 'live' : 'wait' }) as const
+  const rows: { name: string; value: string; tone?: 'live' | 'wait' }[] = [
+    { name: 'Database', value: environment.database },
+    { name: 'Backend token', ...configured(environment.api_token_configured, 'Missing') },
+    { name: 'Twitch credentials', ...configured(environment.twitch_credentials_configured, 'Not configured') },
+    { name: 'Artifact storage limit', value: `${(environment.storage_limit_bytes / bytesPerGigabyte).toFixed(1)} GB` },
+    { name: 'Upload limit', value: `${Math.round(environment.upload_limit_bytes / bytesPerMegabyte)} MB` },
+    { name: 'Editorial runtime', value: environment.editorial_runtime },
+    { name: 'Detector and ranker', value: `${environment.detector_id} · ${environment.ranker_id}` },
   ]
   return (
-    <section className="panel grid gap-3">
-      <div>
-        <h2 className="font-medium">Environment</h2>
-        <p className="text-sm text-muted">Set in the backend's .env file. Edit it there and restart the backend to change these.</p>
-      </div>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm">
-        {rows.map(([name, value]) => <div className="contents" key={name}><dt className="text-muted">{name}</dt><dd className="wrap-anywhere">{value}</dd></div>)}
+    <SettingsSection title="Environment" description="Read-only. Set in the backend's .env file; edit it there and restart the backend to change these.">
+      <dl className="settings-facts">
+        {rows.map(row => <div key={row.name}><dt>{row.name}</dt>
+          <dd>{row.tone && <i className="status-dot" data-tone={row.tone} />}{row.value}</dd></div>)}
       </dl>
-    </section>
+    </SettingsSection>
   )
 }
