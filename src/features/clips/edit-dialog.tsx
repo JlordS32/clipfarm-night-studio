@@ -4,12 +4,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, X } from 'lucide-react'
 import { ApiError } from '../../shared/api'
 import { CommandError, FieldError, QueryError } from '../../shared/feedback'
-import { offset } from '../../shared/presentation'
 import { Select } from '../../shared/select'
 import { useCommandIdentity } from '../../shared/use-command-identity'
 import { useToast } from '../../shared/use-toast'
+import { runQuery } from '../runs'
 import { clipEditsQuery, reviewClip, submitEdit, type CaptionCue, type EditInputs, type EditPayload } from './api'
 import { layoutNames } from './presentation'
+import { TrimEditor, type Range } from './trim-editor'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -19,15 +20,14 @@ import { Textarea } from '@/components/ui/textarea'
 
 const millisecondsPerSecond = 1000
 const minimumCueMs = 10
+// The editorial duration policy caps a clip at a minute.
+const maximumClipMs = 60_000
 const unavailableReasons: Record<string, string> = {
   source_unavailable: 'The prepared source for this clip is no longer stored, so it cannot be re-rendered. You can still record feedback.',
 }
 
-const seconds = (ms: number | undefined) => ms === undefined ? '' : String(ms / millisecondsPerSecond)
 // Cues are often a word apart, so they show tenths of a second.
 const cueTime = (ms: number) => `${(ms / millisecondsPerSecond).toFixed(1)} s`
-const toMs = (value: FormDataEntryValue | null) =>
-  typeof value === 'string' && value.trim() ? Math.round(Number(value) * millisecondsPerSecond) : undefined
 
 // Request changes: record the feedback, then queue a re-render with the owner's trim, layout, captions and notes.
 // The current version stays playable while the new one renders, and the new version needs its own review.
@@ -65,6 +65,8 @@ function EditForm({ runId, revisionId, inputs, canReview, done }: {
   const [validation, setValidation] = useState('')
   const stale = inputs.current_revision_id !== revisionId
   const duration = inputs.source_duration_ms
+  const sourceId = useQuery(runQuery(runId)).data?.source_metadata.media_artifact_id
+  const [range, setRange] = useState<Range>([decision.start_ms ?? 0, decision.end_ms ?? duration ?? 0])
   const editable = inputs.can_edit && !stale
 
   const submission = useMutation({
@@ -88,14 +90,10 @@ function EditForm({ runId, revisionId, inputs, canReview, done }: {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
     const payload: EditPayload = { expected_revision_id: revisionId }
-    const start = toMs(fields.get('start'))
-    const end = toMs(fields.get('end'))
-    if (start !== undefined && start !== decision.start_ms) payload.start_ms = start
-    if (end !== undefined && end !== decision.end_ms) payload.end_ms = end
-    const finalStart = start ?? decision.start_ms ?? 0
-    const finalEnd = end ?? decision.end_ms
-    if (finalEnd !== undefined && finalEnd <= finalStart) return setValidation('End the clip after it starts.')
-    if (duration !== undefined && finalEnd !== undefined && finalEnd > duration) return setValidation(`End within the ${offset(duration)} source window.`)
+    const [start, end] = range
+    if (start !== decision.start_ms) payload.start_ms = start
+    if (end !== decision.end_ms) payload.end_ms = end
+    if (end - start > maximumClipMs) return setValidation('Keep the clip to 60 seconds or less.')
     if (layout && layout !== decision.layout) payload.layout = layout
     const caption = String(fields.get('caption') ?? '')
     if (caption !== (decision.caption ?? '')) payload.caption = caption
@@ -115,14 +113,10 @@ function EditForm({ runId, revisionId, inputs, canReview, done }: {
 
   return (
     <form className="grid gap-5" onSubmit={submit} aria-label="Request changes">
-      <fieldset className="grid gap-3">
+      {duration !== undefined && <fieldset className="grid gap-2">
         <legend className="mb-2 text-sm font-medium">Trim</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1 text-sm">Start (seconds)<Input name="start" type="number" min="0" step="0.1" max={duration && duration / millisecondsPerSecond} defaultValue={seconds(decision.start_ms)} /></label>
-          <label className="grid gap-1 text-sm">End (seconds)<Input name="end" type="number" min="0" step="0.1" max={duration && duration / millisecondsPerSecond} defaultValue={seconds(decision.end_ms)} /></label>
-        </div>
-        {duration !== undefined && <p className="text-xs text-muted-foreground">Seconds within the retained source window, which runs {offset(duration)}.</p>}
-      </fieldset>
+        <TrimEditor sourceId={sourceId} duration={duration} range={range} setRange={setRange} />
+      </fieldset>}
       {!!inputs.allowed_layouts?.length && <label className="grid gap-1 text-sm">Layout
         <Select value={layout || inputs.allowed_layouts[0]} onChange={setLayout} className="mt-0"
           options={inputs.allowed_layouts.map(value => ({ value, label: layoutNames[value] ?? value }))} />

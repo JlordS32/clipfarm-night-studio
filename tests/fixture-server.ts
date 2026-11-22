@@ -20,7 +20,7 @@ let rejectImport = true
 const reviews: { id: number; revision_id: number; action: string; created_at: string }[] = []
 const run = {
   id: runId, state: 'succeeded', disposition: 'keep', current_revision_id: 1, created_at: timestamp,
-  source_metadata: { credit: { creator: 'Fixture creator', original_url: url }, video_link: { start_ms: 0, end_ms: 10000, url }, origin: { scan_id: 'recording-one' } },
+  source_metadata: { credit: { creator: 'Fixture creator', original_url: url }, video_link: { start_ms: 0, end_ms: 10000, url }, origin: { scan_id: 'recording-one' }, media_artifact_id: 'b'.repeat(64) },
   jobs: [{ id: 1, stage: 'assess', status: 'done', attempts: 1, revision: 0 }], invocations: [],
 }
 const artifact = 'b'.repeat(64)

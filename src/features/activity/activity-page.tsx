@@ -48,7 +48,7 @@ function groupEvents(events: ActivityEvent[], ownersOf: (event: ActivityEvent) =
   for (const event of events) {
     const { recording, clip } = ownersOf(event)
     if (recording) {
-      const group = groupFor(`scan:${recording.id}`, { kind: 'Recording', title: recording.title, to: recording.to }, event)
+      const group = groupFor(`scan:${recording.id}`, { kind: 'Recording', title: recording.title ?? 'Recording', to: recording.to }, event)
       if (!clip) group.events.push(event)
       else {
         let nested = group.clips.find(item => item.runId === clip.id)

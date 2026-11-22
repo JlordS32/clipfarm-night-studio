@@ -5,7 +5,8 @@ import { runPages } from '../runs'
 import type { ActivityEvent } from './api'
 
 export type Owner = { id: string; title: string; to?: string }
-export type EventOwners = { recording?: Owner; clip?: Owner }
+// A recording's name can be unknown until its page of recordings loads.
+export type EventOwners = { recording?: Omit<Owner, 'title'> & { title?: string }; clip?: Owner }
 
 // Which recording and clip an event belongs to, named from the recordings, clip jobs and clips loaded so far.
 // A clip job's recording comes from its origin; events for jobs not loaded yet fall back to a short job ID.
@@ -30,7 +31,7 @@ export function useActivityOwners() {
     const scanId = (typeof event.data.scan_id === 'string' ? event.data.scan_id : undefined) ?? (runId ? runScan.get(runId) : undefined)
     const eventName = typeof event.data.name === 'string' && event.data.name ? event.data.name : undefined
     return {
-      recording: scanId ? { id: scanId, title: scanTitle.get(scanId) ?? eventName ?? 'Recording', to: `/recordings/${encodeURIComponent(scanId)}` } : undefined,
+      recording: scanId ? { id: scanId, title: scanTitle.get(scanId) ?? eventName, to: `/recordings/${encodeURIComponent(scanId)}` } : undefined,
       clip: runId ? { id: runId, ...(runTitle.get(runId) ?? { title: `Clip job ${runId.slice(0, 8)}`, to: `/runs/${encodeURIComponent(runId)}` }) } : undefined,
     }
   }

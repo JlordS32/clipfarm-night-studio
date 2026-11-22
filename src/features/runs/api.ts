@@ -20,6 +20,7 @@ const run = z.object({
     video_link: z.object({ start_ms: z.number().nullish(), end_ms: z.number().nullish(), url: maybeText }).nullish(),
     origin: z.object({ scan_id: id.optional() }).nullish(),
     capture_context: z.object({ start_ms: z.number(), end_ms: z.number() }).nullish(),
+    media_artifact_id: z.string().regex(/^[a-f0-9]{64}$/).nullish(),
   }),
 })
 const runDetail = run.extend({
