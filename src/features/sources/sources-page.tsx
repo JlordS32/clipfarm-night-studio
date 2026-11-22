@@ -110,15 +110,15 @@ function WatchCard({ watch, session, observedAt, segmentSeconds, edit, editing }
   return (
     <article className="panel grid gap-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div><h2 className="font-medium">{watch.config.creator}</h2><p className="text-sm text-muted">{watch.channel_id} · <span className="capitalize">{watch.provider}</span></p></div>
+        <div><h2 className="font-medium">{watch.config.creator}</h2><p className="text-sm text-muted">{watch.channel_id} · <span>{watch.provider === 'youtube' ? 'YouTube' : sentence(watch.provider)}</span></p></div>
         <button className="action" type="button" onClick={edit} disabled={editing || command.isPending}>Edit watch</button>
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
         <dt className="text-muted">Feed status</dt><dd>{feedStatus(watch)}</dd>
         <dt className="text-muted">Auto-clipping</dt><dd>{watch.candidate_enabled ? 'On' : 'Off'}</dd>
         <dt className="text-muted">Last provider success</dt><dd>{dateLabel(watch.last_success_at)}</dd>
-        <dt className="text-muted">Capture intent</dt><dd className="capitalize">{watch.capture_intent ? 'Requested' : 'Inactive'}{watch.intent_reason && ` · ${label(watch.intent_reason)}`}</dd>
-        <dt className="text-muted">Recorder</dt><dd className="capitalize">{session ? label(session.state) : 'No session'}{session?.reason && ` · ${label(session.reason)}`}</dd>
+        <dt className="text-muted">Capture intent</dt><dd>{watch.capture_intent ? 'Requested' : 'Inactive'}{watch.intent_reason && ` · ${label(watch.intent_reason)}`}</dd>
+        <dt className="text-muted">Recorder</dt><dd>{session ? sentence(session.state) : 'No session'}{session?.reason && ` · ${label(session.reason)}`}</dd>
         {session && <CaptureDetails key={session.id} session={session} observedAt={observedAt} segmentSeconds={segmentSeconds ?? 0} />}
       </dl>
       <div className="flex flex-wrap gap-2">

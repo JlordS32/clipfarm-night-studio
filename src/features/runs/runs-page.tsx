@@ -95,7 +95,7 @@ function RunDetail({ runId }: { runId: string }) {
         {run.jobs.length === 0 && <p className="text-muted">No stages recorded yet.</p>}
         <ol className="divide-y divide-line">
           {run.jobs.map((job) => <li className="grid grid-cols-[1fr_1fr_auto] gap-2 py-2 text-sm" key={job.id}>
-            <span className="capitalize">{job.stage}</span><span className="">{sentence(job.status)}</span><span className="text-muted">Attempts {job.attempts}</span>
+            <span>{sentence(job.stage)}</span><span>{sentence(job.status)}</span><span className="text-muted">Attempts {job.attempts}</span>
           </li>)}
         </ol>
         {run.invocations.length > 0 && <p className="text-sm text-muted">Editorial invocations {run.invocations.map((item) => label(item.state)).join(', ')}</p>}
