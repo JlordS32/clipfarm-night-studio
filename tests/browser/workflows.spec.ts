@@ -201,11 +201,18 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   // Clip jobs: cancel a running job, retry a failed one.
   await navigation.getByRole('link', { name: 'Clip jobs' }).click()
   await expect(page.getByRole('heading', { name: 'Clip jobs' })).toBeVisible()
-  const running = page.getByRole('row', { name: /Fixture creator.*Running/ })
+  const running = page.getByRole('row', { name: /Rodeo night.*Running/ })
+  await expect(running.getByRole('link', { name: 'Rodeo night' })).toHaveAttribute('href', '/runs/fixture-running')
+  await expect(running.getByRole('link', { name: 'Recording' })).toHaveAttribute('href', '/recordings/recording-one')
+  await expect(running.getByRole('link', { name: 'Open source' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=iatsOnNoLiI&t=30')
+  await expect(running.getByText('+8.1 dB audio rise')).toBeVisible()
   await running.getByRole('button', { name: 'Cancel' }).click()
   await expect(page.getByText('Clip job cancelled')).toBeVisible()
   await page.getByRole('tab', { name: /Failed/ }).click()
-  await page.getByRole('row', { name: /Fixture creator.*Failed/ }).getByRole('button', { name: 'Retry' }).click()
+  const failed = page.getByRole('row', { name: /Fixture creator.*Failed/ })
+  await expect(failed.getByRole('link', { name: 'Open source' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=iatsOnNoLiI')
+  await expect(failed.getByText(/audio rise/)).toHaveCount(0)
+  await failed.getByRole('button', { name: 'Retry' }).click()
   await expect(page.getByText('Clip job requeued')).toBeVisible()
 
   // A known range becomes one clip job without a scan.

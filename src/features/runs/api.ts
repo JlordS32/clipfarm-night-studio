@@ -2,6 +2,9 @@ import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 import { postJson, readJson } from '../../shared/api'
 import { statusRefreshMs } from '../../shared/presentation'
+import { recordingFields } from '../../shared/recording-fields'
+
+export { recordingFields }
 
 const jobsPath = '/v1/jobs'
 const accountPath = '/v1/agent/status'
@@ -18,7 +21,7 @@ const run = z.object({
   source_metadata: z.object({
     credit: z.object({ creator: maybeText, original_url: maybeText }).nullish(),
     video_link: z.object({ start_ms: z.number().nullish(), end_ms: z.number().nullish(), url: maybeText }).nullish(),
-    origin: z.object({ scan_id: id.optional() }).nullish(),
+    origin: z.object({ scan_id: id.optional(), candidate_id: z.number().int().positive().nullish() }).nullish(),
     capture_context: z.object({ start_ms: z.number(), end_ms: z.number() }).nullish(),
     media_artifact_id: z.string().regex(/^[a-f0-9]{64}$/).nullish(),
   }),
@@ -81,25 +84,6 @@ const importsPath = '/v1/imports'
 const maxWindowMs = 120_000
 const maxRecordingOffsetMs = 604_800_000
 const millisecondsPerSecond = 1_000
-const youtubeId = /^[A-Za-z0-9_-]{11}$/
-const youtubeHosts = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com'])
-const twitchHosts = new Set(['twitch.tv', 'www.twitch.tv'])
-
-export const recordingFields = z.object({
-  url: z.string().trim().max(2000).refine((value) => {
-    const url = URL.parse(value)
-    if (!url || url.protocol !== 'https:' || url.username || url.password || url.port) return false
-    const host = url.hostname
-    if (youtubeHosts.has(host) && url.pathname === '/watch') {
-      const ids = url.searchParams.getAll('v')
-      return ids.length === 1 && youtubeId.test(ids[0])
-    }
-    return (youtubeHosts.has(host) && /^\/(?:shorts|live)\/[A-Za-z0-9_-]{11}$/.test(url.pathname)) ||
-      (host === 'youtu.be' && youtubeId.test(url.pathname.slice(1))) ||
-      (twitchHosts.has(host) && /^\/videos\/[0-9]{1,30}$/.test(url.pathname))
-  }, 'Use a public YouTube recording or Twitch VOD URL.'),
-  model: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/, 'Enter a configured model identifier.'),
-})
 
 export const importFields = recordingFields.extend({
   start_ms: z.number().int().nonnegative().max(maxRecordingOffsetMs).optional(),

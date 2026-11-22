@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { postJson, readJson } from '../../shared/api'
 
 const clipsPath = '/v1/clips'
-const artifactsPath = '/v1/artifacts'
+export { artifactUrl } from '../../shared/artifact-url'
 const pageSize = 24
 const activeRefreshMs = 5_000
 const revisionId = z.number().int().positive()
@@ -90,10 +90,6 @@ export function clipCardRevision(clip: Clip) {
 
 export function reviewClip(runId: string, revision: number, action: ReviewAction) {
   return postJson(`${clipsPath}/${encodeURIComponent(runId)}/reviews`, review, { expected_revision_id: revision, action })
-}
-
-export function artifactUrl(id: string) {
-  return `${artifactsPath}/${id}`
 }
 
 const captionCue = z.object({ start_ms: z.number().int(), end_ms: z.number().int(), text: z.string() })

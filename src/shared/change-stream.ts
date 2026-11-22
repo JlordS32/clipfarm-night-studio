@@ -10,7 +10,7 @@ type Frame = { id?: string; event?: string; data?: string }
 // Which cached views a change touches. Scan frames carry scan progress and candidate picks; every other kind is a
 // committed activity event (job stage, review, edit, settings, account or deletion).
 function affectedKeys(kind: string): string[] {
-  if (kind === 'scan_updated' || kind === 'scan_candidate_updated') return ['scans', 'quality']
+  if (kind === 'scan_updated' || kind === 'scan_candidate_updated') return ['scans', 'job-recordings', 'quality']
   if (kind === 'settings_updated') return ['settings', 'activity']
   if (kind.startsWith('account')) return ['account', 'runs', 'activity']
   return ['activity', 'runs', 'clips', 'clip-edits', 'clip-card', 'scans', 'storage', 'quality']

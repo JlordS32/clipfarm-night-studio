@@ -11,6 +11,7 @@ const signInCode = 'clipfarmTestCode0123456789abcdef'
 const timestamp = '2026-11-21T00:00:00+00:00'
 const runId = 'sample-run'
 const url = 'https://www.youtube.com/watch?v=iatsOnNoLiI'
+const secondMomentUrl = `${url}&t=30`
 const media = readFileSync(new URL('./fixture.mp4', import.meta.url))
 const still = readFileSync(new URL('./fixture.jpg', import.meta.url))
 let revision = 1
@@ -100,7 +101,12 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
       })),
     })
     case '/v1/jobs': return json(response, [
-      ...Object.entries(jobStates).map(([id, state]) => ({ ...run, id, state, current_revision_id: null })), run,
+      ...Object.entries(jobStates).map(([id, state]) => ({
+        ...run, id, state, current_revision_id: null,
+        source_metadata: id === 'fixture-running' ? {
+          credit: null, origin: { scan_id: scan.id, candidate_id: 2 }, video_link: { url, start_ms: 30000, end_ms: 45000 },
+        } : { ...run.source_metadata, origin: null },
+      })), run,
     ])
     case '/v1/jobs/sample-run': return json(response, run)
     case '/v1/agent/status': return json(response, { state: accountState, reason: accountState === 'ready' ? null : 'usage_limit', active_invocations: 0, editorial_enabled: true })
@@ -117,7 +123,7 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
       return json(response, { ...scan, candidates: [
         { id: 1, start_ms: 1000, end_ms: 10000, anchor_ms: 4000, strength: 12.4, evidence: { summary: 'Audio change' }, preview_url: url,
           state: !picked ? 'available' : waiting ? 'requested' : 'queued', ...attachedRun },
-        { id: 2, start_ms: 30000, end_ms: 45000, anchor_ms: 36000, strength: 8.1, evidence: { summary: 'Loud moment' }, preview_url: url,
+        { id: 2, start_ms: 30000, end_ms: 45000, anchor_ms: 36000, strength: 8.1, evidence: { summary: 'Loud moment' }, preview_url: secondMomentUrl,
           state: 'available', run_id: null, run: null },
       ] })
     }

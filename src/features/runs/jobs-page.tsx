@@ -1,15 +1,18 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
+import { ArrowUpRight } from 'lucide-react'
 import { apiErrorMessage } from '../../shared/api'
 import { QueryError } from '../../shared/feedback'
 import { dateLabel, offset, sentence } from '../../shared/presentation'
 import { useToast } from '../../shared/use-toast'
 import { busyStates, changeRun, loadedRuns, retryStates, runPages, type Run } from './api'
 import { ImportDialog } from './import-dialog'
+import { jobRecording, useJobRecordings } from './job-recordings'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DeleteButton } from '../storage'
+import { strengthLabel, type JobRecording } from '../recordings'
 
 type JobGroup = 'active' | 'waiting' | 'failed' | 'done'
 const groups: { id: JobGroup; label: string; states: string[]; tone: string; empty: string }[] = [
@@ -22,7 +25,7 @@ const groups: { id: JobGroup; label: string; states: string[]; tone: string; emp
 const terminalStates = new Set(['succeeded', 'cancelled', 'failed', 'expired'])
 const groupOf = (state: string) => groups.find(group => group.states.includes(state))
 
-function JobRow({ run }: { run: Run }) {
+function JobRow({ run, scan }: { run: Run; scan?: JobRecording }) {
   const cache = useQueryClient()
   const notify = useToast()
   const command = useMutation({
@@ -36,12 +39,24 @@ function JobRow({ run }: { run: Run }) {
     ]),
   })
   const window = run.source_metadata.video_link
+  const recording = jobRecording(run, scan)
   const link = `/runs/${encodeURIComponent(run.id)}`
   return (
     <TableRow>
-      <TableCell className="max-w-0 w-full">
-        <Link className="block truncate font-medium hover:underline" to={link}>{run.source_metadata.credit?.creator ?? 'Clip job'}</Link>
-        {window && <span className="block text-xs text-muted-foreground">{offset(window.start_ms ?? 0)} to {window.end_ms == null ? 'automatic end' : offset(window.end_ms)}</span>}
+      <TableCell className="max-w-0 w-full px-3 py-3">
+        <Link className="block truncate font-medium hover:underline" to={link} title={recording.title}>{recording.title}</Link>
+        {(window || recording.strength !== undefined) && <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          {window && <span className="tabular-nums">{offset(window.start_ms ?? 0)} to {window.end_ms == null ? 'automatic end' : offset(window.end_ms)}</span>}
+          {recording.strength !== undefined && <span className="tabular-nums" title="Peak audio rise above the recording's rolling baseline">
+            {strengthLabel(recording.strength)} audio rise
+          </span>}
+        </div>}
+        {(recording.scanId || recording.source) && <div className="flex flex-wrap gap-x-3 text-xs">
+          {recording.scanId && <Link className="py-1 text-muted-foreground underline-offset-4 hover:text-ink hover:underline"
+            to={`/recordings/${encodeURIComponent(recording.scanId)}`}>Recording</Link>}
+          {recording.source && <a className="inline-flex items-center gap-1 py-1 text-muted-foreground underline-offset-4 hover:text-ink hover:underline"
+            href={recording.source} target="_blank" rel="noreferrer">Open source <ArrowUpRight className="size-3" aria-hidden="true" /></a>}
+        </div>}
       </TableCell>
       <TableCell className="whitespace-nowrap">
         <span className="inline-flex items-center gap-2"><i className="status-dot" data-tone={groupOf(run.state)?.tone} aria-hidden="true" />{sentence(run.state)}</span>
@@ -67,6 +82,7 @@ export function JobsPage() {
   const runs = loadedRuns(query.data?.pages)
   const counts = Object.fromEntries(groups.map(group => [group.id, runs.filter(run => group.states.includes(run.state)).length]))
   const visible = runs.filter(run => selected.states.includes(run.state))
+  const recordings = useJobRecordings(visible)
   return (
     <section className="grid min-w-0 gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -76,7 +92,7 @@ export function JobsPage() {
         </div>
         <ImportDialog />
       </div>
-      <Tabs className="min-w-0 overflow-x-auto" value={selected.id} onValueChange={(value) => setParams(value === 'active' ? {} : { show: value }, { replace: true })}>
+      <Tabs className="min-w-0 max-sm:overflow-x-auto max-sm:py-1" value={selected.id} onValueChange={(value) => setParams(value === 'active' ? {} : { show: value }, { replace: true })}>
         <TabsList aria-label="Job status">
           {groups.map(group => <TabsTrigger key={group.id} value={group.id}>{group.label}{query.data && <span className="ml-1.5 text-muted-foreground tabular-nums">{counts[group.id]}</span>}</TabsTrigger>)}
         </TabsList>
@@ -87,9 +103,12 @@ export function JobsPage() {
       {visible.length > 0 && <div className="min-w-0 rounded-lg border border-line bg-panel">
         <Table>
           <TableHeader><TableRow>
-            <TableHead>Source</TableHead><TableHead>Status</TableHead><TableHead className="hidden sm:table-cell">Created</TableHead><TableHead className="text-right">Actions</TableHead>
+            <TableHead className="px-3">Source</TableHead><TableHead>Status</TableHead><TableHead className="hidden sm:table-cell">Created</TableHead><TableHead className="text-right">Actions</TableHead>
           </TableRow></TableHeader>
-          <TableBody>{visible.map(run => <JobRow key={run.id} run={run} />)}</TableBody>
+          <TableBody>{visible.map(run => {
+            const scanId = run.source_metadata.origin?.scan_id
+            return <JobRow key={run.id} run={run} scan={scanId ? recordings.get(scanId) : undefined} />
+          })}</TableBody>
         </Table>
       </div>}
       {query.hasNextPage && <Button variant="outline" className="justify-self-start" type="button" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>

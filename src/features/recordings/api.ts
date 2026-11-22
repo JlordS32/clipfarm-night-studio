@@ -2,11 +2,12 @@ import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 import { postJson, readJson } from '../../shared/api'
 import { statusRefreshMs } from '../../shared/presentation'
-import { recordingFields } from '../runs'
+import { recordingFields } from '../../shared/recording-fields'
 
 const scansPath = '/v1/scans'
 const pageSize = 25
 const recentCount = 5
+const jobRecordingRefreshMs = 60_000
 export const maximumNameLength = 120
 const identifier = z.string().min(1)
 const time = z.number().int().nonnegative()
@@ -32,6 +33,9 @@ const scanDetail = scan.extend({
   webcam_box_origin: z.enum(['detected', 'owner']).nullish(),
   webcam_preview_artifact_id: maybeText,
 })
+const jobRecording = scan.pick({ id: true, name: true, creator: true, url: true }).extend({
+  candidates: z.array(candidate.pick({ id: true, preview_url: true, run_id: true, strength: true })),
+})
 const pickResult = z.object({
   candidate_id: z.number(), status: z.string(), reason: maybeText, run_id: identifier.optional(),
 })
@@ -44,6 +48,7 @@ export const scanFields = recordingFields.extend({
 export type Candidate = z.infer<typeof candidate>
 export type WebcamBox = z.infer<typeof webcamBox>
 export type ScanDetail = z.infer<typeof scanDetail>
+export type JobRecording = z.infer<typeof jobRecording>
 export type PickResult = z.infer<typeof pickResult>
 export type ScanSummary = z.infer<typeof scanSummary>
 export const maximumPicks = 50
@@ -77,6 +82,16 @@ export function scanQuery(id: string) {
     refetchInterval: ({ state }) => !state.data || activeScanStates.has(state.data.state) ||
       state.data.candidates.some((item) => item.state === 'requested' || (item.run && observingRunStates.has(item.run.state)))
       ? statusRefreshMs : false,
+  })
+}
+
+export function jobRecordingQuery(id: string) {
+  return queryOptions({
+    queryKey: ['job-recordings', id],
+    queryFn: ({ signal }) => readJson(scanUrl(id), jobRecording, signal),
+    staleTime: jobRecordingRefreshMs,
+    refetchInterval: jobRecordingRefreshMs,
+    meta: { silentErrors: true },
   })
 }
 
