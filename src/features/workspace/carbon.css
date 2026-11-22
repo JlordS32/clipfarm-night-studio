@@ -153,3 +153,8 @@ input[type=checkbox] {accent-color:var(--color-accent)}
 .select-list li[aria-selected=true] {color:var(--color-accent)}
 .select-trigger[aria-expanded=true] {border-color:var(--color-accent)}
 @media(max-width:1000px){.workspace-sidebar nav a[aria-current=page] {box-shadow:inset 0 -2px 0 var(--color-accent)}}
+
+/* The link field is borderless inside the composer, so focus shows on the composer's edge instead of a ring around the text. */
+.composer-entry input:focus-visible {outline:none}
+.scan-composer {transition:border-color .15s cubic-bezier(.22,1,.36,1)}
+.scan-composer:has(.composer-entry input:focus-visible) {border-color:var(--color-accent)}
