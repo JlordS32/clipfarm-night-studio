@@ -1,4 +1,6 @@
 import { useRef } from 'react'
+import type { MediaPlayerInstance } from '@vidstack/react'
+import { VideoPlayer } from '../../shared/media-player'
 import { artifactUrl } from './api'
 import { Slider } from '@/components/ui/slider'
 
@@ -20,22 +22,23 @@ function windowTime(ms: number) {
 export function TrimEditor({ sourceId, duration, range, setRange }: {
   sourceId?: string | null; duration: number; range: Range; setRange: (range: Range) => void
 }) {
-  const video = useRef<HTMLVideoElement>(null)
+  const player = useRef<MediaPlayerInstance>(null)
   const seek = (ms: number) => {
-    if (video.current) video.current.currentTime = ms / millisecondsPerSecond
+    if (player.current) player.current.currentTime = ms / millisecondsPerSecond
   }
   const [start, end] = range
 
   return (
     <div className="grid gap-3">
       {sourceId
-        ? <video ref={video} className="aspect-video w-full rounded-md bg-black object-contain" src={artifactUrl(sourceId)}
-            aria-label="Source preview" controls muted playsInline preload="metadata"
-            onLoadedMetadata={() => seek(start)}
-            onTimeUpdate={(event) => {
-              const now = event.currentTarget.currentTime * millisecondsPerSecond
-              if (now >= end || now < start - stepMs) seek(start)
-            }} />
+        ? <div data-testid="source-preview" data-source={artifactUrl(sourceId)}>
+            <VideoPlayer playerRef={player} className="w-full" source={{ file: artifactUrl(sourceId) }} title="Source preview" muted
+              onReady={() => seek(start)}
+              onTime={(seconds) => {
+                const now = seconds * millisecondsPerSecond
+                if (now >= end || now < start - stepMs) seek(start)
+              }} />
+          </div>
         : <p className="rounded-md border border-dashed border-line p-4 text-sm text-muted-foreground">The source preview is unavailable, but trimming still works.</p>}
       <Slider min={0} max={duration} step={stepMs} minStepsBetweenThumbs={minimumLengthMs / stepMs} value={range}
         thumbLabels={['Clip start', 'Clip end']}

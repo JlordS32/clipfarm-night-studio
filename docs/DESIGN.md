@@ -32,6 +32,7 @@ The interface is built from [shadcn/ui](https://ui.shadcn.com) components (new-y
 | Overlays | `Dialog`, `Command` (workspace search), `Tooltip` |
 | Status | `Badge` (scan state), `Progress` (scan coverage), Sonner toasts |
 | Disclosure | `Collapsible` (technical checks, watch tuning) |
+| Video | `VideoPlayer` (`src/shared/media-player.tsx`): [Vidstack](https://vidstack.io) with its default video layout, themed by `.media-carbon` (lime progress and focus, graphite menus and tooltips, DM Sans, 8px radius). It plays clip renders (9:16), the trim editor's source preview and YouTube moments bounded to the moment; Twitch VODs keep Twitch's embed because Vidstack has no Twitch provider. Clip-card thumbnails stay as muted native previews. |
 
 Carbon-specific pieces stay custom because shadcn has no equivalent: the moment timeline, player, clip posters, recording figures, moments list, clip rows, activity feed and scan composer.
 

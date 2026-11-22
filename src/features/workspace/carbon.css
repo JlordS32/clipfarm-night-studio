@@ -170,3 +170,20 @@
 .event-filter {display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid var(--color-line);border-radius:999px;font-size:13px;color:var(--color-ink);transition:border-color .15s cubic-bezier(.22,1,.36,1),background-color .15s cubic-bezier(.22,1,.36,1)}
 .event-filter:hover {border-color:var(--color-line-hover)}
 .event-filter[aria-pressed=true] {border-color:var(--event);background:color-mix(in srgb,var(--event) 14%,transparent)}
+
+/* Vidstack in Carbon: lime progress and focus, graphite menus and tooltips, DM Sans, the 8px media radius. */
+.media-carbon {
+  --media-brand: var(--color-primary);
+  --media-focus-ring-color: var(--color-ring);
+  --media-font-family: var(--font-sans);
+  --video-border-radius: 8px;
+  --video-bg: #000;
+  --video-border: 1px solid var(--color-line);
+  --media-menu-bg: var(--color-popover);
+  --media-menu-border: 1px solid var(--color-line-hover);
+  --media-tooltip-bg-color: var(--color-popover);
+  --media-tooltip-border: 1px solid var(--color-line-hover);
+  --media-slider-track-bg: rgb(255 255 255 / 0.18);
+  --media-slider-track-progress-bg: rgb(255 255 255 / 0.32);
+  --media-slider-thumb-bg: var(--color-primary);
+}

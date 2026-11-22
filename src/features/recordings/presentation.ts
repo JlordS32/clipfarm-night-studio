@@ -44,6 +44,12 @@ export function strengthLabel(decibels: number) {
 const millisecondsPerSecond = 1_000
 
 // Embedded players play the moment in place. YouTube honours both bounds; Twitch only a start.
+// The YouTube video ID of a recording link, for players that take an ID rather than an embed URL.
+export function youtubeVideoId(recordingUrl: string) {
+  const url = URL.parse(recordingUrl)
+  return url?.hostname === 'www.youtube.com' ? url.searchParams.get('v') ?? undefined : undefined
+}
+
 export function embedUrl(recordingUrl: string, startMs: number, endMs: number) {
   const url = URL.parse(recordingUrl)
   if (!url) return undefined

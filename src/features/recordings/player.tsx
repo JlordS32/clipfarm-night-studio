@@ -1,7 +1,8 @@
 import { Link } from 'react-router'
 import { externalUrl, offset } from '../../shared/presentation'
 import type { Candidate } from './api'
-import { embedUrl, production, strengthLabel } from './presentation'
+import { VideoPlayer } from '../../shared/media-player'
+import { embedUrl, production, strengthLabel, youtubeVideoId } from './presentation'
 
 export function MomentPlayer({ recordingUrl, moment }: { recordingUrl: string; moment: Candidate | undefined }) {
   if (!moment) {
@@ -9,14 +10,21 @@ export function MomentPlayer({ recordingUrl, moment }: { recordingUrl: string; m
       Moments play here once the scan finds them.
     </div>
   }
-  const source = embedUrl(recordingUrl, moment.start_ms, moment.end_ms)
+  const youtube = youtubeVideoId(recordingUrl)
+  const source = youtube ? undefined : embedUrl(recordingUrl, moment.start_ms, moment.end_ms)
+  const millisecondsPerSecond = 1000
   const external = externalUrl(moment.preview_url)
   const status = production(moment)
   const title = `${offset(moment.start_ms)} to ${offset(moment.end_ms)}`
 
   return (
     <figure className="overflow-hidden rounded-lg border border-line bg-panel">
-      {source
+      {youtube
+        ? <div data-testid="moment-player" data-youtube={youtube} data-start={Math.floor(moment.start_ms / millisecondsPerSecond)} data-end={Math.ceil(moment.end_ms / millisecondsPerSecond)}>
+            <VideoPlayer key={moment.id} className="w-full" source={{ youtube }} title={`Moment ${title}`} autoPlay
+              clipStartTime={Math.floor(moment.start_ms / millisecondsPerSecond)} clipEndTime={Math.ceil(moment.end_ms / millisecondsPerSecond)} />
+          </div>
+        : source
         ? <iframe key={moment.id} className="aspect-video w-full bg-black" src={source} title={`Moment ${title}`}
           allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
         : <p className="grid aspect-video place-items-center p-6 text-sm text-muted-foreground">This recording cannot be embedded.</p>}

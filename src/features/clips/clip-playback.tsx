@@ -7,6 +7,7 @@ import { CommandError, FieldError, QueryError } from '../../shared/feedback'
 import { dateLabel, externalUrl, label, sentence } from '../../shared/presentation'
 import { Select } from '../../shared/select'
 import { isTyping } from '../../shared/keyboard'
+import { VideoPlayer } from '../../shared/media-player'
 import { useToast } from '../../shared/use-toast'
 import { runQuery } from '../runs'
 import { DeleteButton } from '../storage'
@@ -286,9 +287,9 @@ function ClipVideo({ id, onReady }: { id: string; onReady: (ready: boolean) => v
   const [format, setFormat] = useState<'video' | 'image' | 'unavailable'>('video')
   const [attempt, setAttempt] = useState(0)
   return (
-    <figure className="grid min-h-64 place-content-center rounded-lg border border-line bg-panel p-4">
-      {format === 'video' && <video key={attempt} className="max-h-[65dvh] max-w-full" aria-label="Opened clip render" src={artifactUrl(id)} controls playsInline preload="metadata"
-        onLoadedMetadata={() => onReady(true)} onError={() => { setFormat('image'); onReady(false) }} />}
+    <figure className="grid min-h-64 place-items-center rounded-lg border border-line bg-panel p-4">
+      {format === 'video' && <VideoPlayer key={attempt} className="w-[min(100%,calc(65dvh*9/16))]" aspectRatio="9/16" source={{ file: artifactUrl(id) }}
+        title="Opened clip render" onReady={() => onReady(true)} onFailed={() => { setFormat('image'); onReady(false) }} />}
       {format === 'image' && <img className="max-h-[65dvh] max-w-full object-contain" src={artifactUrl(id)} alt="Opened still frame"
         onError={() => setFormat('unavailable')} />}
       {format === 'unavailable' && <figcaption className="mt-3 text-center text-sm" role="alert">
