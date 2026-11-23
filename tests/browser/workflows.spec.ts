@@ -588,3 +588,40 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
   await context.close()
 })
+
+test('owner designs a custom layout and makes it the workspace default', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 1440, height: 1000 } })
+  try {
+    const page = await context.newPage()
+    await page.goto('/settings/clip-production/clip-layout')
+    await page.getByRole('link', { name: 'Design your own layouts' }).click()
+    await expect(page.getByRole('heading', { name: 'Layouts' })).toBeVisible()
+    await expect(page.getByText('No custom layouts yet.', { exact: false })).toBeVisible()
+    await page.getByRole('link', { name: 'New layout' }).click()
+
+    await page.getByRole('button', { name: 'Camera in a corner' }).click()
+    await page.getByLabel('Layout name').fill('Corner cam')
+    const webcam = page.getByRole('button', { name: 'Panel 2: webcam' })
+    await webcam.click()
+    await expect(page.getByRole('heading', { name: 'Panel 2 of 2' })).toBeVisible()
+    const top = page.getByLabel('Top')
+    await expect(top).toHaveValue('1140')
+    await webcam.press('ArrowUp')
+    await expect(top).toHaveValue('1138')
+    await page.getByRole('button', { name: 'Save layout' }).click()
+    await expect(page).toHaveURL(/\/layouts\/11111111-1111-4111-8111-000000000001$/)
+
+    await page.getByRole('button', { name: 'Render exact preview' }).click()
+    await expect(page.getByRole('img', { name: 'Rendered layout preview' })).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    await page.goto('/layouts')
+    await expect(page.getByRole('list', { name: 'Custom layouts' })).toContainText('Corner cam')
+    await page.goto('/settings/clip-production/clip-layout')
+    await page.getByRole('combobox', { name: 'Default clip layout' }).click()
+    await page.getByRole('option', { name: 'Custom · Corner cam' }).click()
+    await expect(page.getByRole('combobox', { name: 'Default clip layout' })).toContainText('Custom · Corner cam')
+  } finally {
+    await context.close()
+  }
+})

@@ -13,6 +13,7 @@ import { BackendBanner, ProcessBanner } from './features/processes'
 import { PageErrorBoundary } from './shared/error-boundary'
 import { Button } from '@/components/ui/button'
 import { SettingsPage } from './features/settings'
+import { LayoutEditorPage, LayoutsPage } from './features/layouts'
 import { StreamerPage, StreamersPage } from './features/streamers'
 import { ActivityPage, EventToasts } from './features/activity'
 import { Toaster } from '@/components/ui/sonner'
@@ -49,6 +50,9 @@ function Workspace() {
           <Route path="streamers/:profileId" element={<StreamerPage />} />
           <Route path="runs/:runId" element={<RunDetailPage />} />
           <Route path="settings/*" element={<SettingsPage />} />
+          <Route path="layouts" element={<LayoutsPage />} />
+          <Route path="layouts/new" element={<LayoutEditorPage />} />
+          <Route path="layouts/:layoutId" element={<LayoutEditorPage />} />
           <Route path="*" element={<section className="grid max-w-xl gap-3">
             <h1 className="text-3xl font-medium">Page not found</h1>
             <p className="text-muted-foreground">There is no page at this address. It may have moved, or the link is incomplete.</p>

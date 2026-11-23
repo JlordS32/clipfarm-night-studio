@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, NavLink, useLocation, useParams } from 'react-router'
 import { QueryError } from '../../shared/feedback'
 import { apiErrorMessage } from '../../shared/api'
-import { layoutFallbackHint, layoutOptions } from '../../shared/clip-layout'
+import { layoutFallbackHint } from '../../shared/clip-layout'
+import { useLayoutOptions } from '../layouts'
 import { useToast } from '../../shared/use-toast'
 import { operationalFields, saveSettings, settingsQuery, type OperationalSettings, type Settings } from './api'
 import { modelOptions } from './models'
@@ -161,6 +162,7 @@ const fieldNames: Record<FieldName, string> = {
 }
 
 function SettingsForm({ current, section }: { current: OperationalSettings; section: SectionId }) {
+  const layoutOptions = useLayoutOptions()
   const cache = useQueryClient()
   const notify = useToast()
   const save = useMutation({
@@ -251,6 +253,7 @@ function SettingsForm({ current, section }: { current: OperationalSettings; sect
               disabled={current.default_clip_layout === undefined || states.default_clip_layout === 'saving'} options={layoutOptions}
               onChange={(value) => flush('default_clip_layout', value)} className="mt-0" />
           </SettingRow>
+          <p className="text-sm text-muted-foreground">Want the camera somewhere else, or the minimap in a corner? <Link className="font-medium text-ink underline-offset-4 hover:underline" to="/layouts">Design your own layouts</Link>.</p>
       </SettingsSection>}
       {section === 'clip-production/worker-limits' && <SettingsSection id={section} description="Control how many clips can be prepared and rendered at once.">
           {productionLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={drafts[limit.name] ?? current[limit.name]}
