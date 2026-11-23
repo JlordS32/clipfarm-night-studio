@@ -21,6 +21,7 @@ const clip = z.object({
   disposition: z.string().nullable(),
   current_revision_id: revisionId,
   approved_revision_id: revisionId.nullable(),
+  profile_id: z.string().min(1).nullish(),
   artifact_id: artifactId.nullish(),
   technical: z.object({ duration_ms: z.number().positive().optional().catch(undefined) }).nullish().catch(undefined),
   created_at: z.iso.datetime({ offset: true }),
@@ -55,19 +56,24 @@ export type ClipDetail = z.infer<typeof clipDetail>
 export type ReviewAction = 'approve' | 'reject' | 'changes_requested'
 export const clipCompleteState = 'succeeded'
 
-export const clipPages = infiniteQueryOptions({
-  queryKey: ['clips', 'list'],
-  initialPageParam: null as number | null,
-  queryFn: ({ pageParam, signal }) => {
-    const params = new URLSearchParams({ limit: String(pageSize) })
-    if (pageParam !== null) params.set('before', String(pageParam))
-    return readJson(`${clipsPath}?${params}`, clipList, signal)
-  },
-  getNextPageParam: (lastPage) => lastPage.length === pageSize
-    ? lastPage.at(-1)?.current_revision_id
-    : undefined,
-  refetchInterval: activeRefreshMs,
-})
+export function clipListQuery(profileId?: string | null) {
+  return infiniteQueryOptions({
+    queryKey: ['clips', 'list', profileId ?? ''],
+    initialPageParam: null as number | null,
+    queryFn: ({ pageParam, signal }) => {
+      const params = new URLSearchParams({ limit: String(pageSize) })
+      if (pageParam !== null) params.set('before', String(pageParam))
+      if (profileId) params.set('profile_id', profileId)
+      return readJson(`${clipsPath}?${params}`, clipList, signal)
+    },
+    getNextPageParam: (lastPage) => lastPage.length === pageSize
+      ? lastPage.at(-1)?.current_revision_id
+      : undefined,
+    refetchInterval: activeRefreshMs,
+  })
+}
+
+export const clipPages = clipListQuery()
 
 export function clipQuery(runId: string) {
   return queryOptions({

@@ -7,24 +7,32 @@ const minimumTokenLength = 32
 const identifier = '[a-zA-Z0-9_-]+'
 const route = (path: string) => new RegExp(`^${path}$`)
 const reads = [
-  route('/v1/(?:clips|jobs|events|events/stream|scans|watches|settings|processes|storage|quality|agent/status|live/status)'),
-  route(`/v1/(?:clips|jobs|scans)/${identifier}`),
+  route('/v1/(?:clips|jobs|events|events/stream|scans|watches|streamers|settings|processes|storage|quality|agent/status|live/status)'),
+  route(`/v1/(?:clips|jobs|scans|streamers)/${identifier}`),
   route(`/v1/clips/${identifier}/edits`),
   route('/v1/artifacts/[a-f0-9]{64}'),
   route('/health/(?:live|ready)'),
 ]
 const commands = [
   route('/v1/(?:imports|scans|watches|settings|operations/resume-account)'),
+  route('/v1/streamers/merge'),
+  route(`/v1/streamers/${identifier}`),
+  route(`/v1/streamers/${identifier}/(?:channels|avatar)`),
   route(`/v1/clips/${identifier}/(?:reviews|edits)`),
   route(`/v1/jobs/${identifier}/(?:retry|cancel)`),
-  route(`/v1/scans/${identifier}/(?:picks|cancel|name|webcam|layout)`),
+  route(`/v1/scans/${identifier}/(?:picks|cancel|name|webcam|layout|streamer)`),
   route(`/v1/watches/${identifier}/state`),
 ]
-const deletions = [route(`/v1/(?:clips|jobs|scans)/${identifier}`)]
+const deletions = [
+  route(`/v1/(?:clips|jobs|scans)/${identifier}`),
+  route(`/v1/streamers/${identifier}/channels/${identifier}`),
+]
 const forwardedHeaders = ['content-type', 'content-length', 'range', 'if-range', 'idempotency-key', 'last-event-id']
 const returnedHeaders = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'content-disposition', 'x-accel-buffering']
 // Idle socket limit; the change stream stays inside it with a heartbeat about every 15 seconds.
 const upstreamTimeoutMs = 30_000
+const channelLookupTimeoutMs = 105_000
+const channelLookupPath = route(`/v1/streamers/${identifier}/channels`)
 
 export function gateway({
   port, token, upstream = backendOrigin, allowCommands = true,
@@ -79,7 +87,7 @@ export function gateway({
     const upstreamRequest = connect(new URL(rawPath, upstream), {
       method: request.method,
       headers,
-      timeout: upstreamTimeoutMs,
+      timeout: channelLookupPath.test(path) ? channelLookupTimeoutMs : upstreamTimeoutMs,
     }, (upstreamResponse) => {
       for (const name of returnedHeaders) {
         const value = upstreamResponse.headers[name]

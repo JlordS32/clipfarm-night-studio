@@ -15,7 +15,8 @@ const time = z.number().int().nonnegative()
 const maybeText = z.string().nullish()
 const scan = z.object({
   id: identifier, url: z.string(), model: z.string(), name: maybeText, state: z.string(), reason: maybeText,
-  creator: maybeText, duration_ms: time.nullish(), scanned_through_ms: time, scan_end_ms: time.nullable(), created_at: z.string(),
+  creator: maybeText, profile_id: identifier.nullish(), duration_ms: time.nullish(), scanned_through_ms: time,
+  scan_end_ms: time.nullable(), created_at: z.string(),
 })
 const scanSummary = scan.extend({ candidate_count: z.number() })
 const candidate = z.object({
@@ -57,9 +58,10 @@ export const maximumPicks = 50
 export const activeScanStates = new Set(['queued', 'scanning'])
 const observingRunStates = new Set(['queued', 'running', 'waiting_quota', 'auth_required', 'blocked'])
 
-function listScans(limit: number, before: string | null, signal: AbortSignal) {
+function listScans(limit: number, before: string | null, signal: AbortSignal, profileId?: string | null) {
   const params = new URLSearchParams({ limit: String(limit) })
   if (before) params.set('before', before)
+  if (profileId) params.set('profile_id', profileId)
   return readJson(`${scansPath}?${params}`, z.array(scanSummary), signal)
 }
 
@@ -69,13 +71,17 @@ export const recentScansQuery = queryOptions({
   refetchInterval: statusRefreshMs,
 })
 
-export const scanPages = infiniteQueryOptions({
-  queryKey: ['scans', 'pages'],
-  initialPageParam: null as string | null,
-  queryFn: ({ pageParam, signal }) => listScans(pageSize, pageParam, signal),
-  getNextPageParam: (page) => page.length === pageSize ? page.at(-1)?.created_at : undefined,
-  refetchInterval: statusRefreshMs,
-})
+export function scanListQuery(profileId?: string | null) {
+  return infiniteQueryOptions({
+    queryKey: ['scans', 'pages', profileId ?? ''],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }) => listScans(pageSize, pageParam, signal, profileId),
+    getNextPageParam: (page) => page.length === pageSize ? page.at(-1)?.created_at : undefined,
+    refetchInterval: statusRefreshMs,
+  })
+}
+
+export const scanPages = scanListQuery()
 
 export function scanQuery(id: string) {
   return queryOptions({

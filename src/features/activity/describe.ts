@@ -61,6 +61,14 @@ export function describe(event: ActivityEvent): Entry {
     case 'storage_cleaned': return { text: 'Unused files cleaned up', to: '/settings' }
     case 'account_state': return { text: `Editorial account ${label(text(data.state))}` }
     case 'account_resumed': return { text: 'Editorial account resumed' }
+    case 'streamer_updated': {
+      const profile = text(data.profile_id)
+      return { text: 'Streamer profile updated', to: profile ? `/streamers/${encodeURIComponent(profile)}` : '/streamers' }
+    }
+    case 'streamer_merged': {
+      const profile = text(data.profile_id)
+      return { text: 'Streamer profiles merged', to: profile ? `/streamers/${encodeURIComponent(profile)}` : '/streamers' }
+    }
     default: return { text: label(event.kind).replace(/^./, (first) => first.toUpperCase()), to: run }
   }
 }

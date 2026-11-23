@@ -4,6 +4,7 @@ export const destinations = [
   { path: '/clips', label: 'Clips', symbol: 'M4 6h16v14H4z M4 11h16 M8 6l3 5m3-5 3 5' },
   { path: '/jobs', label: 'Clip jobs', symbol: 'M4 6h16 M4 12h16 M4 18h10' },
   { path: '/activity', label: 'Activity', symbol: 'M3 12h4l3-8 4 16 3-8h4' },
+  { path: '/streamers', label: 'Streamers', symbol: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75' },
   { path: '/settings', label: 'Settings', symbol: 'M3 7h18M3 17h18M9 4v6m7 4v6' },
 ] as const
 export const quickAccessLimit = 2

@@ -30,6 +30,7 @@ const artifact = 'b'.repeat(64)
 const stillArtifact = 'c'.repeat(64)
 const scan = {
   id: 'recording-one', state: 'partial', url, model: 'fixture-model', creator: 'Fixture recording', name: null as string | null,
+  profile_id: 'streamer-one' as string | null,
   created_at: timestamp, duration_ms: 120000,
   reason: 'coverage_gaps', scanned_through_ms: 60000, scan_end_ms: 90000, candidate_count: 2,
   coverage: [[0, 60000]], gaps: [{ start_ms: 60000, end_ms: 90000, reason: 'source_unavailable' }],
@@ -51,6 +52,16 @@ let watch = {
     candidate_enabled: true, allowed_categories: [], online_poll_seconds: 60, offline_confirmations: 2,
     transition_grace_seconds: 120, stale_after_seconds: 180 },
 }
+const streamer = {
+  id: 'streamer-one', name: 'Fixture creator', notes: null as string | null, provider: 'youtube', channel_id: '@fixture',
+  avatar_url: null as string | null, has_custom_avatar: false,
+  recording_count: 1, clip_count: 1, watch_count: 1, created_at: timestamp, updated_at: timestamp,
+}
+let nextChannel = 1
+const streamerChannels = [{
+  id: 'channel-one', provider: 'youtube', channel_id: '@fixture',
+  url: 'https://www.youtube.com/@fixture',
+}]
 let extraWatch: typeof watch | undefined
 let operational = {
   default_clip_layout: 'auto',
@@ -130,6 +141,14 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
       ] })
     }
     case '/v1/watches': return json(response, extraWatch ? [watch, extraWatch] : [watch])
+    case '/v1/streamers': return json(response, [{ ...streamer, channel_count: streamerChannels.length }])
+    case '/v1/streamers/streamer-one': return json(response, {
+      ...streamer,
+      channel_count: streamerChannels.length,
+      channels: streamerChannels,
+      watches: [{ id: watch.id, provider: watch.provider, channel_id: watch.channel_id, enabled: watch.enabled, candidate_enabled: watch.candidate_enabled }],
+      recordings: [{ id: scan.id, url: scan.url, name: scan.name, creator: scan.creator, state: scan.state, created_at: scan.created_at }],
+    })
     case '/v1/settings': return json(response, { operational, environment })
     case '/v1/storage': return json(response, { used_bytes: 1288490189, limit_bytes: 5368709120, available_bytes: 4080218931 })
     case '/v1/quality': return json(response, {
@@ -165,6 +184,11 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
 }
 
 function deletes(path: string, response: ServerResponse) {
+  const channel = streamerChannels.findIndex((item) => path === `/v1/streamers/streamer-one/channels/${item.id}`)
+  if (channel >= 0) {
+    streamerChannels.splice(channel, 1)
+    return json(response, streamer)
+  }
   const removed = { deleted: true, reclaimed_bytes: 12582912, reclaimed_artifacts: 1, deferred_artifacts: 0 }
   switch (path) {
     case '/v1/clips/fixture-still':
@@ -236,6 +260,9 @@ async function writes(path: string, request: IncomingMessage, response: ServerRe
     case '/v1/scans/recording-one/layout':
       scan.clip_layout = input.layout
       return json(response, { id: scan.id, clip_layout: scan.clip_layout })
+    case '/v1/scans/recording-one/streamer':
+      scan.profile_id = typeof input.profile_id === 'string' ? input.profile_id : null
+      return json(response, { ...scan })
     case '/v1/scans/recording-one/picks':
       if (!input.candidate_ids.includes(1) || !input.candidate_ids.includes(2)) return json(response, {}, 422)
       picked = true
@@ -245,6 +272,24 @@ async function writes(path: string, request: IncomingMessage, response: ServerRe
       else if (input.scope === 'candidates') watch = { ...watch, candidate_enabled: input.enabled, config: { ...watch.config, candidate_enabled: input.enabled } }
       else return json(response, {}, 422)
       return json(response, watch)
+    case '/v1/streamers/streamer-one':
+      if (typeof input.name === 'string') streamer.name = input.name
+      if ('notes' in input) streamer.notes = input.notes ? String(input.notes) : null
+      return json(response, streamer)
+    case '/v1/streamers/streamer-one/channels': {
+      if (typeof input.url !== 'string') return json(response, {}, 422)
+      const url = new URL(input.url)
+      const provider = url.hostname.endsWith('twitch.tv') ? 'twitch' : 'youtube'
+      const entry = { id: `channel-${nextChannel++}`, provider, channel_id: url.pathname.slice(1), url: url.href }
+      const replaced = streamerChannels.findIndex((channel) => channel.id === input.replace_id)
+      if (replaced === -1) streamerChannels.push(entry)
+      else streamerChannels.splice(replaced, 1, entry)
+      return json(response, streamer)
+    }
+    case '/v1/streamers/streamer-one/avatar':
+      streamer.avatar_url = typeof input.avatar === 'string' ? input.avatar : null
+      streamer.has_custom_avatar = streamer.avatar_url !== null
+      return json(response, streamer)
     case '/v1/watches':
       if (input.channel_id === watch.channel_id) watch = { ...watch, config: input }
       else extraWatch = { ...watch, id: 'watch-two', channel_id: input.channel_id, config: input, enabled: input.enabled, candidate_enabled: input.candidate_enabled }

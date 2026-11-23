@@ -4,7 +4,8 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Search } from 'lucide-react'
 import { QueryError } from '../../shared/feedback'
 import { isTyping } from '../../shared/keyboard'
-import { clipPages, clipQuery, type Clip } from './api'
+import { clipListQuery, clipQuery, type Clip } from './api'
+import { ProfileFilter, useProfileFilter } from '../streamers'
 import { ClipCard } from './clip-card'
 import { ClipReview } from './clip-playback'
 import { clipLink, loadedClips, reviewGroup } from './presentation'
@@ -46,7 +47,9 @@ function isTab(value: string | null): value is Tab {
 
 export function ClipsPage() {
   const cache = useQueryClient()
-  const query = useInfiniteQuery(clipPages)
+  const profileId = useProfileFilter()
+  const listQuery = clipListQuery(profileId)
+  const query = useInfiniteQuery(listQuery)
   const [params, setParams] = useSearchParams()
   const location = useLocation()
   const navigate = useNavigate()
@@ -92,7 +95,7 @@ export function ClipsPage() {
 
   function removed(runId: string) {
     cache.removeQueries({ queryKey: clipQuery(runId).queryKey, exact: true })
-    cache.setQueryData(clipPages.queryKey, (data) => data && {
+    cache.setQueryData(listQuery.queryKey, (data) => data && {
       ...data, pages: data.pages.map(page => page.filter(clip => clip.run_id !== runId)),
     })
     advanceWithinTab()
@@ -130,6 +133,7 @@ export function ClipsPage() {
             {item.label} <span className="ml-1.5 tabular-nums text-muted-foreground">{counts[item.id]}</span>
           </button>)}
         </nav>
+        <ProfileFilter />
         {clips.length > 0 && <div className="relative w-full sm:w-64">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input className="h-9 pl-9" type="search" aria-label="Find a clip" placeholder="Search clips"

@@ -12,6 +12,7 @@ import { BackendBanner, ProcessBanner } from './features/processes'
 import { PageErrorBoundary } from './shared/error-boundary'
 import { Button } from '@/components/ui/button'
 import { SettingsPage } from './features/settings'
+import { StreamerPage, StreamersPage } from './features/streamers'
 import { ActivityPage, EventToasts } from './features/activity'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -42,6 +43,8 @@ function Workspace() {
           <Route path="jobs" element={<JobsPage />} />
           <Route path="runs" element={<Navigate to="/jobs" replace />} />
           <Route path="activity" element={<ActivityPage />} />
+          <Route path="streamers" element={<StreamersPage />} />
+          <Route path="streamers/:profileId" element={<StreamerPage />} />
           <Route path="runs/:runId" element={<RunDetailPage />} />
           <Route path="settings/*" element={<SettingsPage />} />
           <Route path="*" element={<section className="grid max-w-xl gap-3">

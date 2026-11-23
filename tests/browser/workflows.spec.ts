@@ -13,7 +13,7 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await page.getByRole('button', { name: 'Sign in' }).click()
 
   const navigation = page.getByRole('navigation', { name: 'Workspace' })
-  const destinations = ['Find moments', 'Recordings', 'Clips', 'Clip jobs', 'Activity', 'Settings']
+  const destinations = ['Find moments', 'Recordings', 'Clips', 'Clip jobs', 'Activity', 'Streamers', 'Settings']
   await expect(navigation.getByRole('link')).toHaveCount(destinations.length)
   for (const [index, label] of destinations.entries()) await expect(navigation.getByRole('link').nth(index)).toHaveAccessibleName(label)
   await expect(navigation.getByRole('link', { name: 'Clips', exact: true })).toHaveAccessibleDescription('1 clip to review')
@@ -141,6 +141,10 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await expect(recordingLink).toContainText('00:02:00')
   await expect(recording.getByRole('link', { name: 'Original video for Rodeo night' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=iatsOnNoLiI')
 
+  await navigation.getByRole('link', { name: 'Streamers' }).click()
+  await expect(page.getByRole('heading', { name: 'Streamers' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Fixture creator/ })).toHaveAttribute('href', '/streamers/streamer-one')
+
   await navigation.getByRole('link', { name: 'Clips' }).click()
   await expect(page.getByRole('heading', { name: 'Clips' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^To review/ })).toHaveAttribute('aria-pressed', 'true')
@@ -241,6 +245,55 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
     headers: { Origin: 'https://other.example' }, data: { candidate_ids: [1] },
   })
   expect(crossOrigin.status()).toBe(403)
+})
+
+test('owner edits streamer channels and changes the icon shown in the list', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 390, height: 844 } })
+  try {
+    const page = await context.newPage()
+    if (!ownerSession) {
+      await page.goto('/')
+      await page.getByLabel('Sign-in code').fill('clipfarmTestCode0123456789abcdef')
+      await page.getByRole('button', { name: 'Sign in' }).click()
+      await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible()
+    }
+    await page.goto('/streamers/streamer-one')
+    await expect(page.getByRole('heading', { name: 'Fixture creator' })).toBeVisible()
+    const channels = page.getByRole('region', { name: 'Linked channels' })
+    await channels.getByLabel('Channel or video link').fill('https://www.twitch.tv/firstcreator')
+    await channels.getByRole('button', { name: 'Add channel' }).click()
+    await expect(channels.getByRole('link', { name: 'firstcreator' })).toHaveAttribute('href', 'https://www.twitch.tv/firstcreator')
+    await channels.getByRole('button', { name: 'Edit firstcreator' }).click()
+    await channels.getByLabel('Replace firstcreator').fill('https://www.twitch.tv/secondcreator')
+    await channels.getByRole('button', { name: 'Save channel' }).click()
+    await expect(channels.getByRole('link', { name: 'secondcreator' })).toBeVisible()
+    await expect(channels.getByRole('link', { name: 'firstcreator' })).toHaveCount(0)
+    await channels.getByRole('button', { name: 'Remove secondcreator' }).click()
+    await channels.getByRole('button', { name: 'Remove channel', exact: true }).click()
+    await expect(channels.getByRole('link', { name: 'secondcreator' })).toHaveCount(0)
+
+    const icon = await page.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 4
+      const context = canvas.getContext('2d')!
+      context.fillStyle = '#28b08b'
+      context.fillRect(0, 0, 4, 4)
+      return canvas.toDataURL().split(',')[1]
+    })
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'icon.png', mimeType: 'image/png', buffer: Buffer.from(icon, 'base64'),
+    })
+    await expect(page.getByRole('button', { name: 'Reset icon' })).toBeVisible()
+    await page.getByRole('link', { name: 'All streamers' }).click()
+    const streamer = page.getByRole('link', { name: /Fixture creator/ })
+    await expect(streamer.locator('img')).toHaveAttribute('src', /^data:image\/webp;base64,/)
+    await expect.poll(() => streamer.locator('img').evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(128)
+    await streamer.click()
+    await page.getByRole('button', { name: 'Reset icon' }).click()
+    await expect(page.getByRole('button', { name: 'Reset icon' })).toHaveCount(0)
+  } finally {
+    await context.close()
+  }
 })
 
 test('owner recovers the model account, works clip jobs, reviews the queue and reads activity', async ({ browser, baseURL }) => {

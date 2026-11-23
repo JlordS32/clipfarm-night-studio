@@ -5,7 +5,8 @@ import { apiErrorMessage } from '../../shared/api'
 import { QueryError } from '../../shared/feedback'
 import { dateLabel, offset, sentence } from '../../shared/presentation'
 import { useToast } from '../../shared/use-toast'
-import { busyStates, changeRun, loadedRuns, retryStates, runPages, type Run } from './api'
+import { busyStates, changeRun, loadedRuns, retryStates, runListQuery, type Run } from './api'
+import { ProfileFilter, useProfileFilter } from '../streamers'
 import { ImportDialog } from './import-dialog'
 import { jobRecording, useJobRecordings } from './job-recordings'
 import { Button } from '@/components/ui/button'
@@ -76,7 +77,8 @@ function JobRow({ run, scan }: { run: Run; scan?: JobRecording }) {
 }
 
 export function JobsPage() {
-  const query = useInfiniteQuery(runPages)
+  const profileId = useProfileFilter()
+  const query = useInfiniteQuery(runListQuery(profileId))
   const [params, setParams] = useSearchParams()
   const selected = (groups.find(group => group.id === params.get('show')) ?? groups[0])
   const runs = loadedRuns(query.data?.pages)
@@ -90,9 +92,17 @@ export function JobsPage() {
           <h1 className="text-3xl font-medium">Clip jobs</h1>
           <p className="mt-1 text-muted-foreground">Every picked moment becomes a job: prepare, edit, render and check. Retry what failed or cancel what is no longer needed.</p>
         </div>
-        <ImportDialog />
+        <div className="flex flex-wrap items-center gap-2">
+          <ProfileFilter />
+          <ImportDialog />
+        </div>
       </div>
-      <Tabs className="min-w-0 max-sm:overflow-x-auto max-sm:py-1" value={selected.id} onValueChange={(value) => setParams(value === 'active' ? {} : { show: value }, { replace: true })}>
+      <Tabs className="min-w-0 max-sm:overflow-x-auto max-sm:py-1" value={selected.id} onValueChange={(value) => {
+        const next = new URLSearchParams(params)
+        if (value === 'active') next.delete('show')
+        else next.set('show', value)
+        setParams(next, { replace: true })
+      }}>
         <TabsList aria-label="Job status">
           {groups.map(group => <TabsTrigger key={group.id} value={group.id}>{group.label}{query.data && <span className="ml-1.5 text-muted-foreground tabular-nums">{counts[group.id]}</span>}</TabsTrigger>)}
         </TabsList>

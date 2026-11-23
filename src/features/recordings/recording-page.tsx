@@ -6,7 +6,8 @@ import { ApiError } from '../../shared/api'
 import { clipLayoutPreference, layoutFallbackHint, layoutOptions, type ClipLayoutPreference } from '../../shared/clip-layout'
 import { CommandError, QueryError } from '../../shared/feedback'
 import { externalUrl, label, offset, sentence } from '../../shared/presentation'
-import { activeScanStates, cancelScan, maximumNameLength, maximumPicks, pickCandidates, renameScan, scanQuery, setRecordingLayout, type Candidate, type PickResult } from './api'
+import { activeScanStates, cancelScan, maximumNameLength, maximumPicks, pickCandidates, renameScan, scanQuery, setRecordingLayout, type Candidate, type PickResult, type ScanDetail } from './api'
+import { setRecordingStreamer, streamersQuery } from '../streamers'
 import { MomentTimeline } from './moment-timeline'
 import { MomentPlayer } from './player'
 import { WebcamBoxPanel } from './webcam-box'
@@ -26,6 +27,37 @@ const pickLabels: Record<string, string> = {
   deleted: 'Its clip job was deleted.',
 }
 const recordingLayoutOptions = [{ value: '', label: 'Use workspace default' }, ...layoutOptions]
+
+function RecordingStreamer({ scan }: { scan: ScanDetail }) {
+  const cache = useQueryClient()
+  const notify = useToast()
+  const streamers = useQuery(streamersQuery)
+  const assign = useMutation({
+    mutationFn: (profileId: string | null) => setRecordingStreamer(scan.id, profileId),
+    onSuccess: () => {
+      notify({ text: 'Streamer updated' })
+      void cache.invalidateQueries({ queryKey: ['scans'] })
+      void cache.invalidateQueries({ queryKey: ['streamers'] })
+      void cache.invalidateQueries({ queryKey: ['runs'] })
+    },
+  })
+  const options = [
+    { value: '', label: 'No streamer' },
+    ...(streamers.data ?? []).map((profile) => ({ value: profile.id, label: profile.name })),
+  ]
+  const value = scan.profile_id ?? ''
+  if (value && !options.some((option) => option.value === value)) {
+    options.push({ value, label: scan.creator ?? 'Selected streamer' })
+  }
+  return (
+    <label className="grid gap-1 text-sm">
+      <span className="text-muted-foreground">Streamer</span>
+      <Select compact aria-label="Streamer" className="mt-0 max-w-56" value={value} options={options}
+        disabled={assign.isPending} onChange={(id) => assign.mutate(id || null)} />
+      <CommandError error={assign.error} />
+    </label>
+  )
+}
 
 function StatusPill({ text, tone }: { text: string; tone: Tone }) {
   return <Badge variant="outline" className="gap-1.5 border-line px-2 py-0.5 text-xs font-normal text-muted-foreground">
@@ -140,9 +172,12 @@ function RecordingDetail({ scanId }: { scanId: string }) {
             <RecordingName scanId={scanId} name={scan.name} title={recordingTitle(scan)} />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
               <StatusPill text={scanLabels[scan.state] ?? label(scan.state)} tone={scanning ? 'active' : scan.state === 'ready' ? 'live' : 'wait'} />
-              {scan.name && scan.creator && <span>{scan.creator}</span>}
+              {scan.name && scan.creator && (scan.profile_id
+                ? <Link className="hover:text-ink" to={`/streamers/${encodeURIComponent(scan.profile_id)}`}>{scan.creator}</Link>
+                : <span>{scan.creator}</span>)}
               {source && <a className="hover:text-ink" href={source} target="_blank" rel="noreferrer">Open recording ↗</a>}
             </div>
+            <RecordingStreamer scan={scan} />
             <dl className="recording-figures" aria-label="Recording figures">
               <div><dt>Moments found</dt><dd>{scan.candidates.length}</dd></div>
               <div><dt>Picked</dt><dd>{picked.length}</dd></div>

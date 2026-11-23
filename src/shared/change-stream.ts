@@ -13,7 +13,7 @@ function affectedKeys(kind: string): string[] {
   if (kind === 'scan_updated' || kind === 'scan_candidate_updated') return ['scans', 'job-recordings', 'quality']
   if (kind === 'settings_updated') return ['settings', 'activity']
   if (kind.startsWith('account')) return ['account', 'runs', 'activity']
-  return ['activity', 'runs', 'clips', 'clip-edits', 'clip-card', 'scans', 'storage', 'quality']
+  return ['activity', 'runs', 'clips', 'clip-edits', 'clip-card', 'scans', 'storage', 'quality', 'streamers']
 }
 
 function parseFrame(text: string): Frame {

@@ -20,6 +20,7 @@ const kindCategories: Record<string, Category> = {
   failed: 'problem', expired: 'problem', cancelled: 'problem',
   clip_deleted: 'deletion', run_deleted: 'deletion', recording_deleted: 'deletion', storage_cleaned: 'deletion',
   settings_updated: 'workspace', account_state: 'workspace', account_resumed: 'workspace',
+  streamer_updated: 'workspace', streamer_merged: 'workspace',
 }
 const failedScanStates = new Set(['failed', 'cancelled'])
 

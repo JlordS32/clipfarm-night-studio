@@ -17,6 +17,7 @@ const run = z.object({
   state: z.string(),
   disposition: maybeText,
   current_revision_id: z.number().nullable(),
+  profile_id: id.nullish(),
   created_at: z.string(),
   source_metadata: z.object({
     credit: z.object({ creator: maybeText, original_url: maybeText }).nullish(),
@@ -24,6 +25,7 @@ const run = z.object({
     origin: z.object({ scan_id: id.optional(), candidate_id: z.number().int().positive().nullish() }).nullish(),
     capture_context: z.object({ start_ms: z.number(), end_ms: z.number() }).nullish(),
     media_artifact_id: z.string().regex(/^[a-f0-9]{64}$/).nullish(),
+    profile_id: id.nullish(),
   }),
 })
 const runDetail = run.extend({
@@ -44,17 +46,22 @@ export function loadedRuns(pages: Run[][] | undefined) {
   return [...new Map(pages?.flat().map(run => [run.id, run])).values()]
 }
 
-export const runPages = infiniteQueryOptions({
-  queryKey: ['runs', 'pages'],
-  initialPageParam: null as string | null,
-  queryFn: ({ pageParam, signal }) => {
-    const params = new URLSearchParams({ limit: String(pageSize) })
-    if (pageParam) params.set('before', pageParam)
-    return readJson(`${jobsPath}?${params}`, z.array(run), signal)
-  },
-  getNextPageParam: (page) => page.length === pageSize ? page.at(-1)?.created_at : undefined,
-  refetchInterval: statusRefreshMs,
-})
+export function runListQuery(profileId?: string | null) {
+  return infiniteQueryOptions({
+    queryKey: ['runs', 'pages', profileId ?? ''],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }) => {
+      const params = new URLSearchParams({ limit: String(pageSize) })
+      if (pageParam) params.set('before', pageParam)
+      if (profileId) params.set('profile_id', profileId)
+      return readJson(`${jobsPath}?${params}`, z.array(run), signal)
+    },
+    getNextPageParam: (page) => page.length === pageSize ? page.at(-1)?.created_at : undefined,
+    refetchInterval: statusRefreshMs,
+  })
+}
+
+export const runPages = runListQuery()
 
 export function runQuery(runId: string) {
   return queryOptions({
