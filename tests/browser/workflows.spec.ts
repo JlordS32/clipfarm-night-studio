@@ -702,7 +702,7 @@ test('owner designs a custom layout and makes it the workspace default', async (
   }
 })
 
-test('owner sees why the editor skipped a picked moment', async ({ browser, baseURL }) => {
+test('owner sees why the editor skipped a picked moment and which jobs were deleted', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 1280, height: 900 } })
   try {
     const page = await context.newPage()
@@ -721,7 +721,10 @@ test('owner sees why the editor skipped a picked moment', async ({ browser, base
       state: 'ready', coverage: [[0, 120000]], gaps: [], scanned_through_ms: 120000, scan_end_ms: 120000,
       candidates: [{ id: 21, start_ms: 1000, end_ms: 10000, anchor_ms: 4000, strength: 12.4, state: 'queued',
         evidence: { summary: 'Audio change' }, preview_url: url, run_id: run.id,
-        run: { state: 'succeeded', disposition: 'reject', current_revision_id: null, editorial: verdict } }],
+        run: { state: 'succeeded', disposition: 'reject', current_revision_id: null, editorial: verdict } },
+      { id: 22, start_ms: 30000, end_ms: 45000, anchor_ms: 36000, strength: 8.1, state: 'queued',
+        evidence: { summary: 'Loud moment' }, preview_url: url, run_id: 'deleted-run',
+        run: { state: 'failed', disposition: null, current_revision_id: null, deleted_at: '2026-11-23', clip_deleted_at: '2026-11-23' } }],
     } }))
     await page.route('**/v1/jobs/skipped-run', route => route.fulfill({ json: run }))
     await page.goto('/recordings/skipped-scan')
@@ -729,6 +732,9 @@ test('owner sees why the editor skipped a picked moment', async ({ browser, base
       await page.getByLabel('Sign-in code').fill('clipfarmTestCode0123456789abcdef')
       await page.getByRole('button', { name: 'Sign in' }).click()
     }
+    const deleted = page.getByRole('listitem').filter({ hasText: 'Clip job deleted' })
+    await expect(deleted.getByRole('status')).toHaveText('Clip job deleted')
+    await expect(deleted.getByRole('link', { name: 'Details' })).toHaveCount(0)
     const row = page.getByRole('listitem').filter({ hasText: 'Editor skipped this moment' })
     await expect(row.getByText(verdict.reason)).toBeVisible()
     const player = page.getByRole('figure')

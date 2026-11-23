@@ -6,8 +6,8 @@ export function recordingTitle(scan: Titled) {
   return scan.name || scan.creator || scan.url
 }
 
-export type Tone = 'live' | 'wait' | 'active' | 'neutral'
-export type Production = { text: string; tone: Tone; clipReady: boolean }
+export type Tone = 'live' | 'wait' | 'active' | 'neutral' | 'alert'
+export type Production = { text: string; tone: Tone; clipReady: boolean; removed?: 'clip' | 'job' }
 
 export const scanLabels: Record<string, string> = {
   queued: 'Waiting for the scanner',
@@ -35,6 +35,8 @@ export function production(candidate: Candidate): Production | undefined {
   const run = candidate.run
   if (candidate.state === 'requested') return { text: 'Waiting for queue capacity', tone: 'wait', clipReady: false }
   if (!run) return candidate.state === 'queued' ? { text: 'Queued for production', tone: 'active', clipReady: false } : undefined
+  if (run.deleted_at) return { text: 'Clip job deleted', tone: 'alert', clipReady: false, removed: 'job' }
+  if (run.clip_deleted_at) return { text: 'Clip deleted', tone: 'alert', clipReady: false, removed: 'clip' }
   if (run.state === 'queued') return { text: 'Queued for production', tone: 'active', clipReady: false }
   if (run.state === 'running') return { text: 'In production', tone: 'active', clipReady: false }
   if (pausedStates.has(run.state)) return { text: `Paused: ${run.state.replaceAll('_', ' ')}`, tone: 'wait', clipReady: false }

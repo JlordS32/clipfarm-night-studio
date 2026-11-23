@@ -347,9 +347,11 @@ function MomentRow({ scan, item, score, result, checked, active, disabled, toggl
         {pickProblem && <p className="text-destructive" role="status">{pickProblem}</p>}
         {item.reason && item.state === 'available' && !pickProblem && <p className="text-xs text-muted-foreground">{sentence(item.reason)}</p>}
         {status && <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span role="status">{status.text}</span>
+          {status.removed
+            ? <span role="status" className="event-chip" data-category="problem"><i aria-hidden="true" />{status.text}</span>
+            : <span role="status">{status.text}</span>}
           {status.clipReady && run && <Link className="font-medium text-ink underline-offset-4 hover:underline" to={`/clips/${encodeURIComponent(run)}`}>Watch and review →</Link>}
-          {!status.clipReady && run && <Link className="text-muted-foreground hover:text-ink" to={`/runs/${encodeURIComponent(run)}`}>Details</Link>}
+          {!status.clipReady && status.removed !== 'job' && run && <Link className="text-muted-foreground hover:text-ink" to={`/runs/${encodeURIComponent(run)}`}>Details</Link>}
         </div>}
         {status && !status.clipReady && item.run?.editorial && <EditorVerdict verdict={item.run.editorial} compact />}
       </div>

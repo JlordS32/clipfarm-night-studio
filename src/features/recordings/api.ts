@@ -45,6 +45,7 @@ const candidate = z.object({
   run_id: identifier.nullable(),
   run: z.object({
     state: z.string(), disposition: maybeText, current_revision_id: z.number().nullable(),
+    clip_deleted_at: maybeText, deleted_at: maybeText,
     editorial: editorialVerdict.nullish(),
   }).nullable(),
 })
