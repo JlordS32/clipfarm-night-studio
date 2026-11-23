@@ -49,11 +49,29 @@ export function ClipCard({ clip, select, selected = false, poster = false, showS
   </span></button></li>
 }
 
+export type ClipMoment = { label: string; select: () => void }
+
+// A compact clip row for a recording: a small portrait frame, the title, its review state and the moment it came from.
+export function ClipMomentRow({ clip, moment }: { clip: Clip; moment?: ClipMoment }) {
+  const status = clipStatus(clip)
+  const seconds = clip.technical?.duration_ms === undefined ? undefined : clip.technical.duration_ms / 1_000
+  return <li className="clip-moment-row">
+    <Link className="clip-moment-frame" to={clipLink(clip)} aria-label={`Open ${clipTitle(clip)}`}>
+      {clip.artifact_id && <Thumbnail media={clip.artifact_id} pending={false} bare />}
+    </Link>
+    <div className="grid min-w-0 content-start gap-1">
+      <Link className="line-clamp-2 font-medium leading-snug hover:underline underline-offset-4" to={clipLink(clip)}>{clipTitle(clip)}</Link>
+      <span className="clip-status text-xs text-muted-foreground"><i className="status-dot" data-tone={status.tone} />{status.text}{seconds !== undefined && <span className="tabular-nums"> · {durationLabel(seconds)}</span>}</span>
+      {moment && <button type="button" className="justify-self-start text-xs text-muted-foreground tabular-nums hover:text-ink" onClick={moment.select}>Moment {moment.label}</button>}
+    </div>
+  </li>
+}
+
 export function ClipPosters({ clips }: { clips: Clip[] }) {
   return <ul className="clip-posters">{clips.map(clip => <ClipCard key={clip.run_id} clip={clip} poster />)}</ul>
 }
 
-function Thumbnail({ media, duration, pending }: { media?: string | null; duration?: number; pending: boolean }) {
+function Thumbnail({ media, duration, pending, bare = false }: { media?: string | null; duration?: number; pending: boolean; bare?: boolean }) {
   const [kind, setKind] = useState<'video' | 'image' | 'unavailable'>('video')
   const [decoded, setDecoded] = useState(false)
   const [seconds, setSeconds] = useState<number>()
@@ -74,10 +92,10 @@ function Thumbnail({ media, duration, pending }: { media?: string | null; durati
       )}
       {url && kind === 'image' && <img className={frameClass} src={url} alt="" onLoad={() => setDecoded(true)} onError={() => setKind('unavailable')} />}
       {(!url && !pending || kind === 'unavailable') && (
-        <div className="absolute inset-0 grid place-items-center text-xs text-muted-foreground">Preview unavailable</div>
+        <div className="absolute inset-0 grid place-items-center text-xs text-muted-foreground">{bare ? '-' : 'Preview unavailable'}</div>
       )}
-      {url && kind === 'video' && <span className={badge}><span aria-hidden="true">▶</span>{clipSeconds !== undefined ? durationLabel(clipSeconds) : 'Video'}</span>}
-      {kind === 'image' && decoded && <span className={badge}>
+      {!bare && url && kind === 'video' && <span className={badge}><span aria-hidden="true">▶</span>{clipSeconds !== undefined ? durationLabel(clipSeconds) : 'Video'}</span>}
+      {!bare && kind === 'image' && decoded && <span className={badge}>
         <span aria-hidden="true" className="relative inline-block h-2.5 w-3 overflow-hidden rounded-[2px] border border-current after:absolute after:bottom-[-4px] after:left-[2px] after:size-2 after:rotate-45 after:border after:border-current" />Still
       </span>}
     </>

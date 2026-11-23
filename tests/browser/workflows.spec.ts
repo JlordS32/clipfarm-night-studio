@@ -142,7 +142,8 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await expect(page.getByText('Clip ready', { exact: true })).toBeVisible({ timeout: 10_000 })
   await expect(page.getByLabel('Recording figures')).toContainText('Picked1')
   await expect(page.getByLabel('Recording figures')).toContainText('Clips ready1')
-  await expect(page.getByRole('region', { name: /Clips from this recording/ }).getByRole('link', { name: /Fixture clip/ })).toBeVisible()
+  await expect(page.getByRole('region', { name: /Clips from this recording/ }).getByRole('link', { name: 'Fixture clip', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: /Clips from this recording/ }).getByRole('button', { name: /^Moment \d/ })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 
   await page.getByRole('link', { name: 'Watch and review' }).click()

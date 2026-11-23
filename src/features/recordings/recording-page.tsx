@@ -116,6 +116,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
   const [selection, setSelection] = useState<{ fused: boolean; ids: number[] }>()
   const [byTime, setByTime] = useState(false)
   const [playing, setPlaying] = useState<number>()
+  const playerId = useId()
   const cache = useQueryClient()
   const notify = useToast()
   const navigate = useNavigate()
@@ -257,7 +258,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
         <CommandError error={rescan.error} />
         <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(24rem,2fr)] lg:items-start">
           <div className="contents lg:grid lg:min-w-0 lg:gap-5">
-            <div className="order-1 min-w-0"><MomentPlayer recordingUrl={scan.url} moment={active} /></div>
+            <div id={playerId} className="order-1 min-w-0 scroll-mt-4"><MomentPlayer recordingUrl={scan.url} moment={active} /></div>
             {active && <div className="order-3 min-w-0"><WhyThisMoment scan={scan} moment={active} rank={rank} ranked={rankOrder.length} score={relativeScore(active.score, bestScore)} scanning={scanning} /></div>}
             <div className="order-4 min-w-0">
               {scan.signal_lanes
@@ -312,7 +313,13 @@ function RecordingDetail({ scanId }: { scanId: string }) {
             </ul>}
           </section>
         </div>
-        <RecordingClips scanId={scan.id} />
+        <RecordingClips scanId={scan.id} momentOf={(runId) => {
+          const moment = scan.candidates.find((item) => item.run_id === runId)
+          return moment && { at: moment.start_ms, label: offset(moment.start_ms), select: () => {
+            setPlaying(moment.id)
+            document.getElementById(playerId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          } }
+        }} />
       </>}
     </section>
   )
