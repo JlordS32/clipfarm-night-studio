@@ -4,7 +4,7 @@ import { QueryError } from '../../shared/feedback'
 import { clipPages } from './api'
 import { ClipPosters } from './clip-card'
 
-const recentCount = 6
+const recentCount = 9
 
 export function RecentClips() {
   const query = useInfiniteQuery(clipPages)

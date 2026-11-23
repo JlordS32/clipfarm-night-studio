@@ -70,7 +70,7 @@ Token names follow shadcn so its components theme themselves (`src/index.css`): 
 ## Figures and posters
 
 - The recording header shows three figures, Moments found, Picked and Clips ready, at 28px weight 500 with tabular numerals (24px on phones).
-- Recent clips on the dashboard are vertical 9:16 posters in a three-column grid (two on phones), with the status dot and title below. Media covers the frame.
+- Recent clips on the dashboard show up to nine vertical 9:16 posters in a three-column grid (two on phones), with the status dot and title below. Media covers the frame.
 
 ## Banners
 
