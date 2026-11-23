@@ -19,6 +19,15 @@ export const scanLabels: Record<string, string> = {
   cancelled: 'Scan cancelled',
 }
 
+// After the audio pass reaches the end, the scan stays `scanning` while it downloads chat replay and ranks moments.
+export function isRanking(scan: { state: string; scanned_through_ms: number; scan_end_ms: number | null }) {
+  return scan.state === 'scanning' && scan.scan_end_ms !== null && scan.scanned_through_ms >= scan.scan_end_ms
+}
+
+export function scanStatusLabel(scan: { state: string; scanned_through_ms: number; scan_end_ms: number | null }) {
+  return isRanking(scan) ? 'Ranking moments' : scanLabels[scan.state]
+}
+
 const pausedStates = new Set(['blocked', 'waiting_quota', 'auth_required'])
 
 // Plain-language production status for a picked moment, from its run summary.

@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { ArrowUpRight, Film } from 'lucide-react'
 import { dateLabel, externalUrl, offset, sentence } from '../../shared/presentation'
 import type { ScanSummary } from './api'
-import { recordingTitle, scanLabels, youtubeVideoId } from './presentation'
+import { isRanking, recordingTitle, scanStatusLabel, youtubeVideoId } from './presentation'
 import { Button } from '@/components/ui/button'
 
 const youtubeThumbnailHost = 'https://i.ytimg.com'
@@ -30,8 +30,8 @@ function RecordingLibraryRow({ scan }: { scan: ScanSummary }) {
   const duration = scan.duration_ms ? offset(scan.duration_ms) : undefined
   const metadata = [scan.name && scan.creator, provider, duration].filter(Boolean).join(' · ')
   const scanEnd = scan.scan_end_ms
-  const showProgress = scan.state === 'scanning' && scanEnd !== null && scanEnd > 0
-  const scanLabel = scan.state === 'partial' ? 'Partial coverage' : scanLabels[scan.state] ?? sentence(scan.state)
+  const showProgress = scan.state === 'scanning' && scanEnd !== null && scanEnd > 0 && !isRanking(scan)
+  const scanLabel = scan.state === 'partial' ? 'Partial coverage' : scanStatusLabel(scan) ?? sentence(scan.state)
 
   return (
     <li className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-4 p-3 sm:p-4 lg:grid-cols-[minmax(0,1fr)_minmax(9rem,0.3fr)_auto] lg:gap-x-6">

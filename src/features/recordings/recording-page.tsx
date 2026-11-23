@@ -11,7 +11,7 @@ import { setRecordingStreamer, streamersQuery } from '../streamers'
 import { MomentTimeline } from './moment-timeline'
 import { MomentPlayer } from './player'
 import { WebcamBoxPanel } from './webcam-box'
-import { orderMoments, production, recordingTitle, scanLabels, signalsAgree, type Tone } from './presentation'
+import { isRanking, orderMoments, production, recordingTitle, scanStatusLabel, signalsAgree, type Tone } from './presentation'
 import { MomentChatWords, MomentSignals, ScanSignals } from './detection-evidence'
 import { useToast } from '../../shared/use-toast'
 import { Select } from '../../shared/select'
@@ -170,6 +170,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
   const selectable = available.slice(0, maximumPicks)
   const allSelected = selectable.length > 0 && selectable.every((item) => selected.includes(item.id))
   const complete = scan?.scan_end_ms != null && scan.scanned_through_ms >= scan.scan_end_ms
+  const ranking = scan !== undefined && isRanking(scan)
 
   return (
     <section className="grid gap-5">
@@ -181,7 +182,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
           <div className="grid gap-2">
             <RecordingName scanId={scanId} name={scan.name} title={recordingTitle(scan)} />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-              <StatusPill text={scanLabels[scan.state] ?? label(scan.state)} tone={scanning ? 'active' : scan.state === 'ready' ? 'live' : 'wait'} />
+              <StatusPill text={scanStatusLabel(scan) ?? label(scan.state)} tone={scanning ? 'active' : scan.state === 'ready' ? 'live' : 'wait'} />
               {scan.name && scan.creator && (scan.profile_id
                 ? <Link className="hover:text-ink" to={`/streamers/${encodeURIComponent(scan.profile_id)}`}>{scan.creator}</Link>
                 : <span>{scan.creator}</span>)}
@@ -195,12 +196,19 @@ function RecordingDetail({ scanId }: { scanId: string }) {
             </dl>
             <ScanSignals signals={scan.signals} recordingUrl={scan.url} />
           </div>
-          {scanning && <Button variant="outline" type="button" disabled={pending} onClick={() => cancel.mutate()}>Stop scan</Button>}
+          {scanning && <Button variant="outline" type="button" disabled={pending} onClick={() => cancel.mutate()}
+            title={ranking ? 'Stops ranking and keeps the audio-only moments' : undefined}>
+            {ranking ? 'Skip ranking' : 'Stop scan'}
+          </Button>}
           {!scanning && <DeleteButton kind="recording" id={scanId} name={recordingTitle(scan)} size="sm"
             consequence="Removes this recording, its moments and the clip jobs made only from it. Clips shared with other work stay."
             onDeleted={() => void navigate('/recordings')} />}
         </header>
 
+        {ranking && <section className="panel grid gap-1" aria-label="Ranking progress" role="status">
+          <span className="text-sm">Audio scanned. Ranking moments with viewer signals.</span>
+          <p className="text-sm text-muted-foreground">Downloading the chat replay and replay graph can take up to 8 minutes for a long stream. The moments below are audio-only until ranking finishes.</p>
+        </section>}
         {(!complete || scan.reason || scan.gaps.length > 0) && <section className="panel grid gap-2" aria-label="Scan progress">
           <span className="text-sm">Scanned {offset(scan.scanned_through_ms)}{scan.scan_end_ms !== null && ` of ${offset(scan.scan_end_ms)}`}</span>
           {scan.scan_end_ms !== null && scan.scan_end_ms > 0 && <Progress aria-label="Scan progress" value={Math.min(100, 100 * scan.scanned_through_ms / scan.scan_end_ms)} />}

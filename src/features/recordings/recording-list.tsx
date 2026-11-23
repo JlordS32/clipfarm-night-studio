@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { QueryError } from '../../shared/feedback'
 import { dateLabel, label } from '../../shared/presentation'
 import { recentScansQuery, scanListQuery, type ScanSummary } from './api'
-import { recordingTitle, scanLabels } from './presentation'
+import { recordingTitle, scanStatusLabel } from './presentation'
 import { RecordingLibrary } from './recording-library'
 import { ProfileFilter, useProfileFilter } from '../streamers'
 import { Button } from '@/components/ui/button'
@@ -17,7 +17,7 @@ function RecordingRows({ scans }: { scans: ScanSummary[] }) {
             <strong>{recordingTitle(scan)}</strong>
             <small>{scan.name && scan.creator && <>{scan.creator} · </>}<time dateTime={scan.created_at}>{dateLabel(scan.created_at)}</time></small>
           </span>
-          <span className="recording-state">{scanLabels[scan.state] ?? label(scan.state)}</span>
+          <span className="recording-state">{scanStatusLabel(scan) ?? label(scan.state)}</span>
           <span className="recording-count">{scan.candidate_count} moments</span>
         </Link>
       </li>)}
