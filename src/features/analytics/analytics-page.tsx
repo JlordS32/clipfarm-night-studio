@@ -69,7 +69,7 @@ export function AnalyticsPage() {
       </form>
       {query.isPending && <p role="status">Loading analytics…</p>}
       {query.isError && <QueryError query={query} what="analytics" />}
-      {query.data && <DashboardFigures data={query.data} />}
+      {query.data && <DashboardFigures data={query.data} profiles={profiles.data ?? []} />}
     </section>
   )
 }

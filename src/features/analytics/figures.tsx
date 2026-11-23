@@ -1,7 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Table, TableBody, TableHead, TableHeader, TableRow } from '../../components/ui/table'
+import { ProfileAvatar } from '../streamers'
 import type { Counts, Overview } from './api'
+
+type Profile = { id: string; avatar_url?: string | null; provider?: string | null }
 
 const hourMs = 3_600_000
 const minuteMs = 60_000
@@ -107,8 +110,10 @@ function streamerYield(row: Counts) {
   return row.covered_ms ? row.approved * hourMs / row.covered_ms : null
 }
 
-function Streamers({ streamers }: { streamers: Overview['streamers'] }) {
+function Streamers({ streamers, profiles }: { streamers: Overview['streamers']; profiles: Profile[] }) {
   const [sort, setSort] = useState('yield')
+  const byId = new Map(profiles.map((profile) => [profile.id, profile]))
+  const bestYield = Math.max(0, ...streamers.map((row) => streamerYield(row) ?? 0))
   const rows = [...streamers].sort((a, b) => {
     if (sort === 'name') return a.name.localeCompare(b.name)
     if (sort === 'approved') return b.approved - a.approved
@@ -127,12 +132,21 @@ function Streamers({ streamers }: { streamers: Overview['streamers'] }) {
         {rows.map((row) => {
           const yieldPerHour = streamerYield(row)
           return <tr key={row.profile_id ?? ''}>
-            <td>{row.profile_id ? <Link className="underline" to={`/streamers/${encodeURIComponent(row.profile_id)}`}>{row.name}</Link> : row.name}</td>
+            <td>{row.profile_id
+              ? <Link className="analytics-streamer" to={`/streamers/${encodeURIComponent(row.profile_id)}`}>
+                  <ProfileAvatar name={row.name} url={byId.get(row.profile_id)?.avatar_url} platform={byId.get(row.profile_id)?.provider} />
+                  <span>{row.name}</span>
+                </Link>
+              : <span className="analytics-streamer text-muted-foreground">{row.name}</span>}</td>
             <td>{decimal.format(row.covered_ms / hourMs)}</td>
             <td>{row.covered_ms ? decimal.format(row.candidates * hourMs / row.covered_ms) : '—'}</td>
             <td>{rate(row.picked, row.candidates)} ({row.picked}/{row.candidates})</td>
             <td>{integer.format(row.rendered)}</td><td>{integer.format(row.approved)}</td>
-            <td>{yieldPerHour === null ? '—' : decimal.format(yieldPerHour)}</td>
+            <td><span className="analytics-yield">
+              {yieldPerHour !== null && bestYield > 0 && <span className="analytics-yield-bar" data-best={yieldPerHour === bestYield ? 'true' : undefined}
+                aria-hidden="true"><span style={{ width: `${yieldPerHour / bestYield * 100}%` }} /></span>}
+              {yieldPerHour === null ? '—' : decimal.format(yieldPerHour)}
+            </span></td>
           </tr>
         })}
       </MetricTable>
@@ -140,29 +154,62 @@ function Streamers({ streamers }: { streamers: Overview['streamers'] }) {
   </Panel>
 }
 
-export function DashboardFigures({ data }: { data: Overview }) {
+// One sentence on what the period produced and which streamer yields best, read before any table.
+function Finding({ data }: { data: Overview }) {
+  const { current } = data
+  if (!current.scans) return null
+  const best = [...data.streamers].filter((row) => row.covered_ms > 0 && row.approved > 0)
+    .sort((a, b) => (streamerYield(b) ?? 0) - (streamerYield(a) ?? 0))[0]
+  return <p className="analytics-finding">
+    <strong>{integer.format(current.approved)}</strong> clips approved from <strong>{decimal.format(current.covered_ms / hourMs)} h</strong> of streams
+    {best && <> · best yield <strong>{best.name}</strong>, {decimal.format(streamerYield(best) ?? 0)} approvals per hour</>}
+  </p>
+}
+
+// Each stage as a bar against the candidates found, with the share kept from the stage before.
+function Funnel({ current }: { current: Counts }) {
+  const top = Math.max(1, current.candidates)
+  return <ol className="analytics-funnel">{funnel.map(([key, label], index) => {
+    const previous = index ? current[funnel[index - 1][0]] : undefined
+    return <li key={key} data-final={key === 'approved' ? 'true' : undefined}>
+      <div className="analytics-funnel-label">
+        <span>{label}</span>
+        <span className="analytics-funnel-step">{previous === undefined ? '' : rate(current[key], previous)}</span>
+        <strong>{integer.format(current[key])}</strong>
+      </div>
+      <span className="analytics-funnel-bar" aria-hidden="true"><span style={{ width: `${current[key] / top * 100}%` }} /></span>
+    </li>
+  })}</ol>
+}
+
+const stateTones: Record<string, string> = { ready: 'live', scanning: 'active', queued: 'wait', partial: 'wait', failed: 'alert' }
+
+export function DashboardFigures({ data, profiles }: { data: Overview; profiles: Profile[] }) {
   const { current, previous } = data
   return <>
     {!current.scans && <p role="status" className="analytics-empty">No recording scans match these filters.</p>}
+    <Finding data={data} />
     <dl className="analytics-metrics">
       {cards.map(([key, label]) => {
         const format = key === 'covered_ms'
           ? (value: number) => decimal.format(value / hourMs)
           : (value: number) => integer.format(value)
         const delta = current[key] - previous[key]
-        return <div key={key}>
+        const change = previous[key] === 0 && current[key] > 0 ? 'New this period'
+          : delta === 0 ? 'No change vs prior period'
+          : `${delta > 0 ? '+' : '−'}${format(Math.abs(delta))} vs prior period`
+        const direction = previous[key] === 0 || delta === 0 ? 'flat' : delta > 0 ? 'up' : 'down'
+        return <div key={key} className={key === 'approved' ? 'analytics-lead' : undefined}>
           <dt>{label}</dt>
           <dd>{format(current[key])}</dd>
-          <dd className="analytics-delta">{delta === 0 ? 'No change' : `${delta > 0 ? '+' : ''}${format(delta)}`} vs prior period</dd>
+          <dd className="analytics-delta" data-direction={direction}>{change}</dd>
         </div>
       })}
     </dl>
     <div className="analytics-overview">
       <Trend daily={data.daily} />
       <Panel title="Scan-to-approval funnel">
-        <ol className="analytics-funnel">{funnel.map(([key, label]) => <li key={key}>
-          <span>{label}</span><strong>{integer.format(current[key])}</strong>
-        </li>)}</ol>
+        <Funnel current={current} />
         <dl className="analytics-rates">
           <div><dt>Pick rate</dt><dd>{rate(current.picked, current.candidates)}</dd></div>
           <div><dt>Approval rate</dt><dd>{rate(current.approved, current.reviewed)}</dd></div>
@@ -170,7 +217,7 @@ export function DashboardFigures({ data }: { data: Overview }) {
         <p className="analytics-note">Picks and reviews follow their scan. Shared runs count once per group.</p>
       </Panel>
     </div>
-    <Streamers streamers={data.streamers} />
+    <Streamers streamers={data.streamers} profiles={profiles} />
     <div className="analytics-operations">
       <Panel title="Scan coverage">
         {current.planned_ms > 0 && <meter className="analytics-coverage" aria-label="Share of planned recording time analyzed"
@@ -178,7 +225,10 @@ export function DashboardFigures({ data }: { data: Overview }) {
         <p className="text-sm">{duration(current.covered_ms)} analyzed of {duration(current.planned_ms)} planned ({rate(current.covered_ms, current.planned_ms)})</p>
         <ul className="my-3 grid gap-1 text-sm">
           {Object.entries(data.scan_states).map(([state, count]) =>
-            <li key={state} className="flex justify-between"><span className="capitalize">{state.replaceAll('_', ' ')}</span>{integer.format(count)}</li>)}
+            <li key={state} className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 capitalize"><span className="status-dot" data-tone={stateTones[state] ?? 'neutral'} aria-hidden="true" />{state.replaceAll('_', ' ')}</span>
+              {integer.format(count)}
+            </li>)}
         </ul>
         <h3 className="text-sm font-medium">Recorded gaps</h3>
         {data.gaps.length ? <ul className="mt-1 grid gap-1 text-sm">
