@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { Table, TableBody, TableHead, TableHeader, TableRow } from '../../components/ui/table'
 import type { Counts, Overview } from './api'
 
 const hourMs = 3_600_000
 const minuteMs = 60_000
 const secondMs = 1000
+const denseDayCount = 90
 const integer = new Intl.NumberFormat()
 const decimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 })
@@ -39,19 +41,19 @@ function duration(ms: number | null) {
 }
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="min-w-0 rounded-md border bg-card p-4">
-    <h2 className="mb-3 text-lg font-medium">{title}</h2>
+  return <section className="analytics-panel">
+    <h2>{title}</h2>
     {children}
   </section>
 }
 
 function MetricTable({ headings, children }: { headings: string[]; children: ReactNode }) {
-  return <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={headings[0] + ' metrics'}>
-    <table className="w-full whitespace-nowrap text-left text-sm">
-      <thead className="text-muted-foreground"><tr>{headings.map((name) =>
-        <th key={name} scope="col" className="px-2 py-2 font-medium">{name}</th>)}</tr></thead>
-      <tbody className="[&_td]:px-2 [&_td]:py-2 [&_tr]:border-b">{children}</tbody>
-    </table>
+  return <div className="analytics-table-wrap" tabIndex={0} role="region" aria-label={headings[0] + ' metrics'}>
+    <Table className="analytics-table">
+      <TableHeader><TableRow>{headings.map((name) =>
+        <TableHead key={name} scope="col">{name}</TableHead>)}</TableRow></TableHeader>
+      <TableBody>{children}</TableBody>
+    </Table>
   </div>
 }
 
@@ -61,11 +63,16 @@ function trendDate(day: string) {
 
 function Trend({ daily }: { daily: Overview['daily'] }) {
   const [metric, setMetric] = useState<'recordings' | 'picked' | 'rendered' | 'approved'>('rendered')
-  const peak = Math.max(1, ...daily.map((day) => day[metric]))
+  const peak = Math.max(2, ...daily.map((day) => day[metric]))
+  const tickStep = Math.ceil(peak / 2)
+  const ceiling = tickStep * 2
+  const ticks = [ceiling, tickStep, 0]
   const last = daily.at(-1)
-  return <Panel title="Daily scan cohorts">
-    <label className="flex flex-wrap items-center gap-2 text-sm">Chart metric
-      <select className="rounded border bg-background px-2 py-1" value={metric} onChange={(event) => {
+  return <Panel title="Recording timeline">
+    <div className="analytics-plot-controls">
+    <p>Grouped by recording scan date</p>
+    <label className="analytics-inline-control"><span className="sr-only">Chart metric</span>
+      <select value={metric} onChange={(event) => {
         const value = event.target.value
         if (value === 'recordings' || value === 'picked' || value === 'rendered' || value === 'approved') setMetric(value)
       }}>
@@ -73,15 +80,21 @@ function Trend({ daily }: { daily: Overview['daily'] }) {
         <option value="rendered">Rendered clips</option><option value="approved">Current approvals</option>
       </select>
     </label>
-    <div className="mt-4 flex h-32 items-end gap-px border-b" aria-hidden="true">
-      {daily.map((day) => <div key={day.date} className="min-w-0 flex-1 bg-primary/75"
-        style={{ height: `${day[metric] / peak * 100}%` }} title={`${day.date} · ${day[metric]}`} />)}
     </div>
-    <div className="mt-1 flex justify-between text-xs text-muted-foreground">
+    <div className="analytics-plot" aria-hidden="true">
+      <div className="analytics-ticks">{ticks.map((tick) => <span key={tick}>{integer.format(tick)}</span>)}</div>
+      <div className="analytics-guides">{ticks.map((tick) => <span key={tick} />)}</div>
+      <div className="analytics-bars" data-dense={daily.length > denseDayCount}>
+        {daily.map((day) => <div key={day.date} className="analytics-day" title={`${day.date} · ${integer.format(day[metric])}`}>
+          <span style={{ height: `${day[metric] / ceiling * 100}%` }} />
+        </div>)}
+      </div>
+    </div>
+    <div className="analytics-dates">
       <span>{daily[0] && trendDate(daily[0].date)}</span>
       <span>{last && trendDate(last.date)}</span>
     </div>
-    <details className="mt-3 text-sm">
+    <details className="analytics-values">
       <summary className="cursor-pointer">Show daily values</summary>
       <MetricTable headings={['Scan date', 'Count']}>
         {daily.map((day) => <tr key={day.date}><td>{day.date}</td><td>{integer.format(day[metric])}</td></tr>)}
@@ -104,8 +117,8 @@ function Streamers({ streamers }: { streamers: Overview['streamers'] }) {
   })
   return <Panel title="Streamer performance">
     {rows.length ? <>
-      <label className="mb-2 flex items-center gap-2 text-sm">Sort by
-        <select value={sort} onChange={(event) => setSort(event.target.value)} className="rounded border bg-background px-2 py-1">
+      <label className="analytics-inline-control mb-2">Sort by
+        <select value={sort} onChange={(event) => setSort(event.target.value)}>
           <option value="yield">Approvals per covered hour</option><option value="approved">Approvals</option>
           <option value="coverage">Covered hours</option><option value="name">Name</option>
         </select>
@@ -129,37 +142,39 @@ function Streamers({ streamers }: { streamers: Overview['streamers'] }) {
 
 export function DashboardFigures({ data }: { data: Overview }) {
   const { current, previous } = data
-  const peak = Math.max(1, ...funnel.map(([metric]) => current[metric]))
   return <>
-    {!current.scans && <p role="status" className="rounded border p-4">No recording scans match this date range and filters.</p>}
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+    {!current.scans && <p role="status" className="analytics-empty">No recording scans match these filters.</p>}
+    <dl className="analytics-metrics">
       {cards.map(([key, label]) => {
         const format = key === 'covered_ms'
           ? (value: number) => decimal.format(value / hourMs)
           : (value: number) => integer.format(value)
         const delta = current[key] - previous[key]
-        return <div key={key} className="rounded-md border bg-card p-4">
-          <p className="text-sm text-muted-foreground">{label}</p>
-          <p className="text-2xl font-semibold">{format(current[key])}</p>
-          <p className="text-xs text-muted-foreground">{delta > 0 ? '+' : ''}{format(delta)} vs prior period</p>
+        return <div key={key}>
+          <dt>{label}</dt>
+          <dd>{format(current[key])}</dd>
+          <dd className="analytics-delta">{delta === 0 ? 'No change' : `${delta > 0 ? '+' : ''}${format(delta)}`} vs prior period</dd>
         </div>
       })}
-    </div>
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Panel title="Scan-to-approval funnel">
-        <p className="mb-3 text-sm text-muted-foreground">Scans are grouped by creation date. Later picks and reviews follow their scan. Clip counts use distinct runs. Recent scans may still be in progress.</p>
-        <div className="grid gap-2">{funnel.map(([key, label]) => <div key={key}>
-          <div className="flex justify-between text-sm"><span>{label}</span><strong>{integer.format(current[key])}</strong></div>
-          <div className="h-1.5 rounded bg-muted" aria-hidden="true"><div className="h-full rounded bg-primary/75"
-            style={{ width: `${current[key] / peak * 100}%` }} /></div>
-        </div>)}</div>
-        <p className="mt-3 text-sm">Pick rate {rate(current.picked, current.candidates)} · Approval rate {rate(current.approved, current.reviewed)}</p>
-      </Panel>
+    </dl>
+    <div className="analytics-overview">
       <Trend daily={data.daily} />
+      <Panel title="Scan-to-approval funnel">
+        <ol className="analytics-funnel">{funnel.map(([key, label]) => <li key={key}>
+          <span>{label}</span><strong>{integer.format(current[key])}</strong>
+        </li>)}</ol>
+        <dl className="analytics-rates">
+          <div><dt>Pick rate</dt><dd>{rate(current.picked, current.candidates)}</dd></div>
+          <div><dt>Approval rate</dt><dd>{rate(current.approved, current.reviewed)}</dd></div>
+        </dl>
+        <p className="analytics-note">Picks and reviews follow their scan. Shared runs count once per group.</p>
+      </Panel>
     </div>
     <Streamers streamers={data.streamers} />
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="analytics-operations">
       <Panel title="Scan coverage">
+        {current.planned_ms > 0 && <meter className="analytics-coverage" aria-label="Share of planned recording time analyzed"
+          min={0} max={current.planned_ms} value={Math.min(current.covered_ms, current.planned_ms)} />}
         <p className="text-sm">{duration(current.covered_ms)} analyzed of {duration(current.planned_ms)} planned ({rate(current.covered_ms, current.planned_ms)})</p>
         <ul className="my-3 grid gap-1 text-sm">
           {Object.entries(data.scan_states).map(([state, count]) =>
