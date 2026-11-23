@@ -14,7 +14,7 @@ import { WebcamBoxPanel } from './webcam-box'
 import { isRanking, orderMoments, production, recordingTitle, scanStatusLabel, signalsAgree, type Tone } from './presentation'
 import { ScanSignals } from './detection-evidence'
 import { SignalMeters, WhyThisMoment } from './moment-evidence'
-import { momentReason } from './signal-readings'
+import { momentReason, relativeScore } from './signal-readings'
 import { SignalLanes } from './signal-lanes'
 import { useToast } from '../../shared/use-toast'
 import { Select } from '../../shared/select'
@@ -131,6 +131,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
   const active = moments.find((item) => item.id === playing) ?? moments[0]
   const rankOrder = scan ? orderMoments(scan.candidates.filter((item) => item.score != null), false) : []
   const rank = rankOrder.findIndex((item) => item.id === active?.id) + 1
+  const bestScore = rankOrder[0]?.score ?? 0
   const update = () => Promise.all([
     cache.invalidateQueries({ queryKey: ['scans'] }),
     cache.invalidateQueries({ queryKey: ['clips'] }),
@@ -252,7 +253,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
         <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(24rem,2fr)] lg:items-start">
           <div className="contents lg:grid lg:min-w-0 lg:gap-5">
             <div className="order-1 min-w-0"><MomentPlayer recordingUrl={scan.url} moment={active} /></div>
-            {active && <div className="order-3 min-w-0"><WhyThisMoment scan={scan} moment={active} rank={rank} ranked={rankOrder.length} scanning={scanning} /></div>}
+            {active && <div className="order-3 min-w-0"><WhyThisMoment scan={scan} moment={active} rank={rank} ranked={rankOrder.length} score={relativeScore(active.score, bestScore)} scanning={scanning} /></div>}
             <div className="order-4 min-w-0">
               {scan.signal_lanes
                 ? <SignalLanes scan={scan} lanes={scan.signal_lanes} candidates={scan.candidates} active={active?.id} select={setPlaying} />
@@ -297,7 +298,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
             {scan.candidates.length === 0 && <p className="text-muted-foreground">{scanning ? 'Moments appear here as the scan finds them.' : 'No moments to show.'}</p>}
             {scan.candidates.length > 0 && <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-panel lg:max-h-[calc(100dvh-12rem)] lg:overflow-y-auto">
               {moments.map((item) => <MomentRow
-                key={item.id} scan={scan} item={item} result={results.get(item.id)} checked={selected.includes(item.id)}
+                key={item.id} scan={scan} item={item} score={relativeScore(item.score, bestScore)} result={results.get(item.id)} checked={selected.includes(item.id)}
                 active={item.id === active?.id} play={() => setPlaying(item.id)}
                 disabled={pending || (!selected.includes(item.id) && selected.length >= maximumPicks)}
                 toggle={() => select(selected.includes(item.id) ? selected.filter((id) => id !== item.id) : [...selected, item.id])}
@@ -310,8 +311,8 @@ function RecordingDetail({ scanId }: { scanId: string }) {
   )
 }
 
-function MomentRow({ scan, item, result, checked, active, disabled, toggle, play }: {
-  scan: ScanDetail; item: Candidate; result: PickResult | undefined; checked: boolean; active: boolean; disabled: boolean;
+function MomentRow({ scan, item, score, result, checked, active, disabled, toggle, play }: {
+  scan: ScanDetail; item: Candidate; score: number | undefined; result: PickResult | undefined; checked: boolean; active: boolean; disabled: boolean;
   toggle: () => void; play: () => void;
 }) {
   const start = offset(item.start_ms)
@@ -322,7 +323,7 @@ function MomentRow({ scan, item, result, checked, active, disabled, toggle, play
   const pickProblem = result && item.state === 'available' ? pickLabels[result.status] : undefined
 
   return (
-    <li className={`grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-l-2 px-3 py-2.5 text-sm ${active
+    <li className={`grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 border-l-2 px-3 py-2.5 text-sm ${active
       ? 'border-l-primary bg-white/[0.06]' : `${signalsAgree(item) ? 'border-l-primary/35' : 'border-l-transparent'} hover:bg-white/[0.03]`}`}>
       <div className="pt-0.5">
         {item.state === 'available'
@@ -346,6 +347,11 @@ function MomentRow({ scan, item, result, checked, active, disabled, toggle, play
           {!status.clipReady && run && <Link className="text-muted-foreground hover:text-ink" to={`/runs/${encodeURIComponent(run)}`}>Details</Link>}
         </div>}
       </div>
+      {score !== undefined && <div className="moment-score" title="Score out of 100, relative to this recording's best moment">
+        <span className="moment-score-figure">{score}</span>
+        <span className="moment-score-bar" aria-hidden="true"><span style={{ width: `${score}%` }} /></span>
+        <span className="sr-only">score out of 100</span>
+      </div>}
     </li>
   )
 }

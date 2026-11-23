@@ -36,6 +36,12 @@ export function reading(scan: ScanDetail, moment: Candidate, name: string): Read
   return { state: 'quiet' }
 }
 
+// The fused score on a 0-100 scale where 100 is this recording's best moment. The raw score (reciprocal rank
+// agreement, about 0.01-0.06) has no meaning on its own; relative to the best moment it reads at a glance.
+export function relativeScore(score: number | null | undefined, best: number) {
+  return score == null || best <= 0 ? undefined : Math.round((score / best) * percent)
+}
+
 export function topShare(percentile: number) {
   const top = (1 - percentile) * percent
   if (top < 0.1) return 'Top 0.1%'

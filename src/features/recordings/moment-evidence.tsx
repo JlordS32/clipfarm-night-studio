@@ -26,8 +26,8 @@ export function SignalMeters({ scan, moment }: { scan: ScanDetail; moment: Candi
   </span>
 }
 
-export function WhyThisMoment({ scan, moment, rank, ranked, scanning }: {
-  scan: ScanDetail; moment: Candidate; rank: number; ranked: number; scanning: boolean
+export function WhyThisMoment({ scan, moment, rank, ranked, score, scanning }: {
+  scan: ScanDetail; moment: Candidate; rank: number; ranked: number; score: number | undefined; scanning: boolean
 }) {
   const words = moment.evidence.chat_words?.slice(0, 3) ?? []
   const peak = moment.evidence.peak_rise_db ?? moment.strength
@@ -38,7 +38,9 @@ export function WhyThisMoment({ scan, moment, rank, ranked, scanning }: {
   return <section className="panel grid gap-3" aria-labelledby="why-moment">
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
       <h2 id="why-moment" className="font-medium">Why this moment</h2>
-      {moment.score != null && <p className="text-sm text-muted-foreground tabular-nums">Ranked {rank} of {ranked} by agreement across signals</p>}
+      {score !== undefined && <p className="flex items-baseline gap-2 text-sm text-muted-foreground tabular-nums">
+        <span className="moment-score-figure">{score}</span><span>score · ranked {rank} of {ranked} by agreement across signals</span>
+      </p>}
     </div>
     {!scan.signals && <>
       <p className="text-sm">Audio rose {strengthLabel(moment.strength)} above the recording's rolling baseline.</p>
