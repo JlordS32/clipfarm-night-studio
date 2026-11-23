@@ -322,6 +322,10 @@ test('recording shows ranked signal evidence and clears picks when fusion replac
       state: fused ? 'ready' : 'scanning', coverage: [], gaps: [], scanned_through_ms: 120000, scan_end_ms: 120000,
       signals: fused ? [audio, chat, { name: 'heatmap', family: 'audience', producer: null,
         state: 'unavailable', reason: 'no_heatmap' }] : null,
+      signal_lanes: fused ? { step_ms: 1000, lanes: [
+        { name: 'audio_rise', family: 'audio', unit: 'dB', values: Array.from({ length: 120 }, (_, second) => second === 4 ? 12.4 : 1) },
+        { name: 'chat', family: 'audience', unit: 'weighted chatters', values: Array.from({ length: 120 }, (_, second) => second === 32 ? 30 : 2) },
+      ] } : null,
       candidates: fused ? [
         { ...moment, id: 21, score: 0.1, evidence: { kind: 'fused', nominated_by: ['audio_rise'], summary: 'Audio change' } },
         { ...moment, id: 22, start_ms: 30000, end_ms: 40000, anchor_ms: 32000, strength: 3, score: 0.4,
@@ -357,9 +361,16 @@ test('recording shows ranked signal evidence and clears picks when fusion replac
     await expect(moments.getByRole('button', { name: 'Create clips' })).toBeDisabled()
     const rows = moments.getByRole('button', { name: /Play moment at/ })
     await expect(rows.first()).toHaveAccessibleName('Play moment at 00:00:30')
-    await expect(rows.first()).toContainText('Chat spike')
-    await expect(rows.first()).toContainText('“<b>clip it</b>”')
-    await expect(page.locator('figcaption').filter({ hasText: 'Chat spike' })).toContainText('“<b>clip it</b>”')
+    await expect(rows.first()).toContainText('Chat: “<b>clip it</b>”')
+    await expect(rows.first().getByRole('img')).toHaveAccessibleName('Audio quiet, Most replayed unavailable, Chat top 0.1%')
+    const why = page.getByRole('region', { name: 'Why this moment' })
+    await expect(why).toContainText('Ranked 1 of 2 by agreement across signals')
+    await expect(why).toContainText('Top 0.1% of this stream · proposed it')
+    await expect(why).toContainText('“<b>clip it</b>”')
+    await expect(why).toContainText('No Most replayed graph for this video')
+    const lanes = page.getByRole('region', { name: 'Signals across the stream' })
+    await expect(lanes).toContainText('Chat moved 7 s earlier to meet what it reacts to.')
+    await expect(lanes).toContainText('Not available for this recording')
     await moments.getByRole('button', { name: 'By time' }).click()
     await expect(rows.first()).toHaveAccessibleName('Play moment at 00:00:01')
     await moments.getByRole('checkbox', { name: 'Select moment at 00:00:30' }).click()

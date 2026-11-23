@@ -3,7 +3,6 @@ import { externalUrl, offset } from '../../shared/presentation'
 import type { Candidate } from './api'
 import { VideoPlayer } from '../../shared/media-player'
 import { embedUrl, production, youtubeVideoId } from './presentation'
-import { MomentChatWords, MomentSignals } from './detection-evidence'
 
 export function MomentPlayer({ recordingUrl, moment }: { recordingUrl: string; moment: Candidate | undefined }) {
   if (!moment) {
@@ -31,13 +30,9 @@ export function MomentPlayer({ recordingUrl, moment }: { recordingUrl: string; m
         : <p className="grid aspect-video place-items-center p-6 text-sm text-muted-foreground">This recording cannot be embedded.</p>}
       <figcaption className="grid gap-1 px-4 py-3 text-sm">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 font-medium">
-            <span>{title}</span><MomentSignals moment={moment} />
-          </span>
+          <span className="font-medium tabular-nums">{title}</span>
           {external && <a className="text-muted-foreground hover:text-ink" href={external} target="_blank" rel="noreferrer">Open on site ↗</a>}
         </div>
-        {moment.evidence.summary && <p className="text-muted-foreground">{moment.evidence.summary}</p>}
-        <MomentChatWords moment={moment} />
         {status?.clipReady && moment.run_id && <Link className="font-medium text-ink underline-offset-4 hover:underline" to={`/clips/${encodeURIComponent(moment.run_id)}`}>Watch the clip made from this moment →</Link>}
       </figcaption>
     </figure>

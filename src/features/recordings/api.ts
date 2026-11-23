@@ -36,16 +36,22 @@ const candidate = z.object({
     summary: maybeText, kind: maybeText,
     nominated_by: z.array(identifier).nullish(), agreeing_families: z.array(identifier).nullish(),
     chat_words: z.array(z.string()).nullish(),
+    peak_rise_db: z.number().nullish(),
   }), preview_url: maybeText, reason: maybeText,
   run_id: identifier.nullable(),
   run: z.object({ state: z.string(), disposition: maybeText, current_revision_id: z.number().nullable() }).nullable(),
 })
 const webcamBox = z.object({ x: share, y: share, width: share, height: share })
+const signalLanes = z.object({
+  step_ms: z.number().int().positive(),
+  lanes: z.array(z.object({ name: identifier, family: identifier, unit: z.string(), values: z.array(z.number().nullable()) })),
+})
 const scanDetail = scan.extend({
   coverage: z.array(z.tuple([time, time])),
   gaps: z.array(z.object({ start_ms: time, end_ms: time, reason: z.string() })),
   candidates: z.array(candidate),
   signals: z.array(scanSignal).nullish(),
+  signal_lanes: signalLanes.nullish(),
   webcam_box: webcamBox.nullish(),
   webcam_box_origin: z.enum(['detected', 'owner']).nullish(),
   webcam_preview_artifact_id: maybeText,
@@ -68,6 +74,7 @@ export type WebcamBox = z.infer<typeof webcamBox>
 export type ScanDetail = z.infer<typeof scanDetail>
 export type JobRecording = z.infer<typeof jobRecording>
 export type PickResult = z.infer<typeof pickResult>
+export type SignalLanes = z.infer<typeof signalLanes>
 export type ScanSummary = z.infer<typeof scanSummary>
 export const maximumPicks = 50
 export const activeScanStates = new Set(['queued', 'scanning'])

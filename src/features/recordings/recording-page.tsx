@@ -12,7 +12,10 @@ import { MomentTimeline } from './moment-timeline'
 import { MomentPlayer } from './player'
 import { WebcamBoxPanel } from './webcam-box'
 import { isRanking, orderMoments, production, recordingTitle, scanStatusLabel, signalsAgree, type Tone } from './presentation'
-import { MomentChatWords, MomentSignals, ScanSignals } from './detection-evidence'
+import { ScanSignals } from './detection-evidence'
+import { SignalMeters, WhyThisMoment } from './moment-evidence'
+import { momentReason } from './signal-readings'
+import { SignalLanes } from './signal-lanes'
 import { useToast } from '../../shared/use-toast'
 import { Select } from '../../shared/select'
 import { Button } from '@/components/ui/button'
@@ -51,7 +54,7 @@ function RecordingStreamer({ scan }: { scan: ScanDetail }) {
     options.push({ value, label: scan.creator ?? 'Selected streamer' })
   }
   return (
-    <label className="grid gap-1 text-sm">
+    <label className="flex items-center gap-2 text-sm">
       <span className="text-muted-foreground">Streamer</span>
       <Select compact aria-label="Streamer" className="mt-0 max-w-56" value={value} options={options}
         disabled={assign.isPending} onChange={(id) => assign.mutate(id || null)} />
@@ -126,6 +129,8 @@ function RecordingDetail({ scanId }: { scanId: string }) {
   const picked = scan?.candidates.filter((item) => item.state !== 'available') ?? []
   const ready = picked.filter((item) => production(item)?.clipReady).length
   const active = moments.find((item) => item.id === playing) ?? moments[0]
+  const rankOrder = scan ? orderMoments(scan.candidates.filter((item) => item.score != null), false) : []
+  const rank = rankOrder.findIndex((item) => item.id === active?.id) + 1
   const update = () => Promise.all([
     cache.invalidateQueries({ queryKey: ['scans'] }),
     cache.invalidateQueries({ queryKey: ['clips'] }),
@@ -183,17 +188,34 @@ function RecordingDetail({ scanId }: { scanId: string }) {
       {query.isPending && <p role="status" className="text-muted-foreground">Loading recording…</p>}
       <QueryError query={query} what="this recording" />
       {scan && <>
-        <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-          <div className="grid gap-2">
-            <RecordingName scanId={scanId} name={scan.name} title={recordingTitle(scan)} />
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-              <StatusPill text={scanStatusLabel(scan) ?? label(scan.state)} tone={scanning ? 'active' : scan.state === 'ready' ? 'live' : 'wait'} />
-              {scan.name && scan.creator && (scan.profile_id
-                ? <Link className="hover:text-ink" to={`/streamers/${encodeURIComponent(scan.profile_id)}`}>{scan.creator}</Link>
-                : <span>{scan.creator}</span>)}
-              {source && <a className="hover:text-ink" href={source} target="_blank" rel="noreferrer">Open recording ↗</a>}
+        <header className="grid gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+            <div className="grid min-w-0 gap-2">
+              <RecordingName scanId={scanId} name={scan.name} title={recordingTitle(scan)} />
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
+                <StatusPill text={scanStatusLabel(scan) ?? label(scan.state)} tone={scanning ? 'active' : scan.state === 'ready' ? 'live' : 'wait'} />
+                {scan.name && scan.creator && (scan.profile_id
+                  ? <Link className="hover:text-ink" to={`/streamers/${encodeURIComponent(scan.profile_id)}`}>{scan.creator}</Link>
+                  : <span>{scan.creator}</span>)}
+                {source && <a className="hover:text-ink" href={source} target="_blank" rel="noreferrer">Open recording ↗</a>}
+                <RecordingStreamer scan={scan} />
+              </div>
             </div>
-            <RecordingStreamer scan={scan} />
+            {scanning && <Button variant="outline" type="button" disabled={pending} onClick={() => cancel.mutate()}
+              title={ranking ? 'Stops ranking and keeps the audio-only moments' : undefined}>
+              {ranking ? 'Skip ranking' : 'Stop scan'}
+            </Button>}
+            {!scanning && <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" size="sm" type="button" disabled={pending} onClick={() => rescan.mutate()}
+                title="Scans again and re-ranks the moments. Audio already scanned is reused when possible; picked moments and their clips are kept.">
+                {rescan.isPending ? 'Queuing…' : 'Rescan'}
+              </Button>
+              <DeleteButton kind="recording" id={scanId} name={recordingTitle(scan)} size="sm"
+                consequence="Removes this recording, its moments and the clip jobs made only from it. Clips shared with other work stay."
+                onDeleted={() => void navigate('/recordings')} />
+            </div>}
+          </div>
+          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
             <dl className="recording-figures" aria-label="Recording figures">
               <div><dt>Moments found</dt><dd>{scan.candidates.length}</dd></div>
               <div><dt>Picked</dt><dd>{picked.length}</dd></div>
@@ -201,19 +223,6 @@ function RecordingDetail({ scanId }: { scanId: string }) {
             </dl>
             <ScanSignals signals={scan.signals} recordingUrl={scan.url} />
           </div>
-          {scanning && <Button variant="outline" type="button" disabled={pending} onClick={() => cancel.mutate()}
-            title={ranking ? 'Stops ranking and keeps the audio-only moments' : undefined}>
-            {ranking ? 'Skip ranking' : 'Stop scan'}
-          </Button>}
-          {!scanning && <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" type="button" disabled={pending} onClick={() => rescan.mutate()}
-            title="Scans again and re-ranks the moments. Audio already scanned is reused when possible; picked moments and their clips are kept.">
-            {rescan.isPending ? 'Queuing…' : 'Rescan'}
-          </Button>
-          <DeleteButton kind="recording" id={scanId} name={recordingTitle(scan)} size="sm"
-            consequence="Removes this recording, its moments and the clip jobs made only from it. Clips shared with other work stay."
-            onDeleted={() => void navigate('/recordings')} />
-          </div>}
         </header>
 
         {ranking && <section className="panel grid gap-1" aria-label="Ranking progress" role="status">
@@ -230,18 +239,32 @@ function RecordingDetail({ scanId }: { scanId: string }) {
         </section>}
         <CommandError error={cancel.error} />
         <CommandError error={rescan.error} />
-        <WebcamBoxPanel scan={scan} />
-
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(22rem,2fr)] lg:items-start">
-          <div className="lg:sticky lg:top-4">
-            <MomentPlayer recordingUrl={scan.url} moment={active} />
-            <MomentTimeline candidates={scan.candidates} end={scan.scan_end_ms ?? scan.scanned_through_ms} active={active?.id} select={setPlaying} />
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(24rem,2fr)] lg:items-start">
+          <div className="contents lg:grid lg:min-w-0 lg:gap-5">
+            <div className="order-1 min-w-0"><MomentPlayer recordingUrl={scan.url} moment={active} /></div>
+            {active && <div className="order-3 min-w-0"><WhyThisMoment scan={scan} moment={active} rank={rank} ranked={rankOrder.length} scanning={scanning} /></div>}
+            <div className="order-4 min-w-0">
+              {scan.signal_lanes
+                ? <SignalLanes scan={scan} lanes={scan.signal_lanes} candidates={scan.candidates} active={active?.id} select={setPlaying} />
+                : <MomentTimeline candidates={scan.candidates} end={scan.scan_end_ms ?? scan.scanned_through_ms} active={active?.id} select={setPlaying} />}
+            </div>
+            <section className="panel order-5 grid gap-2" aria-labelledby="clip-settings">
+              <h2 id="clip-settings" className="font-medium">Clip layout for this recording</h2>
+              <Select aria-label="Recording clip layout" className="mt-0 max-w-sm" value={scan.clip_layout ?? ''} options={recordingLayoutOptions}
+                disabled={pending || scan.clip_layout === undefined}
+                onChange={(value) => layout.mutate(value === '' ? null : clipLayoutPreference.parse(value))} />
+              <p className="text-sm text-muted-foreground">{scan.clip_layout === undefined ? 'Restart ClipFarm with the updated backend to enable this setting.'
+                : `Applies to upcoming renders for this recording. ${layoutFallbackHint}`}</p>
+              {layout.isPending && <p role="status" className="text-xs text-muted-foreground">Saving layout…</p>}
+              <CommandError error={layout.error} />
+            </section>
+            <div className="order-6 min-w-0"><WebcamBoxPanel scan={scan} /></div>
           </div>
 
-          <section className="panel grid min-w-0 gap-3" aria-label="Moments">
+          <section className="panel order-2 grid min-w-0 gap-3 lg:order-none lg:sticky lg:top-4" aria-label="Moments">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="font-medium">Moments <span className="font-normal text-muted-foreground">({scan.candidates.length})</span></h2>
+                <h2 className="font-medium">Moments <span className="font-normal text-muted-foreground tabular-nums">{scan.candidates.length}</span></h2>
                 <p className="text-xs text-muted-foreground">Click to play. Tick the ones you want as clips.</p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -258,23 +281,13 @@ function RecordingDetail({ scanId }: { scanId: string }) {
                 </Button>
               </div>
             </div>
-            <div className="grid gap-2 rounded-md border border-line bg-ground p-3">
-              <h3 className="text-sm font-medium">Recording clip layout</h3>
-              <Select aria-label="Recording clip layout" className="mt-0" value={scan.clip_layout ?? ''} options={recordingLayoutOptions}
-                disabled={pending || scan.clip_layout === undefined}
-                onChange={(value) => layout.mutate(value === '' ? null : clipLayoutPreference.parse(value))} />
-              <p className="text-xs text-muted-foreground">{scan.clip_layout === undefined ? 'Restart ClipFarm with the updated backend to enable this setting.'
-                : `Applies to upcoming renders for this recording. ${layoutFallbackHint}`}</p>
-              {layout.isPending && <p role="status" className="text-xs text-muted-foreground">Saving layout…</p>}
-              <CommandError error={layout.error} />
-            </div>
             <CommandError error={picks.error} />
             {picks.data?.results.some((item) => item.status === 'unknown') &&
               <p role="status" className="text-sm text-muted-foreground">{staleMomentMessage}</p>}
             {scan.candidates.length === 0 && <p className="text-muted-foreground">{scanning ? 'Moments appear here as the scan finds them.' : 'No moments to show.'}</p>}
-            {scan.candidates.length > 0 && <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-panel lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto">
+            {scan.candidates.length > 0 && <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-panel lg:max-h-[calc(100dvh-12rem)] lg:overflow-y-auto">
               {moments.map((item) => <MomentRow
-                key={item.id} item={item} result={results.get(item.id)} checked={selected.includes(item.id)}
+                key={item.id} scan={scan} item={item} result={results.get(item.id)} checked={selected.includes(item.id)}
                 active={item.id === active?.id} play={() => setPlaying(item.id)}
                 disabled={pending || (!selected.includes(item.id) && selected.length >= maximumPicks)}
                 toggle={() => select(selected.includes(item.id) ? selected.filter((id) => id !== item.id) : [...selected, item.id])}
@@ -287,8 +300,8 @@ function RecordingDetail({ scanId }: { scanId: string }) {
   )
 }
 
-function MomentRow({ item, result, checked, active, disabled, toggle, play }: {
-  item: Candidate; result: PickResult | undefined; checked: boolean; active: boolean; disabled: boolean;
+function MomentRow({ scan, item, result, checked, active, disabled, toggle, play }: {
+  scan: ScanDetail; item: Candidate; result: PickResult | undefined; checked: boolean; active: boolean; disabled: boolean;
   toggle: () => void; play: () => void;
 }) {
   const start = offset(item.start_ms)
@@ -309,14 +322,11 @@ function MomentRow({ item, result, checked, active, disabled, toggle, play }: {
       <div className="grid gap-0.5">
         <button type="button" className="grid gap-0.5 text-left" aria-pressed={active}
           aria-label={`Play moment at ${start}`} aria-describedby={`${evidence} ${details}`} onClick={play}>
-          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 font-medium">
-            <span>{start} to {offset(item.end_ms)}</span>
-            <span id={evidence} className="empty:hidden"><MomentSignals moment={item} /></span>
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium">
+            <span className="tabular-nums">{start} to {offset(item.end_ms)}</span>
+            <span id={evidence} className="empty:hidden"><SignalMeters scan={scan} moment={item} /></span>
           </span>
-          <span id={details} className="empty:hidden">
-            {item.evidence.summary && <span className="text-xs text-muted-foreground">{item.evidence.summary}</span>}
-            <MomentChatWords moment={item} />
-          </span>
+          <span id={details} className="text-xs text-muted-foreground wrap-anywhere">{momentReason(item)}</span>
         </button>
         {pickProblem && <p className="text-destructive" role="status">{pickProblem}</p>}
         {item.reason && item.state === 'available' && !pickProblem && <p className="text-xs text-muted-foreground">{sentence(item.reason)}</p>}
