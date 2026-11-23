@@ -17,6 +17,8 @@ export const minimumBandHeight = 40
 export const maximumBandHeight = 400
 export const minimumCaptionY = 200
 export const maximumCaptionY = 1800
+export const minimumCaptionX = 200
+export const maximumCaptionX = 880
 export const minimumRegionSide = 0.03
 export const maximumNameLength = 80
 
@@ -33,7 +35,7 @@ export const layoutSpec = z.object({
   background: z.object({ kind: z.enum(['blur', 'fill', 'color']), color: colour.nullish() }),
   panels: z.array(panel).min(1).max(maximumPanels),
   band: z.object({ y: pixel, height: pixel, color: colour }).nullish(),
-  captions: z.object({ centre_y: pixel }),
+  captions: z.object({ centre_y: pixel, centre_x: pixel.optional() }),
 })
 const savedLayout = z.object({ id: identifier, name: z.string(), spec: layoutSpec, created_at: z.string(), updated_at: z.string() })
 

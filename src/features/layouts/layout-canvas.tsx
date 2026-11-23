@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { canvasHeight, canvasWidth, type LayoutPanel, type LayoutSpec, type NormalizedRectangle } from './api'
-import { clampFrame, even, panelPicture, panelSource, type Frame, type Size } from './geometry'
+import { captionCentre, clamp, clampFrame, even, panelPicture, panelSource, placeCaptions, type Frame, type Size } from './geometry'
 
 const nudge = 2
 const largeNudge = 20
@@ -10,8 +10,12 @@ const sampleTitle = 'Clip title goes here'
 // The renderer blurs the background with a 24-pixel box blur; the browser's blur reads similar at this radius.
 const backgroundBlurPx = 24
 
+// What the editor has selected: a panel by its index, the caption group or the title band.
+export type Selection = number | 'captions' | 'band' | undefined
+
 type Drag = { kind: 'move' | 'resize'; index: number; startX: number; startY: number; frame: Frame }
-  | { kind: 'band' | 'captions'; startY: number; value: number }
+  | { kind: 'band'; startY: number; value: number }
+  | { kind: 'captions'; startX: number; startY: number; x: number; y: number }
 
 function isDark(colour: string) {
   const [red, green, blue] = [1, 3, 5].map((index) => Number.parseInt(colour.slice(index, index + 2), 16) / 255)
@@ -35,16 +39,17 @@ function PanelPicture({ panel, frameUrl, source, webcam, scale }: {
   </div>
 }
 
-// The layout drawn over a real source frame at screen size. Panels drag to move and resize from their corner;
-// the title band and caption line drag up and down. Positions snap to the renderer's even pixels.
+// The layout drawn over a real source frame at screen size. Panels and the caption group drag anywhere, panels
+// resize from their corner and the title band drags up and down. Positions snap to the renderer's even pixels.
 export function LayoutCanvas({ spec, frameUrl, webcam, selected, onSelect, onChange, height }: {
-  spec: LayoutSpec; frameUrl: string; webcam: NormalizedRectangle | undefined; selected: number | undefined
-  onSelect: (index: number | undefined) => void; onChange: (spec: LayoutSpec) => void; height: number
+  spec: LayoutSpec; frameUrl: string; webcam: NormalizedRectangle | undefined; selected: Selection
+  onSelect: (selection: Selection) => void; onChange: (spec: LayoutSpec) => void; height: number
 }) {
   const [source, setSource] = useState<Size>()
   const drag = useRef<Drag | null>(null)
   const scale = height / canvasHeight
   const toCanvas = (pixels: number) => pixels / scale
+  const caption = captionCentre(spec)
 
   function updatePanel(index: number, frame: Frame) {
     onChange({ ...spec, panels: spec.panels.map((panel, at) => at === index ? { ...panel, frame: clampFrame(frame) } : panel) })
@@ -61,10 +66,9 @@ export function LayoutCanvas({ spec, frameUrl, webcam, selected, onSelect, onCha
     if (!current) return
     const dy = toCanvas(event.clientY - current.startY)
     if (current.kind === 'band' && spec.band) {
-      const y = Math.min(canvasHeight - spec.band.height, Math.max(0, even(current.value + dy)))
-      onChange({ ...spec, band: { ...spec.band, y } })
+      onChange({ ...spec, band: { ...spec.band, y: clamp(even(current.value + dy), 0, canvasHeight - spec.band.height) } })
     } else if (current.kind === 'captions') {
-      onChange({ ...spec, captions: { centre_y: Math.min(1800, Math.max(200, even(current.value + dy))) } })
+      onChange(placeCaptions(spec, current.x + toCanvas(event.clientX - current.startX), current.y + dy))
     } else if (current.kind === 'move' || current.kind === 'resize') {
       const dx = toCanvas(event.clientX - current.startX)
       const { frame } = current
@@ -74,14 +78,12 @@ export function LayoutCanvas({ spec, frameUrl, webcam, selected, onSelect, onCha
     }
   }
 
-  function keyboard(event: KeyboardEvent<HTMLDivElement>, index: number) {
+  function arrowOffset(event: KeyboardEvent<HTMLElement>): [number, number] | undefined {
     const step = event.shiftKey ? largeNudge : nudge
     const offsets: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }
     const offset = offsets[event.key]
-    if (!offset) return
-    event.preventDefault()
-    const frame = spec.panels[index].frame
-    updatePanel(index, { ...frame, x: frame.x + offset[0], y: frame.y + offset[1] })
+    if (offset) event.preventDefault()
+    return offset
   }
 
   const background = spec.background
@@ -102,28 +104,39 @@ export function LayoutCanvas({ spec, frameUrl, webcam, selected, onSelect, onCha
           onSelect(index)
           begin(event, { kind: 'move', index, startX: event.clientX, startY: event.clientY, frame: panel.frame })
         }}
-        onKeyDown={(event) => keyboard(event, index)}>
+        onKeyDown={(event) => {
+          const offset = arrowOffset(event)
+          if (offset) updatePanel(index, { ...panel.frame, x: panel.frame.x + offset[0], y: panel.frame.y + offset[1] })
+        }}>
         <PanelPicture panel={panel} frameUrl={frameUrl} source={source} webcam={webcam} scale={scale} />
         {selected === index && <span className="layout-resize" aria-hidden="true"
           onPointerDown={(event) => begin(event, { kind: 'resize', index, startX: event.clientX, startY: event.clientY, frame: panel.frame })} />}
       </div>)}
 
-      {spec.band && <div className="layout-band" style={{ top: spec.band.y * scale, height: spec.band.height * scale, background: spec.band.color }}
-        onPointerDown={(event) => spec.band && begin(event, { kind: 'band', startY: event.clientY, value: spec.band.y })}>
+      {spec.band && <div className="layout-band" role="button" tabIndex={0} aria-label="Title band" aria-pressed={selected === 'band'}
+        style={{ top: spec.band.y * scale, height: spec.band.height * scale, background: spec.band.color }}
+        onPointerDown={(event) => {
+          onSelect('band')
+          if (spec.band) begin(event, { kind: 'band', startY: event.clientY, value: spec.band.y })
+        }}
+        onKeyDown={(event) => {
+          const offset = arrowOffset(event)
+          if (offset && spec.band) onChange({ ...spec, band: { ...spec.band, y: clamp(even(spec.band.y + offset[1]), 0, canvasHeight - spec.band.height) } })
+        }}>
         <span style={{ color: isDark(spec.band.color) ? '#ffffff' : '#000000', fontSize: 58 * scale }}>{sampleTitle}</span>
       </div>}
 
-      <div className="layout-captions" style={{ top: spec.captions.centre_y * scale }} role="slider"
-        aria-label="Caption position" aria-valuemin={200} aria-valuemax={1800} aria-valuenow={spec.captions.centre_y} tabIndex={0}
-        onPointerDown={(event) => begin(event, { kind: 'captions', startY: event.clientY, value: spec.captions.centre_y })}
+      <div className="layout-captions" role="button" tabIndex={0} aria-label="Captions" aria-pressed={selected === 'captions'}
+        style={{ left: caption.x * scale, top: caption.y * scale }}
+        onPointerDown={(event) => {
+          onSelect('captions')
+          begin(event, { kind: 'captions', startX: event.clientX, startY: event.clientY, x: caption.x, y: caption.y })
+        }}
         onKeyDown={(event) => {
-          const step = event.key === 'ArrowUp' ? -largeNudge : event.key === 'ArrowDown' ? largeNudge : 0
-          if (!step) return
-          event.preventDefault()
-          onChange({ ...spec, captions: { centre_y: Math.min(1800, Math.max(200, even(spec.captions.centre_y + step))) } })
+          const offset = arrowOffset(event)
+          if (offset) onChange(placeCaptions(spec, caption.x + offset[0], caption.y + offset[1]))
         }}>
-        <span className="layout-captions-line" aria-hidden="true" />
-        <span className="layout-captions-text" style={{ fontSize: 84 * scale }}>{sampleCaption}</span>
+        <span style={{ fontSize: 84 * scale }}>{sampleCaption}</span>
       </div>
     </div>
   )

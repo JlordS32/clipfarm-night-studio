@@ -1,5 +1,6 @@
 import {
-  canvasHeight, canvasWidth, minimumPanelSide, type LayoutPanel, type LayoutSpec, type NormalizedRectangle,
+  canvasHeight, canvasWidth, maximumCaptionX, maximumCaptionY, minimumCaptionX, minimumCaptionY, minimumPanelSide,
+  type LayoutPanel, type LayoutSpec, type NormalizedRectangle,
 } from './api'
 
 export type Frame = LayoutPanel['frame']
@@ -66,4 +67,18 @@ export function layoutProblems(spec: LayoutSpec, name: string) {
   if (spec.panels.some((panel) => panel.source === 'region' && !panel.region)) problems.push('Draw the region for each region panel.')
   if (spec.background.kind === 'color' && !spec.background.color) problems.push('Choose a background colour.')
   return problems
+}
+
+// Captions are centred on a point; older layouts without a horizontal centre keep them in the middle.
+export const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
+
+export function captionCentre(spec: LayoutSpec) {
+  return { x: spec.captions.centre_x ?? canvasWidth / 2, y: spec.captions.centre_y }
+}
+
+export function placeCaptions(spec: LayoutSpec, x: number, y: number): LayoutSpec {
+  return { ...spec, captions: {
+    centre_x: clamp(even(x), minimumCaptionX, maximumCaptionX),
+    centre_y: clamp(even(y), minimumCaptionY, maximumCaptionY),
+  } }
 }
