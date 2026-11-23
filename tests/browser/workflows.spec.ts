@@ -142,6 +142,7 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await expect(page.getByText('Clip ready', { exact: true })).toBeVisible({ timeout: 10_000 })
   await expect(page.getByLabel('Recording figures')).toContainText('Picked1')
   await expect(page.getByLabel('Recording figures')).toContainText('Clips ready1')
+  await expect(page.getByRole('region', { name: /Clips from this recording/ }).getByRole('link', { name: /Fixture clip/ })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 
   await page.getByRole('link', { name: 'Watch and review' }).click()
@@ -732,6 +733,8 @@ test('owner sees why the editor skipped a picked moment and which jobs were dele
       await page.getByLabel('Sign-in code').fill('clipfarmTestCode0123456789abcdef')
       await page.getByRole('button', { name: 'Sign in' }).click()
     }
+    const recordingClips = page.getByRole('region', { name: /Clips from this recording/ })
+    await expect(recordingClips.getByText('No clips yet.', { exact: false })).toBeVisible()
     const deleted = page.getByRole('listitem').filter({ hasText: 'Clip job deleted' })
     await expect(deleted.getByRole('status')).toHaveText('Clip job deleted')
     await expect(deleted.getByRole('link', { name: 'Details' })).toHaveCount(0)

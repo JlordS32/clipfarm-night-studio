@@ -130,14 +130,17 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
   switch (path) {
     case '/v1/clips':
     case '/v1/clips/gallery': {
-      const q = new URL(request.url ?? '/', 'http://localhost').searchParams.get('q')?.toLowerCase() ?? ''
+      const galleryParams = new URL(request.url ?? '/', 'http://localhost').searchParams
+      const q = galleryParams.get('q')?.toLowerCase() ?? ''
+      const scanId = galleryParams.get('scan_id')
       const clips = [
         { ...run, run_id: runId, current_revision_id: revision, approved_revision_id: approvedRevision(), artifact_id: artifact, profile_id: streamer.id,
           decision: { title: 'Fixture clip', layout: 'react' }, technical: { duration_ms: 8000 } },
         ...(!stillDeleted ? [{ ...run, run_id: 'fixture-still', current_revision_id: 3, approved_revision_id: 3, artifact_id: stillArtifact,
           decision: { title: 'Fixture still', layout: 'fill' } }] : []),
       ]
-      return json(response, clips.filter(clip => clip.decision.title.toLowerCase().includes(q)))
+      return json(response, clips.filter(clip => clip.decision.title.toLowerCase().includes(q)
+        && (!scanId || (scanId === 'recording-one' && clip.run_id === runId))))
     }
     case '/v1/clips/fixture-still': return stillDeleted ? json(response, {}, 404) : json(response, {
       state: 'succeeded', current_revision_id: 3, approved_revision_id: 3, reviews: [],

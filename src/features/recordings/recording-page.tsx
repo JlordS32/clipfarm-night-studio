@@ -5,6 +5,7 @@ import { Link, useLocation, useParams, useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api'
 import { clipLayoutPreference, layoutFallbackHint, type ClipLayoutPreference } from '../../shared/clip-layout'
 import { useLayoutOptions } from '../layouts'
+import { RecordingClips } from '../clips'
 import { CommandError, QueryError } from '../../shared/feedback'
 import { EditorVerdict } from '../../shared/editor-verdict'
 import { externalUrl, label, offset, sentence } from '../../shared/presentation'
@@ -311,6 +312,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
             </ul>}
           </section>
         </div>
+        <RecordingClips scanId={scan.id} />
       </>}
     </section>
   )
