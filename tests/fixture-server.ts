@@ -95,6 +95,37 @@ function artifactResponse(request: IncomingMessage, response: ServerResponse) {
     'Content-Range': `bytes ${start}-${end}/${media.length}`, 'Accept-Ranges': 'bytes' }).end(bytes)
 }
 
+// Custom layouts kept in memory, and an SVG standing in for source frames and rendered previews.
+type FixtureLayout = { id: string; name: string; spec: unknown; created_at: string; updated_at: string }
+const savedLayouts: FixtureLayout[] = []
+const frameImage = '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><rect width="960" height="1080" fill="#ffd400"/><rect x="960" width="960" height="1080" fill="#1d4ed8"/></svg>'
+
+async function layouts(method: string, path: string, request: IncomingMessage, response: ServerResponse) {
+  if (path === '/v1/layouts/frame' || path === '/v1/layouts/preview') {
+    if (path === '/v1/layouts/preview') await body(request)
+    return response.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end(frameImage)
+  }
+  if (path === '/v1/layouts') {
+    if (method === 'GET') return json(response, savedLayouts)
+    const input = await body(request)
+    const layout = { id: `11111111-1111-4111-8111-${String(savedLayouts.length + 1).padStart(12, '0')}`,
+      name: input.name, spec: input.spec, created_at: timestamp, updated_at: timestamp }
+    savedLayouts.push(layout)
+    return json(response, layout, 201)
+  }
+  const index = savedLayouts.findIndex((layout) => path === `/v1/layouts/${layout.id}`)
+  if (index < 0) return json(response, {}, 404)
+  if (method === 'DELETE') {
+    const [removed] = savedLayouts.splice(index, 1)
+    return json(response, { id: removed.id, deleted: true })
+  }
+  if (method === 'POST') {
+    const input = await body(request)
+    savedLayouts[index] = { ...savedLayouts[index], name: input.name ?? savedLayouts[index].name, spec: input.spec ?? savedLayouts[index].spec }
+  }
+  return json(response, savedLayouts[index])
+}
+
 async function reads(path: string, request: IncomingMessage, response: ServerResponse) {
   switch (path) {
     case '/v1/clips': return json(response, [
@@ -308,6 +339,10 @@ const backend = createServer((request, response) => {
     return
   }
   const path = (request.url ?? '/').split('?')[0]
+  if (path.startsWith('/v1/layouts')) {
+    void layouts(request.method ?? 'GET', path, request, response).catch(() => json(response, {}, 500))
+    return
+  }
   if (request.method === 'DELETE') return deletes(path, response)
   const handler = request.method === 'POST' ? writes : reads
   void Promise.resolve(handler(path, request, response)).catch(() => json(response, {}, 500))

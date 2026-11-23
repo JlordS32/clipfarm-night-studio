@@ -3,7 +3,8 @@ import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams, useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api'
-import { clipLayoutPreference, layoutFallbackHint, layoutOptions, type ClipLayoutPreference } from '../../shared/clip-layout'
+import { clipLayoutPreference, layoutFallbackHint, type ClipLayoutPreference } from '../../shared/clip-layout'
+import { useLayoutOptions } from '../layouts'
 import { CommandError, QueryError } from '../../shared/feedback'
 import { externalUrl, label, offset, sentence } from '../../shared/presentation'
 import { activeScanStates, cancelScan, maximumNameLength, rescanScan, maximumPicks, pickCandidates, renameScan, scanQuery, setRecordingLayout, type Candidate, type PickResult, type ScanDetail } from './api'
@@ -30,7 +31,6 @@ const pickLabels: Record<string, string> = {
   deleted: 'Its clip job was deleted.',
 }
 const staleMomentMessage = 'This moment was re-ranked, pick it again.'
-const recordingLayoutOptions = [{ value: '', label: 'Use workspace default' }, ...layoutOptions]
 
 function RecordingStreamer({ scan }: { scan: ScanDetail }) {
   const cache = useQueryClient()
@@ -182,6 +182,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
   const allSelected = selectable.length > 0 && selectable.every((item) => selected.includes(item.id))
   const complete = scan?.scan_end_ms != null && scan.scanned_through_ms >= scan.scan_end_ms
   const ranking = scan !== undefined && isRanking(scan)
+  const recordingLayoutOptions = [{ value: '', label: 'Use workspace default' }, ...useLayoutOptions()]
   const replayThrough = ranking ? scan.chat_replay_through_ms : undefined
 
   return (
