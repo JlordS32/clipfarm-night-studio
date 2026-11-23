@@ -19,7 +19,7 @@ const originText = {
   detected: 'Found automatically. Every clip of this recording uses it.',
 }
 
-export function WebcamBoxPanel({ scan }: { scan: ScanDetail }) {
+export function WebcamBoxPanel({ scan, embedded = false }: { scan: ScanDetail; embedded?: boolean }) {
   const [drawing, setDrawing] = useState(false)
   const cache = useQueryClient()
   const notify = useToast()
@@ -35,10 +35,10 @@ export function WebcamBoxPanel({ scan }: { scan: ScanDetail }) {
   const preview = scan.webcam_preview_artifact_id
 
   return (
-    <section className="panel flex flex-wrap items-center justify-between gap-3" aria-label="Webcam box">
-      <div className="grid gap-0.5">
-        <h2 className="font-medium">Webcam</h2>
-        <p className="text-sm text-muted-foreground">
+    <section className={`${embedded ? 'border-t border-line pt-4' : 'panel'} flex flex-wrap items-center justify-between gap-3`} aria-label="Webcam box">
+      <div className="grid gap-1">
+        {embedded ? <h3 className="text-sm text-muted-foreground">Webcam</h3> : <h2 className="font-medium">Webcam</h2>}
+        <p className={`text-sm ${embedded ? '' : 'text-muted-foreground'}`}>
           {scan.webcam_box_origin ? originText[scan.webcam_box_origin]
             : preview ? 'Not found yet. Clips use the blurred layout until the webcam box is found or you draw it.'
             : 'Found from the first clip. Create a clip, then draw the box yourself if it is not found.'}

@@ -218,7 +218,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
                 title="Scans again and re-ranks the moments. Audio already scanned is reused when possible; picked moments and their clips are kept.">
                 {rescan.isPending ? 'Queuing…' : 'Rescan'}
               </Button>
-              <DeleteButton kind="recording" id={scanId} name={recordingTitle(scan)} size="sm"
+              <DeleteButton kind="recording" id={scanId} name={recordingTitle(scan)} menuLabel="More recording actions"
                 consequence="Removes this recording, its moments and the clip jobs made only from it. Clips shared with other work stay."
                 onDeleted={() => void navigate('/recordings')} />
             </div>}
@@ -265,18 +265,21 @@ function RecordingDetail({ scanId }: { scanId: string }) {
                 ? <SignalLanes scan={scan} lanes={scan.signal_lanes} candidates={scan.candidates} active={active?.id} select={setPlaying} />
                 : <MomentTimeline candidates={scan.candidates} end={scan.scan_end_ms ?? scan.scanned_through_ms} active={active?.id} select={setPlaying} />}
             </div>
-            <section className="panel order-5 grid gap-2" aria-labelledby="clip-settings">
-              <h2 id="clip-settings" className="font-medium">Clip layout for this recording</h2>
-              <Select aria-label="Recording clip layout" className="mt-0 max-w-sm" value={scan.clip_layout ?? ''} options={recordingLayoutOptions}
-                disabled={pending || scan.clip_layout === undefined}
-                onChange={(value) => layout.mutate(value === '' ? null : clipLayoutPreference.parse(value))} />
-              <p className="text-sm text-muted-foreground">{scan.clip_layout === undefined ? 'Restart ClipFarm with the updated backend to enable this setting.'
-                : `Applies to upcoming renders for this recording. ${layoutFallbackHint}`}</p>
-              <Link className="justify-self-start text-sm font-medium text-ink underline-offset-4 hover:underline" to="/layouts/new">Design a custom layout →</Link>
-              {layout.isPending && <p role="status" className="text-xs text-muted-foreground">Saving layout…</p>}
-              <CommandError error={layout.error} />
+            <section className="panel order-5 grid gap-4" aria-labelledby="clip-settings">
+              <h2 id="clip-settings" className="font-medium">Clip settings</h2>
+              <div className="grid gap-2">
+                <h3 className="text-sm text-muted-foreground">Layout</h3>
+                <Select aria-label="Recording clip layout" className="mt-0 max-w-sm" value={scan.clip_layout ?? ''} options={recordingLayoutOptions}
+                  disabled={pending || scan.clip_layout === undefined}
+                  onChange={(value) => layout.mutate(value === '' ? null : clipLayoutPreference.parse(value))} />
+                <p className="text-sm text-muted-foreground">{scan.clip_layout === undefined ? 'Restart ClipFarm with the updated backend to enable this setting.'
+                  : `Applies to upcoming renders for this recording. ${layoutFallbackHint}`}</p>
+                <Link className="justify-self-start text-sm font-medium text-ink underline-offset-4 hover:underline" to="/layouts/new">Design a custom layout →</Link>
+                {layout.isPending && <p role="status" className="text-xs text-muted-foreground">Saving layout…</p>}
+                <CommandError error={layout.error} />
+              </div>
+              <WebcamBoxPanel scan={scan} embedded />
             </section>
-            <div className="order-6 min-w-0"><WebcamBoxPanel scan={scan} /></div>
           </div>
 
           <section className="panel order-2 grid min-w-0 gap-3 lg:order-none lg:sticky lg:top-4" aria-label="Moments">
@@ -337,7 +340,7 @@ function MomentRow({ scan, item, score, result, checked, active, disabled, toggl
   const pickProblem = result && item.state === 'available' ? pickLabels[result.status] : undefined
 
   return (
-    <li className={`grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 border-l-2 px-3 py-2.5 text-sm ${active
+    <li className={`grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 border-l-2 px-3 py-3 text-sm ${active
       ? 'border-l-primary bg-white/[0.06]' : `${signalsAgree(item) ? 'border-l-primary/35' : 'border-l-transparent'} hover:bg-white/[0.03]`}`}>
       <div className="pt-0.5">
         {item.state === 'available'
@@ -355,10 +358,10 @@ function MomentRow({ scan, item, score, result, checked, active, disabled, toggl
         </button>
         {pickProblem && <p className="text-destructive" role="status">{pickProblem}</p>}
         {item.reason && item.state === 'available' && !pickProblem && <p className="text-xs text-muted-foreground">{sentence(item.reason)}</p>}
-        {status && <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        {status && <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
           {status.removed
             ? <span role="status" className="event-chip" data-category="problem"><i aria-hidden="true" />{status.text}</span>
-            : <span role="status">{status.text}</span>}
+            : <span role="status" className="text-muted-foreground">{status.text}</span>}
           {status.clipReady && run && <Link className="font-medium text-ink underline-offset-4 hover:underline" to={`/clips/${encodeURIComponent(run)}`}>Watch and review →</Link>}
           {!status.clipReady && status.removed !== 'job' && run && <Link className="text-muted-foreground hover:text-ink" to={`/runs/${encodeURIComponent(run)}`}>Details</Link>}
         </div>}
