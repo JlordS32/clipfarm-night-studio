@@ -41,6 +41,19 @@ export function strengthLabel(decibels: number) {
   return `+${decibels.toFixed(1)} dB`
 }
 
+export function orderMoments(candidates: Candidate[], byTime: boolean) {
+  return candidates.toSorted((first, second) => {
+    const firstScore = first.score ?? -Infinity
+    const secondScore = second.score ?? -Infinity
+    if (!byTime && firstScore !== secondScore) return secondScore - firstScore
+    return first.start_ms - second.start_ms || first.id - second.id
+  })
+}
+
+export function signalsAgree(moment: Candidate) {
+  return new Set(moment.evidence.agreeing_families).size >= 2
+}
+
 const millisecondsPerSecond = 1_000
 
 // Embedded players play the moment in place. YouTube honours both bounds; Twitch only a start.

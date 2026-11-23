@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams, useNavigate } from 'react-router'
@@ -11,7 +11,8 @@ import { setRecordingStreamer, streamersQuery } from '../streamers'
 import { MomentTimeline } from './moment-timeline'
 import { MomentPlayer } from './player'
 import { WebcamBoxPanel } from './webcam-box'
-import { production, recordingTitle, scanLabels, strengthLabel, type Tone } from './presentation'
+import { orderMoments, production, recordingTitle, scanLabels, signalsAgree, type Tone } from './presentation'
+import { MomentChatWords, MomentSignals, ScanSignals } from './detection-evidence'
 import { useToast } from '../../shared/use-toast'
 import { Select } from '../../shared/select'
 import { Button } from '@/components/ui/button'
@@ -23,9 +24,9 @@ import { DeleteButton } from '../storage'
 
 const pickLabels: Record<string, string> = {
   failed: 'Could not queue this moment. Select it again.',
-  unknown: 'This moment is no longer available.',
   deleted: 'Its clip job was deleted.',
 }
+const staleMomentMessage = 'This moment was re-ranked, pick it again.'
 const recordingLayoutOptions = [{ value: '', label: 'Use workspace default' }, ...layoutOptions]
 
 function RecordingStreamer({ scan }: { scan: ScanDetail }) {
@@ -107,7 +108,8 @@ export function RecordingPage() {
 }
 
 function RecordingDetail({ scanId }: { scanId: string }) {
-  const [selection, setSelection] = useState<number[]>([])
+  const [selection, setSelection] = useState<{ fused: boolean; ids: number[] }>()
+  const [byTime, setByTime] = useState(false)
   const [playing, setPlaying] = useState<number>()
   const cache = useQueryClient()
   const notify = useToast()
@@ -115,22 +117,30 @@ function RecordingDetail({ scanId }: { scanId: string }) {
   const scanOptions = scanQuery(scanId)
   const query = useQuery(scanOptions)
   const scan = query.data
-  const available = scan?.candidates.filter((item) => item.state === 'available') ?? []
-  const selected = selection.filter((id) => available.some((item) => item.id === id))
+  const fused = scan?.signals != null
+  const ranked = scan?.candidates.some((item) => item.score != null) ?? false
+  const moments = scan ? orderMoments(scan.candidates, byTime || !ranked) : []
+  const available = moments.filter((item) => item.state === 'available')
+  const selected = selection?.fused === fused ? selection.ids.filter((id) => available.some((item) => item.id === id)) : []
+  const select = (ids: number[]) => setSelection({ fused, ids })
   const picked = scan?.candidates.filter((item) => item.state !== 'available') ?? []
   const ready = picked.filter((item) => production(item)?.clipReady).length
-  const active = scan?.candidates.find((item) => item.id === playing) ?? scan?.candidates[0]
+  const active = moments.find((item) => item.id === playing) ?? moments[0]
   const update = () => Promise.all([
     cache.invalidateQueries({ queryKey: ['scans'] }),
     cache.invalidateQueries({ queryKey: ['clips'] }),
   ])
   const picks = useMutation({
     mutationFn: async (ids: number[]) => {
-      await query.refetch({ throwOnError: true })
-      return pickCandidates(scanId, ids)
+      const latest = (await query.refetch({ throwOnError: true })).data
+      const currentIds = new Set(latest?.candidates.map((item) => item.id))
+      const current = ids.filter((id) => currentIds.has(id))
+      const stale = ids.filter((id) => !currentIds.has(id)).map((id): PickResult => ({ candidate_id: id, status: 'unknown' }))
+      const submitted = current.length ? await pickCandidates(scanId, current) : { results: [] }
+      return { results: [...submitted.results, ...stale] }
     },
     onSuccess: (result) => {
-      setSelection([])
+      setSelection(undefined)
       const queued = result.results.filter((item) => item.run_id).length
       if (queued > 0) notify({ text: `${queued} clip${queued === 1 ? '' : 's'} queued for production`, tone: 'info' })
     },
@@ -154,11 +164,11 @@ function RecordingDetail({ scanId }: { scanId: string }) {
     },
   })
   const pending = picks.isPending || cancel.isPending || layout.isPending
-  const results = new Map(picks.data?.results.map((item) => [item.candidate_id, item]))
+  const results = new Map<number, PickResult>(picks.data?.results.map((item) => [item.candidate_id, item]))
   const source = externalUrl(scan?.url)
   const scanning = scan !== undefined && activeScanStates.has(scan.state)
   const selectable = available.slice(0, maximumPicks)
-  const allSelected = selectable.length > 0 && selected.length === selectable.length
+  const allSelected = selectable.length > 0 && selectable.every((item) => selected.includes(item.id))
   const complete = scan?.scan_end_ms != null && scan.scanned_through_ms >= scan.scan_end_ms
 
   return (
@@ -183,6 +193,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
               <div><dt>Picked</dt><dd>{picked.length}</dd></div>
               <div className={ready > 0 ? 'lead' : undefined}><dt>Clips ready</dt><dd>{ready}</dd></div>
             </dl>
+            <ScanSignals signals={scan.signals} recordingUrl={scan.url} />
           </div>
           {scanning && <Button variant="outline" type="button" disabled={pending} onClick={() => cancel.mutate()}>Stop scan</Button>}
           {!scanning && <DeleteButton kind="recording" id={scanId} name={recordingTitle(scan)} size="sm"
@@ -214,8 +225,12 @@ function RecordingDetail({ scanId }: { scanId: string }) {
                 <p className="text-xs text-muted-foreground">Click to play. Tick the ones you want as clips.</p>
               </div>
               <div className="flex flex-wrap gap-2">
+                {ranked && <Button variant="outline" type="button" aria-pressed={byTime}
+                  onClick={() => { setPlaying(active?.id); setByTime(!byTime) }} title={byTime ? 'Sort by score' : 'Sort by time'}>
+                  By time
+                </Button>}
                 {selectable.length > 1 && <Button variant="outline" type="button" disabled={pending} onClick={() =>
-                  setSelection(allSelected ? [] : selectable.map((item) => item.id))}>
+                  select(allSelected ? [] : selectable.map((item) => item.id))}>
                   {allSelected ? 'Clear selection' : 'Select all'}
                 </Button>}
                 <Button type="button" disabled={pending || selected.length === 0} onClick={() => picks.mutate(selected)}>
@@ -234,13 +249,15 @@ function RecordingDetail({ scanId }: { scanId: string }) {
               <CommandError error={layout.error} />
             </div>
             <CommandError error={picks.error} />
+            {picks.data?.results.some((item) => item.status === 'unknown') &&
+              <p role="status" className="text-sm text-muted-foreground">{staleMomentMessage}</p>}
             {scan.candidates.length === 0 && <p className="text-muted-foreground">{scanning ? 'Moments appear here as the scan finds them.' : 'No moments to show.'}</p>}
             {scan.candidates.length > 0 && <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-panel lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto">
-              {scan.candidates.map((item) => <MomentRow
+              {moments.map((item) => <MomentRow
                 key={item.id} item={item} result={results.get(item.id)} checked={selected.includes(item.id)}
                 active={item.id === active?.id} play={() => setPlaying(item.id)}
                 disabled={pending || (!selected.includes(item.id) && selected.length >= maximumPicks)}
-                toggle={() => setSelection(selected.includes(item.id) ? selected.filter((id) => id !== item.id) : [...selected, item.id])}
+                toggle={() => select(selected.includes(item.id) ? selected.filter((id) => id !== item.id) : [...selected, item.id])}
               />)}
             </ul>}
           </section>
@@ -255,21 +272,31 @@ function MomentRow({ item, result, checked, active, disabled, toggle, play }: {
   toggle: () => void; play: () => void;
 }) {
   const start = offset(item.start_ms)
+  const details = useId()
+  const evidence = useId()
   const status = production(item)
   const run = item.run_id ?? result?.run_id
   const pickProblem = result && item.state === 'available' ? pickLabels[result.status] : undefined
 
   return (
-    <li className={`grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-l-2 px-3 py-2.5 text-sm ${active ? 'border-l-primary bg-white/[0.06]' : 'border-l-transparent hover:bg-white/[0.03]'}`}>
+    <li className={`grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-l-2 px-3 py-2.5 text-sm ${active
+      ? 'border-l-primary bg-white/[0.06]' : `${signalsAgree(item) ? 'border-l-primary/35' : 'border-l-transparent'} hover:bg-white/[0.03]`}`}>
       <div className="pt-0.5">
         {item.state === 'available'
           ? <Checkbox checked={checked} disabled={disabled} onCheckedChange={toggle} aria-label={`Select moment at ${start}`} />
           : <span className="status-dot mt-1.5" data-tone={status?.tone ?? 'neutral'} aria-hidden="true" />}
       </div>
       <div className="grid gap-0.5">
-        <button type="button" className="grid gap-0.5 text-left" aria-pressed={active} aria-label={`Play moment at ${start}`} onClick={play}>
-          <span className="font-medium">{start} to {offset(item.end_ms)}<span className="ml-2 font-mono text-xs text-muted-foreground">{strengthLabel(item.strength)}</span></span>
-          {item.evidence.summary && <span className="text-xs text-muted-foreground">{item.evidence.summary}</span>}
+        <button type="button" className="grid gap-0.5 text-left" aria-pressed={active}
+          aria-label={`Play moment at ${start}`} aria-describedby={`${evidence} ${details}`} onClick={play}>
+          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 font-medium">
+            <span>{start} to {offset(item.end_ms)}</span>
+            <span id={evidence} className="empty:hidden"><MomentSignals moment={item} /></span>
+          </span>
+          <span id={details} className="empty:hidden">
+            {item.evidence.summary && <span className="text-xs text-muted-foreground">{item.evidence.summary}</span>}
+            <MomentChatWords moment={item} />
+          </span>
         </button>
         {pickProblem && <p className="text-destructive" role="status">{pickProblem}</p>}
         {item.reason && item.state === 'available' && !pickProblem && <p className="text-xs text-muted-foreground">{sentence(item.reason)}</p>}

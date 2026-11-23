@@ -296,6 +296,80 @@ test('owner edits streamer channels and changes the icon shown in the list', asy
   }
 })
 
+test('recording shows ranked signal evidence and clears picks when fusion replaces moments', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 390, height: 844 } })
+  const finish = Promise.withResolvers<void>()
+  try {
+    const page = await context.newPage()
+    if (!ownerSession) {
+      await page.goto('/')
+      await page.getByLabel('Sign-in code').fill('clipfarmTestCode0123456789abcdef')
+      await page.getByRole('button', { name: 'Sign in' }).click()
+      await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible()
+    }
+    const scanUrl = '/v1/scans/detection-scan'
+    const url = 'https://www.youtube.com/watch?v=iatsOnNoLiI'
+    const moment = { id: 11, start_ms: 1000, end_ms: 10000, anchor_ms: 4000, state: 'available',
+      strength: 12.4, run_id: null, run: null, evidence: { summary: 'Audio change' } }
+    const audio = { name: 'audio_rise', family: 'audio', producer: 'rolling-audio-v1', state: 'available' }
+    const chat = { name: 'chat', family: 'audience', producer: 'chat-v1', state: 'available',
+      reaction_delay_ms: 7000, observed_until_ms: 120000 }
+    let fused = false
+    await page.route(`**${scanUrl}`, route => route.fulfill({ json: {
+      id: 'detection-scan', url, model: 'fixture-model', name: 'Detection fixture', created_at: '2026-11-23',
+      state: fused ? 'ready' : 'scanning', coverage: [], gaps: [], scanned_through_ms: 120000, scan_end_ms: 120000,
+      signals: fused ? [audio, chat, { name: 'heatmap', family: 'audience', producer: null,
+        state: 'unavailable', reason: 'no_heatmap' }] : null,
+      candidates: fused ? [
+        { ...moment, id: 21, score: 0.1, evidence: { kind: 'fused', nominated_by: ['audio_rise'], summary: 'Audio change' } },
+        { ...moment, id: 22, start_ms: 30000, end_ms: 40000, anchor_ms: 32000, strength: 3, score: 0.4,
+          signals: [{ name: 'chat', family: 'audience', producer: 'chat-v1', percentile: 1,
+            rank: 1, contribution: 0.4, nominated: true, peak_ms: 32000 }],
+          evidence: { kind: 'fused', nominated_by: ['audio_rise', 'chat'], agreeing_families: ['audio', 'audience'],
+            summary: 'Audio and chat peaked together', chat_words: ['<b>clip it</b>'] } },
+      ] : [moment],
+    } }))
+    let submitted: number[] | undefined
+    await page.route(`**${scanUrl}/picks`, async route => {
+      submitted = route.request().postDataJSON().candidate_ids
+      await route.fulfill({ json: { results: [{ candidate_id: 22, status: 'unknown' }] } })
+    })
+    await page.route('**/v1/events/stream', async route => {
+      await finish.promise
+      await route.fulfill({
+        contentType: 'text/event-stream',
+        body: 'id: 8\nevent: change\ndata: {"kind":"scan_updated","scan_id":"detection-scan","state":"ready"}\n\n',
+      })
+    })
+    await page.goto('/recordings/detection-scan')
+    const moments = page.getByRole('region', { name: 'Moments' })
+    await expect(moments.getByText('+12.4 dB')).toBeVisible()
+    await expect(page.getByRole('list', { name: 'Detection signals' })).toHaveCount(0)
+    await moments.getByRole('checkbox', { name: 'Select moment at 00:00:01' }).click()
+    await expect(moments.getByRole('button', { name: 'Create 1 clip' })).toBeEnabled()
+    fused = true
+    finish.resolve()
+    const signals = page.getByRole('list', { name: 'Detection signals' })
+    await expect(signals).toContainText('Chat (delay 7 s) · until 00:02:00')
+    await expect(signals.getByTitle('No Most replayed graph')).toBeVisible()
+    await expect(moments.getByRole('button', { name: 'Create clips' })).toBeDisabled()
+    const rows = moments.getByRole('button', { name: /Play moment at/ })
+    await expect(rows.first()).toHaveAccessibleName('Play moment at 00:00:30')
+    await expect(rows.first()).toContainText('Chat spike')
+    await expect(rows.first()).toContainText('“<b>clip it</b>”')
+    await expect(page.locator('figcaption').filter({ hasText: 'Chat spike' })).toContainText('“<b>clip it</b>”')
+    await moments.getByRole('button', { name: 'By time' }).click()
+    await expect(rows.first()).toHaveAccessibleName('Play moment at 00:00:01')
+    await moments.getByRole('checkbox', { name: 'Select moment at 00:00:30' }).click()
+    await moments.getByRole('button', { name: 'Create 1 clip' }).click()
+    await expect(moments.getByText('This moment was re-ranked, pick it again.')).toBeVisible()
+    expect(submitted).toEqual([22])
+  } finally {
+    finish.resolve()
+    await context.close()
+  }
+})
+
 test('owner recovers the model account, works clip jobs, reviews the queue and reads activity', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 1440, height: 900 } })
   const page = await context.newPage()

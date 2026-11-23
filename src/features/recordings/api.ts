@@ -13,6 +13,16 @@ export const maximumNameLength = 120
 const identifier = z.string().min(1)
 const time = z.number().int().nonnegative()
 const maybeText = z.string().nullish()
+const share = z.number().min(0).max(1)
+const signalIdentity = z.object({ name: identifier, family: identifier, producer: maybeText })
+const scanSignal = signalIdentity.extend({
+  state: z.enum(['available', 'unavailable']), reason: maybeText,
+  reaction_delay_ms: time.nullish(), observed_until_ms: time.nullish(),
+})
+const contribution = signalIdentity.extend({
+  percentile: share, rank: z.number().int().positive(), contribution: z.number(),
+  nominated: z.boolean(), peak_ms: time,
+})
 const scan = z.object({
   id: identifier, url: z.string(), model: z.string(), name: maybeText, state: z.string(), reason: maybeText,
   creator: maybeText, profile_id: identifier.nullish(), duration_ms: time.nullish(), scanned_through_ms: time,
@@ -21,16 +31,21 @@ const scan = z.object({
 const scanSummary = scan.extend({ candidate_count: z.number() })
 const candidate = z.object({
   id: z.number().int().positive(), start_ms: time, end_ms: time, anchor_ms: time, strength: z.number(), state: z.string(),
-  evidence: z.object({ summary: maybeText }), preview_url: maybeText, reason: maybeText,
+  score: z.number().nullish(), signals: z.array(contribution).nullish(),
+  evidence: z.object({
+    summary: maybeText, kind: maybeText,
+    nominated_by: z.array(identifier).nullish(), agreeing_families: z.array(identifier).nullish(),
+    chat_words: z.array(z.string()).nullish(),
+  }), preview_url: maybeText, reason: maybeText,
   run_id: identifier.nullable(),
   run: z.object({ state: z.string(), disposition: maybeText, current_revision_id: z.number().nullable() }).nullable(),
 })
-const share = z.number().min(0).max(1)
 const webcamBox = z.object({ x: share, y: share, width: share, height: share })
 const scanDetail = scan.extend({
   coverage: z.array(z.tuple([time, time])),
   gaps: z.array(z.object({ start_ms: time, end_ms: time, reason: z.string() })),
   candidates: z.array(candidate),
+  signals: z.array(scanSignal).nullish(),
   webcam_box: webcamBox.nullish(),
   webcam_box_origin: z.enum(['detected', 'owner']).nullish(),
   webcam_preview_artifact_id: maybeText,
