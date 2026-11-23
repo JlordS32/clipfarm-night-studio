@@ -1,7 +1,7 @@
 import './carbon.css'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { recentScansQuery, recordingLibraryPages, recordingTitle } from '../recordings'
 import { clipPages, clipLink, clipTitle } from '../clips'
@@ -76,7 +76,7 @@ function WorkspaceSearch({ open, setOpen }: { open: boolean; setOpen: (open: boo
   const unique = <T extends { path: string }>(items: T[]) => [...new Map(items.map(item => [item.path, item])).values()]
   const groups = [
     { heading: 'Pages', kind: 'page', items: destinations.map(item => ({ path: item.path, label: item.label })) },
-    { heading: 'Recordings', kind: 'recording', items: unique((scans.data?.pages.flat() ?? []).map(r => ({ path: recordingLink(r.id), label: recordingTitle(r) }))) },
+    { heading: 'Recordings', kind: 'recording', items: unique((scans.data?.pages.flatMap(page => page.scans) ?? []).map(r => ({ path: recordingLink(r.id), label: recordingTitle(r) }))) },
     { heading: 'Clips', kind: 'clip', items: unique((clips.data?.pages.flat() ?? []).map(c => ({ path: clipLink(c), label: clipTitle(c) }))) },
   ]
   const go = (path: string) => {
@@ -127,10 +127,11 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const recentRecordings = (recent.data ?? []).map(recording => ({ ...recording, title: recordingTitle(recording) }))
   function destinationLink(item: Destination) {
     const badge = badges.get(item.path)
-    return <NavLink key={item.path} end={item.path === '/'} to={item.path} aria-label={item.label} aria-description={badge?.description}>
+    return <Link key={item.path} to={item.path} aria-current={item.path === current?.path ? 'page' : undefined}
+      aria-label={item.label} aria-description={badge?.description}>
       <Icon path={item.symbol} />{item.label}
       {badge && <span className="workspace-nav-count" title={badge.description} aria-hidden="true">{badge.text}</span>}
-    </NavLink>
+    </Link>
   }
   return <div className="workspace-shell"><aside className="workspace-sidebar">
     <Link className="workspace-brand" to="/"><span className="brand-mark" aria-hidden="true" />ClipFarm</Link>

@@ -3,7 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
 import { QueryError } from '../../shared/feedback'
 import { dateLabel, label } from '../../shared/presentation'
-import { isUnavailableRecordingLibrary, recentScansQuery, recordingLibraryPages, recordingLibraryQuery, type ScanSummary } from './api'
+import { recentScansQuery, recordingLibraryPages, recordingLibraryQuery, type ScanSummary } from './api'
 import { recordingTitle, scanStatusLabel } from './presentation'
 import { RecordingLibrary } from './recording-library'
 import { streamersQuery } from '../streamers'
@@ -50,11 +50,11 @@ export function RecordingsListPage() {
   const [params, setParams] = useSearchParams()
   const filters = readLibraryFilters(params)
   const query = useInfiniteQuery(recordingLibraryQuery(filters.criteria))
-  const needsBackendRestart = Boolean(filters.criteria.size) && isUnavailableRecordingLibrary(query.error)
+  const needsBackendRestart = query.data?.pages.some(page => page.unavailable) ?? false
   const fallback = useInfiniteQuery({ ...recordingLibraryPages, enabled: needsBackendRestart })
   const library = needsBackendRestart ? fallback : query
   const profiles = useQuery(streamersQuery)
-  const scans = [...new Map(library.data?.pages.flat().map((scan) => [scan.id, scan])).values()]
+  const scans = [...new Map(library.data?.pages.flatMap(page => page.scans).map((scan) => [scan.id, scan])).values()]
   const filtered = Boolean(filters.q || filters.profile || filters.unassigned || filters.state || filters.provider)
 
   function update(changes: Record<string, string>) {

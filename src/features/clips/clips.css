@@ -75,9 +75,14 @@
 
 .clip-review-body {
   display: grid;
+  grid-template-areas: "decisions" "stage" "inspector";
   align-items: start;
   gap: 16px;
 }
+
+.clip-review-body > .clip-stage { grid-area: stage; }
+.clip-decisions { grid-area: decisions; }
+.clip-inspector { grid-area: inspector; }
 
 .clip-stage {
   min-width: 0;
@@ -111,7 +116,7 @@
   object-fit: contain;
 }
 
-.clip-inspector {
+.clip-inspector, .clip-decisions {
   min-width: 0;
   overflow-wrap: anywhere;
   border: 1px solid var(--color-line);
@@ -191,7 +196,13 @@
 @container (min-width: 32rem) {
   .clip-review-body {
     grid-template-columns: minmax(0, 1fr) minmax(16.5rem, 0.83fr);
+    grid-template-areas: "stage decisions" "stage inspector";
+    grid-template-rows: auto 1fr;
+    row-gap: 0;
   }
+
+  .clip-decisions { border-radius: 8px 8px 0 0; border-bottom: 0; }
+  .clip-inspector { border-radius: 0 0 8px 8px; }
 
   .clip-review-body > .clip-stage {
     --clip-player-height: clamp(16rem, calc(100dvh - 21rem), 48rem);
@@ -201,7 +212,7 @@
 @container (min-width: 64rem) {
   .clip-review-body {
     grid-template-columns: minmax(0, 1fr) minmax(22rem, 26rem);
-    gap: 24px;
+    column-gap: 24px;
   }
 
   .clip-inspector-section {

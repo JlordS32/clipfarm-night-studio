@@ -108,11 +108,11 @@ export function DatePicker({ value, onChange, min, max, className, ...aria }: Da
           <div className="mb-2 flex items-center justify-between">
             <button type="button" className="grid size-8 place-items-center rounded-md hover:bg-muted" aria-label="Previous month"
               disabled={Boolean(min && min >= toIso(month))}
-              onClick={() => moveTo(shiftMonth(focused, -1))}><ChevronLeft className="size-4" /></button>
+              onClick={() => setFocused(clampDate(shiftMonth(focused, -1)))}><ChevronLeft className="size-4" /></button>
             <span className="text-sm font-medium" aria-live="polite">{monthTitle.format(month)}</span>
             <button type="button" className="grid size-8 place-items-center rounded-md hover:bg-muted" aria-label="Next month"
               disabled={Boolean(max && max < toIso(shiftMonth(month, 1)))}
-              onClick={() => moveTo(shiftMonth(focused, 1))}><ChevronRight className="size-4" /></button>
+              onClick={() => setFocused(clampDate(shiftMonth(focused, 1)))}><ChevronRight className="size-4" /></button>
           </div>
           <div ref={grid} className="grid gap-0.5 text-center" role="grid" aria-label={monthTitle.format(month)}>
             <div role="row" className="grid grid-cols-7">{weekdays.map((day) => <span role="columnheader" key={day.getDay()} className="pb-1 text-xs text-muted-foreground">{weekdayName.format(day)}</span>)}</div>

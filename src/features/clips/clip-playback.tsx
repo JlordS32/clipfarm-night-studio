@@ -174,14 +174,7 @@ function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipRevie
       </header>
 
       <div className="clip-review-body">
-        <div className="clip-stage">
-          {revision ? <ClipVideo key={revision.id} id={revision.artifact_id} playerRef={player}
-            onReady={(ready) => setLoadedRevision(ready ? opened : undefined)} /> :
-            <p className="p-5 text-muted-foreground">This revision has no playable render.</p>}
-        </div>
-
-        <div className="clip-inspector">
-          <div className="clip-inspector-section grid gap-3">
+          <div className="clip-decisions clip-inspector-section grid gap-3">
             {settled && <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="grid gap-1">
                 {changing && <h3 className="font-medium">Change decision</h3>}
@@ -212,6 +205,13 @@ function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipRevie
             }}>Refresh history before trying again</Button>}
           </div>
 
+        <div className="clip-stage">
+          {revision ? <ClipVideo key={revision.id} id={revision.artifact_id} playerRef={player}
+            onReady={(ready) => setLoadedRevision(ready ? opened : undefined)} /> :
+            <p className="p-5 text-muted-foreground">This revision has no playable render.</p>}
+        </div>
+
+        <div className="clip-inspector">
           <div className="clip-inspector-section grid gap-3">
             <label className="text-sm font-medium">Opened revision<Select value={String(opened)} disabled={decision.isPending}
               options={clip.revisions.map((item) => ({

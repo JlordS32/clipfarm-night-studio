@@ -8,7 +8,7 @@ const maximumBodyBytes = 16_384
 const maximumDestinationLength = 4096
 const tokenBytes = 24
 const codePattern = /^[A-Za-z0-9_-]{32}$/
-const workspacePath = /^\/(?:dashboard|activity|jobs|gallery|review|(?:clips|runs|recordings|streamers|settings|layouts)(?:\/[a-zA-Z0-9_-]+)?)?\/?$/
+const workspacePath = /^\/(?:dashboard|activity|jobs|gallery|review|(?:clips|runs|recordings|streamers|layouts)(?:\/[a-zA-Z0-9_-]+)?|settings(?:\/[a-zA-Z0-9_-]+){0,2})?\/?$/
 const htmlAttributeEscapes: Record<string, string> = { '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }
 const escapeAttribute = (value: string) => value.replace(/[&"<>]/g, character => htmlAttributeEscapes[character])
 const signInPage = (destination: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in | ClipFarm</title>

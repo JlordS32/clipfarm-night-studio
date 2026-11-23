@@ -146,6 +146,10 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
 
   await page.getByRole('link', { name: 'Watch and review' }).click()
   await expect(page).toHaveURL(/\/clips\/sample-run$/)
+  await page.waitForFunction(() => {
+    const video = document.querySelector('video')
+    return video && video.readyState >= HTMLMediaElement.HAVE_METADATA
+  })
   await page.locator('video').evaluate((element) => { (element as HTMLVideoElement).currentTime = 3 })
   await page.waitForFunction(() => {
     const video = document.querySelector('video')

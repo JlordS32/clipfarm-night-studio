@@ -10,7 +10,7 @@ const pageSize = 25
 const recentCount = 5
 const jobRecordingRefreshMs = 60_000
 const notFoundStatus = 404
-export const isUnavailableRecordingLibrary = (error: unknown) =>
+const isUnavailableRecordingLibrary = (error: unknown) =>
   error instanceof ApiError && error.status === notFoundStatus
 export const maximumNameLength = 120
 const identifier = z.string().min(1)
@@ -110,13 +110,14 @@ export function scanListQuery(profileId?: string | null) {
 export const scanPages = scanListQuery()
 
 type LibraryCursor = { at: string; id: string }
+type LibraryPage = { scans: ScanSummary[]; unavailable: boolean }
 
 export function recordingLibraryQuery(filters?: URLSearchParams) {
   const criteria = filters?.toString() ?? ''
   return infiniteQueryOptions({
     queryKey: ['scans', 'library', criteria],
     initialPageParam: null as LibraryCursor | null,
-    queryFn: async ({ pageParam, signal }) => {
+    queryFn: async ({ pageParam, signal }): Promise<LibraryPage> => {
       const params = new URLSearchParams(criteria)
       params.set('limit', String(pageSize))
       if (pageParam) {
@@ -124,18 +125,19 @@ export function recordingLibraryQuery(filters?: URLSearchParams) {
         params.set('cursor_id', pageParam.id)
       }
       try {
-        return await readJson(`${scansPath}/library?${params}`, z.array(scanSummary), signal)
+        const scans = await readJson(`${scansPath}/library?${params}`, z.array(scanSummary), signal)
+        return { scans, unavailable: false }
       } catch (error) {
+        if (!isUnavailableRecordingLibrary(error)) throw error
+        if (criteria) return { scans: [], unavailable: true }
         // Keep the unfiltered library usable while a running backend awaits its restart.
-        if (!criteria && isUnavailableRecordingLibrary(error)) {
-          return listScans(pageSize, pageParam?.at ?? null, signal)
-        }
-        throw error
+        const scans = await listScans(pageSize, pageParam?.at ?? null, signal)
+        return { scans, unavailable: false }
       }
     },
     getNextPageParam: (page) => {
-      const last = page.at(-1)
-      if (last && page.length === pageSize) return { at: last.created_at, id: last.id }
+      const last = page.scans.at(-1)
+      if (last && page.scans.length === pageSize) return { at: last.created_at, id: last.id }
     },
     refetchInterval: statusRefreshMs,
   })

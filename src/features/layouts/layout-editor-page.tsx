@@ -142,14 +142,29 @@ function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: strin
         onClick={() => { setSpec(preset.spec); setSelected(0) }}>{preset.name}</Button>)}
     </div>
   </section>
+  const layerActions = panelIndex !== undefined && <div className="flex flex-wrap gap-1">
+    <Button size="sm" variant="ghost" type="button" disabled={panelIndex === 0} onClick={() => movePanel(panelIndex, -1)}>Send back</Button>
+    <Button size="sm" variant="ghost" type="button" disabled={panelIndex === spec.panels.length - 1} onClick={() => movePanel(panelIndex, 1)}>Bring forward</Button>
+    <Button size="sm" variant="ghost" type="button" disabled={spec.panels.length === 1} onClick={() => {
+      setSpec({ ...spec, panels: spec.panels.filter((_, at) => at !== panelIndex) })
+      setSelected(undefined)
+    }}>Remove</Button>
+  </div>
   const layers = <section className="panel grid gap-2" aria-labelledby="layout-layers">
-    <h2 id="layout-layers" className="font-medium">Layers</h2>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 id="layout-layers" className="font-medium">Layers</h2>
+      <Button size="sm" variant="outline" type="button" disabled={spec.panels.length >= maximumPanels} onClick={() => {
+        setSpec({ ...spec, panels: [...spec.panels, { source: 'gameplay', frame: newPanelFrame, fit: 'cover' }] })
+        setSelected(spec.panels.length)
+      }}>Add panel</Button>
+    </div>
     <div className="layout-layers">
       {spec.panels.map((item, index) => <button key={index} type="button" aria-pressed={selected === index}
         onClick={() => setSelected(index)}>Panel {index + 1} · {sourceOptions.find((option) => option.value === item.source)?.label}</button>)}
       <button type="button" aria-pressed={selected === 'captions'} onClick={() => setSelected('captions')}>Captions</button>
       {spec.band && <button type="button" aria-pressed={selected === 'band'} onClick={() => setSelected('band')}>Title band</button>}
     </div>
+    {compact && layerActions}
   </section>
 
   return (
@@ -206,14 +221,7 @@ function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: strin
           {panel && panelIndex !== undefined && <section className="panel grid gap-3" aria-labelledby="layout-panel">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="layout-panel" className="font-medium">Panel {panelIndex + 1} of {spec.panels.length}</h2>
-              <div className="flex flex-wrap gap-1">
-                <Button size="sm" variant="ghost" type="button" disabled={panelIndex === 0} onClick={() => movePanel(panelIndex, -1)}>Send back</Button>
-                <Button size="sm" variant="ghost" type="button" disabled={panelIndex === spec.panels.length - 1} onClick={() => movePanel(panelIndex, 1)}>Bring forward</Button>
-                <Button size="sm" variant="ghost" type="button" disabled={spec.panels.length === 1} onClick={() => {
-                  setSpec({ ...spec, panels: spec.panels.filter((_, at) => at !== panelIndex) })
-                  setSelected(undefined)
-                }}>Remove</Button>
-              </div>
+              {!compact && layerActions}
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="grid gap-1 text-sm"><span className="text-muted-foreground">Shows</span>
@@ -277,10 +285,6 @@ function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: strin
           <section className="panel grid gap-3" aria-labelledby="layout-frame">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="layout-frame" className="font-medium">Whole frame</h2>
-              <Button size="sm" variant="outline" type="button" disabled={spec.panels.length >= maximumPanels} onClick={() => {
-                setSpec({ ...spec, panels: [...spec.panels, { source: 'gameplay', frame: newPanelFrame, fit: 'cover' }] })
-                setSelected(spec.panels.length)
-              }}>Add panel</Button>
             </div>
             <div className="flex flex-wrap items-end gap-4">
               <label className="grid min-w-48 gap-1 text-sm"><span className="text-muted-foreground">Background</span>
