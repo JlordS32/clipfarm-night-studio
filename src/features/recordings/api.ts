@@ -1,6 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
-import { postJson, readJson } from '../../shared/api'
+import { ApiError, postJson, readJson } from '../../shared/api'
 import { clipLayoutPreference, type ClipLayoutPreference } from '../../shared/clip-layout'
 import { statusRefreshMs } from '../../shared/presentation'
 import { recordingFields } from '../../shared/recording-fields'
@@ -9,6 +9,7 @@ const scansPath = '/v1/scans'
 const pageSize = 25
 const recentCount = 5
 const jobRecordingRefreshMs = 60_000
+const notFoundStatus = 404
 export const maximumNameLength = 120
 const identifier = z.string().min(1)
 const time = z.number().int().nonnegative()
@@ -105,6 +106,40 @@ export function scanListQuery(profileId?: string | null) {
 }
 
 export const scanPages = scanListQuery()
+
+type LibraryCursor = { at: string; id: string }
+
+export function recordingLibraryQuery(filters?: URLSearchParams) {
+  const criteria = filters?.toString() ?? ''
+  return infiniteQueryOptions({
+    queryKey: ['scans', 'library', criteria],
+    initialPageParam: null as LibraryCursor | null,
+    queryFn: async ({ pageParam, signal }) => {
+      const params = new URLSearchParams(criteria)
+      params.set('limit', String(pageSize))
+      if (pageParam) {
+        params.set('cursor_at', pageParam.at)
+        params.set('cursor_id', pageParam.id)
+      }
+      try {
+        return await readJson(`${scansPath}/library?${params}`, z.array(scanSummary), signal)
+      } catch (error) {
+        // Keep the unfiltered library usable while a running backend awaits its restart.
+        if (!criteria && error instanceof ApiError && error.status === notFoundStatus) {
+          return listScans(pageSize, pageParam?.at ?? null, signal)
+        }
+        throw error
+      }
+    },
+    getNextPageParam: (page) => {
+      const last = page.at(-1)
+      if (last && page.length === pageSize) return { at: last.created_at, id: last.id }
+    },
+    refetchInterval: statusRefreshMs,
+  })
+}
+
+export const recordingLibraryPages = recordingLibraryQuery()
 
 export function scanQuery(id: string) {
   return queryOptions({

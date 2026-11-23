@@ -1,12 +1,16 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
+import { Plus } from 'lucide-react'
 import { QueryError } from '../../shared/feedback'
 import { dateLabel, label } from '../../shared/presentation'
-import { recentScansQuery, scanListQuery, type ScanSummary } from './api'
+import { recentScansQuery, recordingLibraryQuery, type ScanSummary } from './api'
 import { recordingTitle, scanStatusLabel } from './presentation'
 import { RecordingLibrary } from './recording-library'
-import { ProfileFilter, useProfileFilter } from '../streamers'
+import { streamersQuery } from '../streamers'
 import { Button } from '@/components/ui/button'
+import { readLibraryFilters } from './library-criteria'
+import { RecordingLibraryFilters } from './library-filters'
+import './recording-library.css'
 
 function RecordingRows({ scans }: { scans: ScanSummary[] }) {
   return (
@@ -42,25 +46,48 @@ export function RecentRecordings() {
 }
 
 export function RecordingsListPage() {
-  const profileId = useProfileFilter()
-  const query = useInfiniteQuery(scanListQuery(profileId))
+  const { search } = useLocation()
+  const [params, setParams] = useSearchParams()
+  const filters = readLibraryFilters(params)
+  const query = useInfiniteQuery(recordingLibraryQuery(filters.criteria))
+  const profiles = useQuery(streamersQuery)
   const scans = [...new Map(query.data?.pages.flat().map((scan) => [scan.id, scan])).values()]
+  const filtered = Boolean(filters.q || filters.profile || filters.unassigned || filters.state || filters.provider)
+
+  function update(changes: Record<string, string>) {
+    setParams(previous => {
+      const next = new URLSearchParams(previous)
+      for (const [key, value] of Object.entries(changes)) {
+        if (value) next.set(key, value)
+        else next.delete(key)
+      }
+      return next
+    }, { replace: true })
+  }
+
+  const clear = () => update({ q: '', profile_id: '', unassigned: '', state: '', provider: '' })
   return (
-    <section className="grid gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-medium tracking-tight">Recordings</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <ProfileFilter />
-          <Button asChild><Link to="/">Find moments in a new recording</Link></Button>
-        </div>
-      </div>
+    <section className="recording-library-page" aria-labelledby="recordings-heading">
+      <header className="recording-library-heading">
+        <h1 id="recordings-heading">Recordings</h1>
+        <Button asChild size="sm"><Link to="/"><Plus aria-hidden="true" />New recording</Link></Button>
+      </header>
+      <RecordingLibraryFilters filters={filters} profiles={profiles.data?.map(profile => ({ value: profile.id, label: profile.name })) ?? []}
+        filtered={filtered} update={update} clear={clear} />
       {query.isPending && <p role="status" className="text-muted-foreground">Loading recordings…</p>}
       <QueryError query={query} what="recordings" />
-      {query.isSuccess && scans.length === 0 && <p className="text-muted-foreground">{profileId ? 'No recordings for this streamer.' : 'No recordings yet.'}</p>}
-      {scans.length > 0 && <RecordingLibrary scans={scans} />}
-      {query.hasNextPage && <Button variant="outline" className="justify-self-start" type="button" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>
-        {query.isFetchingNextPage ? 'Loading more…' : 'Load more'}
-      </Button>}
+      {query.isSuccess && scans.length === 0 && <div className="recording-library-empty">
+        <p>{filtered ? 'No recordings match these filters.' : 'No recordings have been scanned yet.'}</p>
+        {filtered && <Button variant="outline" size="sm" onClick={clear}>Show all recordings</Button>}
+      </div>}
+      {scans.length > 0 && <>
+        <RecordingLibrary scans={scans} profiles={new Map(profiles.data?.map(profile => [profile.id, profile]))} search={search} />
+        <footer className="recording-library-footer">
+          <span role="status">{scans.length} {scans.length === 1 ? 'recording' : 'recordings'} shown</span>
+          {query.hasNextPage && <Button variant="outline" size="sm" type="button" disabled={query.isFetching}
+            onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading more…' : 'Load more recordings'}</Button>}
+        </footer>
+      </>}
     </section>
   )
 }

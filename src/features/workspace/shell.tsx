@@ -2,11 +2,12 @@ import './carbon.css'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
-import { recentScansQuery, recordingTitle, scanPages } from '../recordings'
+import { recentScansQuery, recordingLibraryPages, recordingTitle } from '../recordings'
 import { clipPages, clipLink, clipTitle } from '../clips'
-import { destinations, keyboardShortcut, quickAccessLimit, recordingsDestination } from './navigation'
+import { dashboardDestination, destinationGroups, destinations, keyboardShortcut, recordingsDestination, settingsDestination, type Destination } from './navigation'
 import { useWorkBadges } from './use-work-badges'
 import { CommandError } from '../../shared/feedback'
+import { dateLabel } from '../../shared/presentation'
 import { Button } from '@/components/ui/button'
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 
@@ -19,7 +20,7 @@ const recordingLink = (id: string) => '/recordings/' + encodeURIComponent(id)
 // Ctrl+K search over pages and the recordings and clips loaded so far; cmdk filters and moves the selection.
 function WorkspaceSearch({ open, setOpen }: { open: boolean; setOpen: (open: boolean) => void }) {
   const navigate = useNavigate()
-  const scans = useInfiniteQuery({ ...scanPages, enabled: open })
+  const scans = useInfiniteQuery({ ...recordingLibraryPages, enabled: open })
   const clips = useInfiniteQuery({ ...clipPages, enabled: open })
   const unique = <T extends { path: string }>(items: T[]) => [...new Map(items.map(item => [item.path, item])).values()]
   const groups = [
@@ -81,18 +82,38 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const detailTitle = detail ? ({ recordings: 'Recording', clips: 'Clip', runs: 'Clip job', streamers: 'Streamer', layouts: 'Layout' } as Record<string,string>)[section] : undefined
   const childTitle = detailTitle ?? (section === 'layouts' ? 'Layouts' : undefined)
   const title = childTitle ?? current?.label
+  const recentRecordings = (recent.data ?? []).map(recording => ({ ...recording, title: recordingTitle(recording) }))
+  function destinationLink(item: Destination) {
+    const badge = badges.get(item.path)
+    return <NavLink key={item.path} end={item.path === '/'} to={item.path} aria-label={item.label} aria-description={badge?.description}>
+      <Icon path={item.symbol} />{item.label}
+      {badge && <span className="workspace-nav-count" title={badge.description} aria-hidden="true">{badge.text}</span>}
+    </NavLink>
+  }
   return <div className="workspace-shell"><aside className="workspace-sidebar">
     <Link className="workspace-brand" to="/"><span className="brand-mark" aria-hidden="true" />ClipFarm</Link>
-    <nav ref={navigation} aria-label="Workspace">{destinations.map(item => {
-      const badge = badges.get(item.path)
-      return <NavLink key={item.path} end={item.path === '/'} to={item.path} aria-label={item.label} aria-description={badge?.description}>
-        <Icon path={item.symbol} />{item.label}
-        {badge && <span className="workspace-nav-count" title={badge.description} aria-hidden="true">{badge.text}</span>}
-      </NavLink>
-    })}</nav>
-    {!!recent.data?.length && <div className="workspace-shortcuts"><h2>Quick access</h2>{recent.data.slice(0, quickAccessLimit).map(r => <Link key={r.id} to={recordingLink(r.id)}><Icon path={recordingsDestination.symbol} /><span>{recordingTitle(r)}</span></Link>)}</div>}
-    <small className="workspace-local">Local workspace</small>
+    <button type="button" className="workspace-search-trigger" onClick={() => setSearching(true)} aria-label="Search workspace" aria-haspopup="dialog">
+      <Icon path="M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0" /><span>Search</span><kbd>{keyboardShortcut}</kbd>
+    </button>
+    <nav ref={navigation} aria-label="Workspace">
+      <div className="workspace-nav-body">
+        {destinationLink(dashboardDestination)}
+        {destinationGroups.map(group => <div className="workspace-nav-group" role="group" aria-label={group.title} key={group.title}>
+          <h2>{group.title}</h2>{group.items.map(destinationLink)}
+        </div>)}
+        {recentRecordings.length > 0 && <div className="workspace-nav-group workspace-recent" role="group" aria-label="Recent recordings">
+          <h2>Recent recordings</h2>
+          {recentRecordings.map(recording => <Link key={recording.id} to={recordingLink(recording.id)} title={recording.title}>
+            <Icon path={recordingsDestination.symbol} /><span className="workspace-recent-name">
+              <span>{recording.title}</span>
+              {recentRecordings.some(other => other.id !== recording.id && other.title === recording.title) &&
+                <time dateTime={recording.created_at}>{dateLabel(recording.created_at)}</time>}
+            </span>
+          </Link>)}
+        </div>}
+      </div>
+      <div className="workspace-nav-settings">{destinationLink(settingsDestination)}</div>
+    </nav>
   </aside><div className="workspace-content"><header className="workspace-bar"><div>Workspace <span>/</span> {current && childTitle && <><Link to={current.path}>{current.label}</Link> <span>/</span> </>}<b>{title ?? 'Unavailable'}</b></div>
-    <button type="button" onClick={() => setSearching(true)} aria-label="Search workspace"><Icon path="M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0" /><span>Search workspace</span><kbd>{keyboardShortcut}</kbd></button>
   </header>{children}</div><WorkspaceSearch open={searching} setOpen={setSearching} /></div>
 }

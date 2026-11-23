@@ -22,6 +22,8 @@ Night Studio lets you paste a recording link, pick moments, review clips, and fo
 
 Open **Gallery** to browse rendered clips as posters. Filter by title, streamer, review status, duration, or render dates. Use **Group by** to organize results by render month, render day, streamer, or review status, or show them as one grid. Gallery requires the backend version that provides `/v1/clips/gallery`.
 
+In **Recordings**, search by title, source, or streamer name and filter by streamer, platform, or scan state. Each row links to its assigned streamer profile when one exists. The Recordings library uses `/v1/scans/library`.
+
 | Step | Required backend processes |
 | --- | --- |
 | Find moments in a recording | API (`clipfarm start`) and scanner (`clipfarm scanner`) |

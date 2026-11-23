@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams, useNavigate } from 'react-router'
+import { Link, useLocation, useParams, useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api'
 import { clipLayoutPreference, layoutFallbackHint, type ClipLayoutPreference } from '../../shared/clip-layout'
 import { useLayoutOptions } from '../layouts'
@@ -184,10 +184,12 @@ function RecordingDetail({ scanId }: { scanId: string }) {
   const ranking = scan !== undefined && isRanking(scan)
   const recordingLayoutOptions = [{ value: '', label: 'Use workspace default' }, ...useLayoutOptions()]
   const replayThrough = ranking ? scan.chat_replay_through_ms : undefined
+  const { state } = useLocation()
+  const search = typeof state?.recordingsSearch === 'string' ? state.recordingsSearch : ''
 
   return (
     <section className="grid gap-5">
-      <Link className="text-sm text-muted-foreground hover:text-ink" to="/recordings">← All recordings</Link>
+      <Link className="text-sm text-muted-foreground hover:text-ink" to={{ pathname: '/recordings', search }}>{search ? '← Back to recordings' : '← All recordings'}</Link>
       {query.isPending && <p role="status" className="text-muted-foreground">Loading recording…</p>}
       <QueryError query={query} what="this recording" />
       {scan && <>

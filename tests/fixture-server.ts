@@ -165,6 +165,17 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
       { id: 1, run_id: runId, kind: 'completed', created_at: timestamp, data: { stage: 'render', next_stage: 'assess' } },
     ])
     case '/v1/scans': return json(response, createdScan ? [scan] : [])
+    case '/v1/scans/library': {
+      const params = new URL(request.url ?? '/', 'http://localhost').searchParams
+      const q = params.get('q')?.toLowerCase() ?? ''
+      const provider = params.get('provider')
+      const state = params.get('state')
+      const profile = params.get('profile_id')
+      const matches = createdScan && (scan.name ?? scan.creator).toLowerCase().includes(q)
+        && (!provider || provider === 'youtube') && (!state || scan.state === state)
+        && (!profile || scan.profile_id === profile) && (params.get('unassigned') !== 'true' || !scan.profile_id)
+      return json(response, matches ? [scan] : [])
+    }
     case '/v1/scans/recording-one': {
       const waiting = picked && !servedWaiting
       servedWaiting ||= waiting
