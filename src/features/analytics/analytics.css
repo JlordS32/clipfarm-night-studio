@@ -21,19 +21,7 @@
 .analytics-presets button[aria-pressed="true"] { background: var(--color-accent); color: var(--color-ink); }
 .analytics-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 8px; align-items: end; }
 .analytics-fields label { display: grid; gap: 4px; min-width: 0; color: var(--analytics-muted); font-size: 12px; }
-.analytics-fields input, .analytics-fields select, .analytics-inline-control select {
-  width: 100%;
-  min-width: 0;
-  height: 36px;
-  padding: 0 8px;
-  border: 1px solid var(--analytics-rule);
-  border-radius: 6px;
-  background: var(--color-background);
-  color: var(--color-ink);
-  font-size: 13px;
-}
 .analytics-inline-control { display: inline-flex; gap: 8px; align-items: center; color: var(--analytics-muted); font-size: 12px; }
-.analytics-inline-control select { width: auto; max-width: 100%; height: 32px; }
 
 .analytics-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-block: 1px solid var(--analytics-rule); }
 .analytics-metrics > div { min-width: 0; padding: 12px var(--analytics-pad); }

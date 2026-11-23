@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/button'
-import { Input } from '../../components/ui/input'
+import { DatePicker } from '../../shared/date-picker'
+import { Select } from '../../shared/select'
 import { streamersQuery } from '../streamers'
 import { QueryError } from '../../shared/feedback'
 import { analyticsQuery } from './api'
@@ -10,6 +11,7 @@ import { maxRangeDays, presetRange, presets, shiftDate, timezone, validRange } f
 import './analytics.css'
 
 type Filters = ReturnType<typeof presetRange> & { provider: string; profile_id: string }
+const platformOptions = [{ value: '', label: 'All platforms' }, { value: 'youtube', label: 'YouTube' }, { value: 'twitch', label: 'Twitch' }]
 
 export function AnalyticsPage() {
   const [filters, setFilters] = useState<Filters>(() => ({ ...presetRange(), provider: '', profile_id: '' }))
@@ -49,19 +51,15 @@ export function AnalyticsPage() {
             }}>Last {days} days</Button>)}
         </div>
         <div className="analytics-fields">
-          <label>From<Input type="date" required value={draft.start}
-            onChange={(event) => setDraft({ ...draft, start: event.target.value })} /></label>
-          <label>Through<Input type="date" required value={draft.end}
-            onChange={(event) => setDraft({ ...draft, end: event.target.value })} /></label>
-          <label>Platform<select value={draft.provider}
-            onChange={(event) => setDraft({ ...draft, provider: event.target.value })}>
-            <option value="">All platforms</option><option value="youtube">YouTube</option><option value="twitch">Twitch</option>
-          </select></label>
-          <label>Streamer<select value={draft.profile_id}
-            onChange={(event) => setDraft({ ...draft, profile_id: event.target.value })}>
-            <option value="">All streamers</option>
-            {profiles.data?.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
-          </select></label>
+          <label>From<DatePicker aria-label="From" value={draft.start} max={draft.end}
+            onChange={(start) => setDraft({ ...draft, start })} /></label>
+          <label>Through<DatePicker aria-label="Through" value={draft.end} min={draft.start}
+            onChange={(end) => setDraft({ ...draft, end })} /></label>
+          <label>Platform<Select aria-label="Platform" className="mt-0" value={draft.provider} options={platformOptions}
+            onChange={(provider) => setDraft({ ...draft, provider })} /></label>
+          <label>Streamer<Select aria-label="Streamer" className="mt-0" value={draft.profile_id}
+            options={[{ value: '', label: 'All streamers' }, ...(profiles.data ?? []).map((profile) => ({ value: profile.id, label: profile.name }))]}
+            onChange={(profile_id) => setDraft({ ...draft, profile_id })} /></label>
           <Button type="submit" variant="outline">Apply filters</Button>
         </div>
         {profiles.isError && <QueryError query={profiles} what="the streamer list" />}

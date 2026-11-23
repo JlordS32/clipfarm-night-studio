@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Table, TableBody, TableHead, TableHeader, TableRow } from '../../components/ui/table'
 import { ProfileAvatar } from '../streamers'
+import { Select } from '../../shared/select'
 import type { Counts, Overview } from './api'
 
 type Profile = { id: string; avatar_url?: string | null; provider?: string | null }
@@ -25,6 +26,14 @@ const funnel = [
   ['candidates', 'Candidates'], ['picked', 'Picked'], ['queued', 'Admitted picks'],
   ['rendered', 'Rendered clips'], ['reviewed', 'Reviewed'], ['approved', 'Approved'],
 ] as const
+const metricOptions = [
+  { value: 'recordings', label: 'Recordings' }, { value: 'picked', label: 'Picks' },
+  { value: 'rendered', label: 'Rendered clips' }, { value: 'approved', label: 'Current approvals' },
+]
+const sortOptions = [
+  { value: 'yield', label: 'Approvals per covered hour' }, { value: 'approved', label: 'Approvals' },
+  { value: 'coverage', label: 'Covered hours' }, { value: 'name', label: 'Name' },
+]
 const timingLabels = {
   pick_to_queue: 'Pick to queue',
   first_render: 'Run to first render',
@@ -74,15 +83,10 @@ function Trend({ daily }: { daily: Overview['daily'] }) {
   return <Panel title="Recording timeline">
     <div className="analytics-plot-controls">
     <p>Grouped by recording scan date</p>
-    <label className="analytics-inline-control"><span className="sr-only">Chart metric</span>
-      <select value={metric} onChange={(event) => {
-        const value = event.target.value
+    <Select aria-label="Chart metric" compact className="max-w-48" value={metric} options={metricOptions}
+      onChange={(value) => {
         if (value === 'recordings' || value === 'picked' || value === 'rendered' || value === 'approved') setMetric(value)
-      }}>
-        <option value="recordings">Recordings</option><option value="picked">Picks</option>
-        <option value="rendered">Rendered clips</option><option value="approved">Current approvals</option>
-      </select>
-    </label>
+      }} />
     </div>
     <div className="analytics-plot" aria-hidden="true">
       <div className="analytics-ticks">{ticks.map((tick) => <span key={tick}>{integer.format(tick)}</span>)}</div>
@@ -122,12 +126,9 @@ function Streamers({ streamers, profiles }: { streamers: Overview['streamers']; 
   })
   return <Panel title="Streamer performance">
     {rows.length ? <>
-      <label className="analytics-inline-control mb-2">Sort by
-        <select value={sort} onChange={(event) => setSort(event.target.value)}>
-          <option value="yield">Approvals per covered hour</option><option value="approved">Approvals</option>
-          <option value="coverage">Covered hours</option><option value="name">Name</option>
-        </select>
-      </label>
+      <div className="analytics-inline-control mb-2"><span>Sort by</span>
+        <Select aria-label="Sort streamers by" compact className="max-w-60" value={sort} options={sortOptions} onChange={setSort} />
+      </div>
       <MetricTable headings={['Streamer', 'Covered hours', 'Candidates / h', 'Pick rate', 'Rendered', 'Approved', 'Approvals / h']}>
         {rows.map((row) => {
           const yieldPerHour = streamerYield(row)

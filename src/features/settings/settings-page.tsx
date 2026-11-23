@@ -75,6 +75,7 @@ function SettingsNavigation() {
         <Link to={settingsLink(productionSections[0])}>Clip production</Link>
         <ul className="settings-nav-subsections">
           {productionSections.map(id => <li key={id}>{sectionLink(id)}</li>)}
+          <li><NavLink to="/layouts">Custom layouts</NavLink></li>
         </ul>
       </li>
       <li>{sectionLink('storage')}</li>
