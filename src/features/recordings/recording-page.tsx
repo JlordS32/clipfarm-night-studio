@@ -6,7 +6,7 @@ import { ApiError } from '../../shared/api'
 import { clipLayoutPreference, layoutFallbackHint, layoutOptions, type ClipLayoutPreference } from '../../shared/clip-layout'
 import { CommandError, QueryError } from '../../shared/feedback'
 import { externalUrl, label, offset, sentence } from '../../shared/presentation'
-import { activeScanStates, cancelScan, maximumNameLength, maximumPicks, pickCandidates, renameScan, scanQuery, setRecordingLayout, type Candidate, type PickResult, type ScanDetail } from './api'
+import { activeScanStates, cancelScan, maximumNameLength, rescanScan, maximumPicks, pickCandidates, renameScan, scanQuery, setRecordingLayout, type Candidate, type PickResult, type ScanDetail } from './api'
 import { setRecordingStreamer, streamersQuery } from '../streamers'
 import { MomentTimeline } from './moment-timeline'
 import { MomentPlayer } from './player'
@@ -155,6 +155,11 @@ function RecordingDetail({ scanId }: { scanId: string }) {
     onSuccess: () => notify({ text: 'Scan stopped', tone: 'info' }),
     onSettled: update,
   })
+  const rescan = useMutation({
+    mutationFn: () => rescanScan(scanId),
+    onSuccess: () => notify({ text: 'Rescan queued. Picked moments and their clips are kept.', tone: 'info' }),
+    onSettled: update,
+  })
   const layout = useMutation({
     mutationFn: (value: ClipLayoutPreference | null) => setRecordingLayout(scanId, value),
     onSuccess: (saved) => {
@@ -163,7 +168,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
       return cache.invalidateQueries({ queryKey: scanOptions.queryKey })
     },
   })
-  const pending = picks.isPending || cancel.isPending || layout.isPending
+  const pending = picks.isPending || cancel.isPending || rescan.isPending || layout.isPending
   const results = new Map<number, PickResult>(picks.data?.results.map((item) => [item.candidate_id, item]))
   const source = externalUrl(scan?.url)
   const scanning = scan !== undefined && activeScanStates.has(scan.state)
@@ -200,9 +205,15 @@ function RecordingDetail({ scanId }: { scanId: string }) {
             title={ranking ? 'Stops ranking and keeps the audio-only moments' : undefined}>
             {ranking ? 'Skip ranking' : 'Stop scan'}
           </Button>}
-          {!scanning && <DeleteButton kind="recording" id={scanId} name={recordingTitle(scan)} size="sm"
+          {!scanning && <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" type="button" disabled={pending} onClick={() => rescan.mutate()}
+            title="Scans again and re-ranks the moments. Audio already scanned is reused when possible; picked moments and their clips are kept.">
+            {rescan.isPending ? 'Queuing…' : 'Rescan'}
+          </Button>
+          <DeleteButton kind="recording" id={scanId} name={recordingTitle(scan)} size="sm"
             consequence="Removes this recording, its moments and the clip jobs made only from it. Clips shared with other work stay."
-            onDeleted={() => void navigate('/recordings')} />}
+            onDeleted={() => void navigate('/recordings')} />
+          </div>}
         </header>
 
         {ranking && <section className="panel grid gap-1" aria-label="Ranking progress" role="status">
@@ -218,6 +229,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
           </ul>}
         </section>}
         <CommandError error={cancel.error} />
+        <CommandError error={rescan.error} />
         <WebcamBoxPanel scan={scan} />
 
         <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(22rem,2fr)] lg:items-start">

@@ -60,6 +60,8 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await expect(page.getByText('Set by you. Every clip of this recording uses it.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Adjust webcam box' })).toBeVisible()
   await expect(page.getByText('Partial coverage', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Rescan' }).click()
+  await expect(page.getByText('Rescan queued. Picked moments and their clips are kept.')).toBeVisible()
   await expect(page.getByRole('alert').filter({ hasText: 'Not running:' })).toContainText('worker (picked moments are not turned into clips)', { timeout: 15_000 })
   await expect(page.getByText('Not scanned 00:01:00 to 00:01:30', { exact: false })).toBeVisible()
   await expect(page.getByText('+12.4 dB').first()).toBeVisible()

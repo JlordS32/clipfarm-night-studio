@@ -20,7 +20,7 @@ const commands = [
   route(`/v1/streamers/${identifier}/(?:channels|avatar)`),
   route(`/v1/clips/${identifier}/(?:reviews|edits)`),
   route(`/v1/jobs/${identifier}/(?:retry|cancel)`),
-  route(`/v1/scans/${identifier}/(?:picks|cancel|name|webcam|layout|streamer)`),
+  route(`/v1/scans/${identifier}/(?:picks|cancel|rescan|name|webcam|layout|streamer)`),
   route(`/v1/watches/${identifier}/state`),
 ]
 const deletions = [

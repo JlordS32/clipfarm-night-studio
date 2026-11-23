@@ -13,7 +13,7 @@ export const categories: { id: Category; label: string; chip: string }[] = [
 ]
 
 const kindCategories: Record<string, Category> = {
-  scan_created: 'recording', scan_finished: 'recording',
+  scan_created: 'recording', scan_restarted: 'recording', scan_finished: 'recording',
   submitted: 'production', claimed: 'production', completed: 'production', retried: 'production',
   invocation_reserved: 'production', invocation_reconciled: 'production', lease_expired: 'production',
   reviewed: 'review', clip_edit_queued: 'review',

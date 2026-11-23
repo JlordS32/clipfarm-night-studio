@@ -126,6 +126,10 @@ export function renameScan(id: string, name: string | null) {
   return postJson(`${scanUrl(id)}/name`, z.object({ id: identifier, name: maybeText }), { name })
 }
 
+export function rescanScan(id: string) {
+  return postJson(`${scanUrl(id)}/rescan`, z.object({ id: identifier }), { mode: 'auto' })
+}
+
 export function cancelScan(id: string) {
   return postJson(`${scanUrl(id)}/cancel`, z.object({ id: identifier }))
 }

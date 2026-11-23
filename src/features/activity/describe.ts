@@ -25,6 +25,7 @@ export function describe(event: ActivityEvent): Entry {
   const name = text(data.name) || 'a recording'
   switch (event.kind) {
     case 'scan_created': return { text: `Scan started: ${name}`, to: recording }
+    case 'scan_restarted': return { text: data.mode === 'resume' ? `Ranking ${name} again` : `Rescanning ${name}`, to: recording }
     case 'scan_finished': {
       const moments = typeof data.moments === 'number' ? data.moments : 0
       const outcomes: Record<string, string> = {
