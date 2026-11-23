@@ -52,6 +52,7 @@ const scanDetail = scan.extend({
   candidates: z.array(candidate),
   signals: z.array(scanSignal).nullish(),
   signal_lanes: signalLanes.nullish(),
+  chat_replay_through_ms: time.nullish(),
   webcam_box: webcamBox.nullish(),
   webcam_box_origin: z.enum(['detected', 'owner']).nullish(),
   webcam_preview_artifact_id: maybeText,

@@ -320,6 +320,7 @@ test('recording shows ranked signal evidence and clears picks when fusion replac
     await page.route(`**${scanUrl}`, route => route.fulfill({ json: {
       id: 'detection-scan', url, model: 'fixture-model', name: 'Detection fixture', created_at: '2026-11-23',
       state: fused ? 'ready' : 'scanning', coverage: [], gaps: [], scanned_through_ms: 120000, scan_end_ms: 120000,
+      chat_replay_through_ms: fused ? null : 60000,
       signals: fused ? [audio, chat, { name: 'heatmap', family: 'audience', producer: null,
         state: 'unavailable', reason: 'no_heatmap' }] : null,
       signal_lanes: fused ? { step_ms: 1000, lanes: [
@@ -351,6 +352,8 @@ test('recording shows ranked signal evidence and clears picks when fusion replac
     const moments = page.getByRole('region', { name: 'Moments' })
     await expect(moments.getByText('+12.4 dB')).toBeVisible()
     await expect(page.getByRole('list', { name: 'Detection signals' })).toHaveCount(0)
+    await expect(page.getByRole('status', { name: 'Ranking progress' })).toContainText('Downloading chat replay: through 00:01:00 of 00:02:00')
+    await expect(page.getByRole('progressbar', { name: 'Chat replay download' })).toBeVisible()
     await moments.getByRole('checkbox', { name: 'Select moment at 00:00:01' }).click()
     await expect(moments.getByRole('button', { name: 'Create 1 clip' })).toBeEnabled()
     fused = true

@@ -181,6 +181,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
   const allSelected = selectable.length > 0 && selectable.every((item) => selected.includes(item.id))
   const complete = scan?.scan_end_ms != null && scan.scanned_through_ms >= scan.scan_end_ms
   const ranking = scan !== undefined && isRanking(scan)
+  const replayThrough = ranking ? scan.chat_replay_through_ms : undefined
 
   return (
     <section className="grid gap-5">
@@ -225,9 +226,18 @@ function RecordingDetail({ scanId }: { scanId: string }) {
           </div>
         </header>
 
-        {ranking && <section className="panel grid gap-1" aria-label="Ranking progress" role="status">
-          <span className="text-sm">Audio scanned. Ranking moments with viewer signals.</span>
-          <p className="text-sm text-muted-foreground">Downloading the chat replay and replay graph can take up to 8 minutes for a long stream. The moments below are audio-only until ranking finishes.</p>
+        {ranking && <section className="panel grid gap-2" aria-label="Ranking progress" role="status">
+          <span className="text-sm">
+            {replayThrough != null
+              ? <>Downloading chat replay: through <span className="tabular-nums">{offset(replayThrough)}</span> of <span className="tabular-nums">{offset(scan.scan_end_ms ?? 0)}</span></>
+              : 'Audio scanned. Ranking moments with viewer signals.'}
+          </span>
+          {replayThrough != null && scan.scan_end_ms
+            ? <Progress aria-label="Chat replay download" value={Math.min(100, 100 * replayThrough / scan.scan_end_ms)} />
+            : null}
+          <p className="text-sm text-muted-foreground">{replayThrough != null
+            ? 'Moments are re-ranked once it finishes, or after 8 minutes with the chat downloaded so far. The moments below are audio-only until then.'
+            : 'Checking for a chat replay and the Most replayed graph. The moments below are audio-only until ranking finishes.'}</p>
         </section>}
         {(!complete || scan.reason || scan.gaps.length > 0) && <section className="panel grid gap-2" aria-label="Scan progress">
           <span className="text-sm">Scanned {offset(scan.scanned_through_ms)}{scan.scan_end_ms !== null && ` of ${offset(scan.scan_end_ms)}`}</span>
