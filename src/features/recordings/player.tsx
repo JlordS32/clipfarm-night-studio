@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { externalUrl, offset } from '../../shared/presentation'
 import type { Candidate } from './api'
 import { VideoPlayer } from '../../shared/media-player'
+import { EditorVerdict } from '../../shared/editor-verdict'
 import { embedUrl, production, youtubeVideoId } from './presentation'
 
 // Some uploaders turn off playback on other sites, and YouTube then never starts the embed. Waiting this long
@@ -62,6 +63,7 @@ export function MomentPlayer({ recordingUrl, moment }: { recordingUrl: string; m
           {external && <a className="text-muted-foreground hover:text-ink" href={external} target="_blank" rel="noreferrer">Open on site ↗</a>}
         </div>
         {status?.clipReady && moment.run_id && <Link className="font-medium text-ink underline-offset-4 hover:underline" to={`/clips/${encodeURIComponent(moment.run_id)}`}>Watch the clip made from this moment →</Link>}
+        {status && !status.clipReady && moment.run?.editorial && <EditorVerdict verdict={moment.run.editorial} />}
       </figcaption>
     </figure>
   )

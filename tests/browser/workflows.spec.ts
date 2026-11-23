@@ -701,3 +701,44 @@ test('owner designs a custom layout and makes it the workspace default', async (
     await context.close()
   }
 })
+
+test('owner sees why the editor skipped a picked moment', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 1280, height: 900 } })
+  try {
+    const page = await context.newPage()
+    const url = 'https://www.youtube.com/watch?v=iatsOnNoLiI'
+    const verdict = {
+      stage: 'select', outcome: 'reject',
+      reason: 'Routine map navigation with no clear reaction or payoff.',
+      concerns: ['No complete setup-payoff arc', 'Streamer reaction is too subdued'],
+    }
+    const run = { id: 'skipped-run', state: 'succeeded', disposition: 'reject', current_revision_id: null, created_at: '2026-11-24',
+      source_metadata: { credit: { creator: 'Fixture creator', original_url: url }, video_link: { start_ms: 1000, end_ms: 10000, url },
+        origin: { scan_id: 'skipped-scan' } },
+      jobs: [{ id: 1, stage: 'select', status: 'succeeded', attempts: 1, revision: 0 }], invocations: [], editorial: verdict }
+    await page.route('**/v1/scans/skipped-scan', route => route.fulfill({ json: {
+      id: 'skipped-scan', url, model: 'fixture-model', name: 'Skipped fixture', created_at: '2026-11-24',
+      state: 'ready', coverage: [[0, 120000]], gaps: [], scanned_through_ms: 120000, scan_end_ms: 120000,
+      candidates: [{ id: 21, start_ms: 1000, end_ms: 10000, anchor_ms: 4000, strength: 12.4, state: 'queued',
+        evidence: { summary: 'Audio change' }, preview_url: url, run_id: run.id,
+        run: { state: 'succeeded', disposition: 'reject', current_revision_id: null, editorial: verdict } }],
+    } }))
+    await page.route('**/v1/jobs/skipped-run', route => route.fulfill({ json: run }))
+    await page.goto('/recordings/skipped-scan')
+    if (!ownerSession) {
+      await page.getByLabel('Sign-in code').fill('clipfarmTestCode0123456789abcdef')
+      await page.getByRole('button', { name: 'Sign in' }).click()
+    }
+    const row = page.getByRole('listitem').filter({ hasText: 'Editor skipped this moment' })
+    await expect(row.getByText(verdict.reason)).toBeVisible()
+    const player = page.getByRole('figure')
+    await expect(player.getByText('Why the editor skipped it')).toBeVisible()
+    await expect(player.getByText('Streamer reaction is too subdued')).toBeVisible()
+    await row.getByRole('link', { name: 'Details' }).click()
+    await expect(page.getByText('Skipped by the editor')).toBeVisible()
+    await expect(page.getByText('Why the editor skipped it')).toBeVisible()
+    await expect(page.getByText('No complete setup-payoff arc')).toBeVisible()
+  } finally {
+    await context.close()
+  }
+})

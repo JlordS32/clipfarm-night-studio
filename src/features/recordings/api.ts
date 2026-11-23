@@ -2,6 +2,7 @@ import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 import { ApiError, postJson, readJson } from '../../shared/api'
 import { clipLayoutPreference, type ClipLayoutPreference } from '../../shared/clip-layout'
+import { editorialVerdict } from '../../shared/editorial'
 import { statusRefreshMs } from '../../shared/presentation'
 import { recordingFields } from '../../shared/recording-fields'
 
@@ -42,7 +43,10 @@ const candidate = z.object({
     peak_rise_db: z.number().nullish(),
   }), preview_url: maybeText, reason: maybeText,
   run_id: identifier.nullable(),
-  run: z.object({ state: z.string(), disposition: maybeText, current_revision_id: z.number().nullable() }).nullable(),
+  run: z.object({
+    state: z.string(), disposition: maybeText, current_revision_id: z.number().nullable(),
+    editorial: editorialVerdict.nullish(),
+  }).nullable(),
 })
 const webcamBox = z.object({ x: share, y: share, width: share, height: share })
 const signalLanes = z.object({

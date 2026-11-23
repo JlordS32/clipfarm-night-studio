@@ -6,6 +6,7 @@ import { ApiError } from '../../shared/api'
 import { clipLayoutPreference, layoutFallbackHint, type ClipLayoutPreference } from '../../shared/clip-layout'
 import { useLayoutOptions } from '../layouts'
 import { CommandError, QueryError } from '../../shared/feedback'
+import { EditorVerdict } from '../../shared/editor-verdict'
 import { externalUrl, label, offset, sentence } from '../../shared/presentation'
 import { activeScanStates, cancelScan, maximumNameLength, rescanScan, maximumPicks, pickCandidates, renameScan, scanQuery, setRecordingLayout, type Candidate, type PickResult, type ScanDetail } from './api'
 import { setRecordingStreamer, streamersQuery } from '../streamers'
@@ -350,6 +351,7 @@ function MomentRow({ scan, item, score, result, checked, active, disabled, toggl
           {status.clipReady && run && <Link className="font-medium text-ink underline-offset-4 hover:underline" to={`/clips/${encodeURIComponent(run)}`}>Watch and review →</Link>}
           {!status.clipReady && run && <Link className="text-muted-foreground hover:text-ink" to={`/runs/${encodeURIComponent(run)}`}>Details</Link>}
         </div>}
+        {status && !status.clipReady && item.run?.editorial && <EditorVerdict verdict={item.run.editorial} compact />}
       </div>
       {score !== undefined && <div className="moment-score" title="Score out of 100, relative to this recording's best moment">
         <span className="moment-score-figure">{score}</span>

@@ -6,6 +6,14 @@ import { dateLabel, externalUrl, label, offset, sentence } from '../../shared/pr
 import { busyStates, changeRun, retryStates, runQuery } from './api'
 import { useToast } from '../../shared/use-toast'
 import { Button } from '@/components/ui/button'
+import { EditorVerdict } from '../../shared/editor-verdict'
+
+const outcomeLabels: Record<string, string> = {
+  reject: 'Skipped by the editor',
+  needs_review: 'Needs your review',
+  ready_for_review: 'Clip ready for review',
+  keep: 'Kept by the editor',
+}
 
 export function RunDetailPage() {
   const { runId } = useParams()
@@ -45,7 +53,7 @@ function RunDetail({ runId }: { runId: string }) {
         <p className="wrap-anywhere font-mono text-xs text-muted-foreground">{run.id}</p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
           <dt>Status</dt><dd className="text-muted-foreground">{sentence(run.state)}</dd>
-          <dt>Disposition</dt><dd className="">{sentence(run.disposition)}</dd>
+          <dt>Outcome</dt><dd>{run.disposition ? outcomeLabels[run.disposition] ?? sentence(run.disposition) : 'Not decided yet'}</dd>
           <dt>Created</dt><dd>{dateLabel(run.created_at)}</dd>
           {window && <><dt>Requested range</dt><dd>{offset(window.start_ms ?? 0)} to {window.end_ms == null ? 'automatic end' : offset(window.end_ms)}</dd></>}
           {capture && <><dt>Capture window</dt><dd>{offset(capture.start_ms)} to {offset(capture.end_ms)} (capture-relative)</dd></>}
@@ -58,6 +66,7 @@ function RunDetail({ runId }: { runId: string }) {
           {busyStates.has(run.state) && <Button variant="outline" type="button" disabled={command.isPending} onClick={() => command.mutate('cancel')}>Cancel job</Button>}
         </div>
         <CommandError error={command.error} />
+        {run.editorial && <div className="border-t border-line pt-3"><EditorVerdict verdict={run.editorial} /></div>}
         </div><div className="panel grid gap-3"><h2 className="font-medium">Processing stages</h2>
         {run.jobs.length === 0 && <p className="text-muted-foreground">No stages recorded yet.</p>}
         <ol className="divide-y divide-line">

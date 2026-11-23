@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { postJson, readJson } from '../../shared/api'
 import { statusRefreshMs } from '../../shared/presentation'
 import { recordingFields } from '../../shared/recording-fields'
+import { editorialVerdict } from '../../shared/editorial'
 
 export { recordingFields }
 
@@ -31,6 +32,7 @@ const run = z.object({
 const runDetail = run.extend({
   jobs: z.array(z.object({ id: z.number(), stage: z.string(), status: z.string(), attempts: z.number(), revision: z.number() })),
   invocations: z.array(z.object({ id: z.number(), state: z.string() })),
+  editorial: editorialVerdict.nullish(),
 })
 const account = z.object({
   state: z.string(), reason: maybeText, reset_at: maybeText, active_invocations: z.number(), editorial_enabled: z.boolean(),
