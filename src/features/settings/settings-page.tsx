@@ -1,8 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useLocation } from 'react-router'
 import { QueryError } from '../../shared/feedback'
 import { apiErrorMessage } from '../../shared/api'
+import { layoutFallbackHint, layoutOptions } from '../../shared/clip-layout'
 import { useToast } from '../../shared/use-toast'
 import { operationalFields, saveSettings, settingsQuery, type OperationalSettings, type Settings } from './api'
 import { modelOptions } from './models'
@@ -17,6 +19,12 @@ type Limit = { name: LimitName; label: string; hint: string; unit: string; max: 
 const bytesPerGigabyte = 1024 ** 3
 const bytesPerMegabyte = 1024 ** 2
 const maximumSlots = 64
+const sectionNames = {
+  editorial: 'Editorial', scanning: 'Find moments', production: 'Clip production', storage: 'Storage', environment: 'Environment',
+} as const
+type SectionId = keyof typeof sectionNames
+const productionSubsections = { 'clip-layout': 'Clip layout', 'worker-limits': 'Worker limits' } as const
+type ProductionSubsectionId = keyof typeof productionSubsections
 
 // Numeric limits, grouped by section. Adding a limit is one entry here plus its field in the API schema.
 const scanLimits: Limit[] = [
@@ -34,11 +42,32 @@ const productionLimits: Limit[] = [
     hint: 'Combined cap for preparing and rendering together.' },
 ]
 
-function SettingsSection({ title, description, children }: { title: string; description: string; children: ReactNode }) {
-  return <section className="settings-section">
-    <header><h2>{title}</h2><p>{description}</p></header>
+function SettingsSection({ id, description, children }: { id: SectionId; description: string; children: ReactNode }) {
+  return <section id={id} className="settings-section scroll-mt-5" aria-labelledby={`${id}-heading`}>
+    <header><h2 id={`${id}-heading`}>{sectionNames[id]}</h2><p>{description}</p></header>
     <div className="settings-rows">{children}</div>
   </section>
+}
+
+function SettingsSubsection({ id, children }: { id: ProductionSubsectionId; children: ReactNode }) {
+  return <div id={id} className="settings-subsection scroll-mt-5"><h3>{productionSubsections[id]}</h3>{children}</div>
+}
+
+function SettingsNavigation() {
+  const { hash } = useLocation()
+  const active = hash || '#editorial'
+  const sectionLink = (id: string, label: string) => <a href={`#${id}`}
+    aria-current={active === `#${id}` ? 'location' : undefined}>{label}</a>
+  return <nav className="settings-nav" aria-label="Settings sections">
+    <ul>
+      {Object.entries(sectionNames).map(([id, label]) => <li key={id}>
+        {sectionLink(id, label)}
+        {id === 'production' && <ul className="settings-nav-subsections">
+          {Object.entries(productionSubsections).map(([key, name]) => <li key={key}>{sectionLink(key, name)}</li>)}
+        </ul>}
+      </li>)}
+    </ul>
+  </nav>
 }
 
 type FieldName = keyof OperationalSettings
@@ -78,28 +107,41 @@ function LimitRow({ limit, value, state, schedule, flush }: {
 }
 
 export function SettingsPage() {
+  const { hash } = useLocation()
   const query = useQuery(settingsQuery)
+  const loaded = Boolean(query.data)
+  useEffect(() => {
+    if (!loaded) return
+    const id = hash.slice(1)
+    if (Object.hasOwn(sectionNames, id) || Object.hasOwn(productionSubsections, id)) {
+      document.getElementById(id)?.scrollIntoView({ block: 'start' })
+    }
+  }, [hash, loaded])
   return (
     <section className="settings-page">
       <div>
         <h1 className="text-3xl font-medium">Settings</h1>
-        <p className="mt-1 text-muted-foreground">Changes save as you make them and apply to the next scan or clip job. Work already queued keeps the settings it started with.</p>
+        <p className="mt-1 text-muted-foreground">Changes save as you make them.</p>
       </div>
       {query.isPending && <p role="status" className="text-muted-foreground">Loading settings…</p>}
       <QueryError query={query} what="settings" />
-      {query.data && <>
-        <SettingsForm current={query.data.operational} />
-        <SettingsSection title="Storage" description="Space used by rendered clips and their sources. Delete clips, clip jobs or recordings to free it.">
-          <div className="px-5 py-4"><StorageMeter /></div>
-        </SettingsSection>
-        <EnvironmentSection environment={query.data.environment} />
-      </>}
+      {query.data && <div className="settings-layout">
+        <SettingsNavigation />
+        <div className="settings-content">
+          <SettingsForm current={query.data.operational} />
+          <SettingsSection id="storage" description="Space used by rendered clips and their sources. Delete clips, clip jobs or recordings to free it.">
+            <div className="px-5 py-4"><StorageMeter /></div>
+          </SettingsSection>
+          <EnvironmentSection environment={query.data.environment} />
+        </div>
+      </div>}
     </section>
   )
 }
 
 const fieldNames: Record<FieldName, string> = {
-  editorial_enabled: 'Editorial model', default_model: 'Default model', manual_max_clips: 'Moments kept per recording',
+  editorial_enabled: 'Editorial model', default_model: 'Default model', default_clip_layout: 'Default clip layout',
+  manual_max_clips: 'Moments kept per recording',
   max_running_scans: 'Recordings scanned at once', max_running_prepare: 'Preparing at once',
   max_running_render: 'Rendering at once', max_running_media: 'Media jobs in total',
 }
@@ -109,6 +151,7 @@ function SettingsForm({ current }: { current: OperationalSettings }) {
   const notify = useToast()
   const save = useMutation({
     mutationFn: saveSettings,
+    scope: { id: settingsQuery.queryKey[0] },
     onSuccess: (saved) => cache.setQueryData(settingsQuery.queryKey, saved),
   })
   const [states, setStates] = useState<Partial<Record<FieldName, SaveState>>>({})
@@ -148,7 +191,7 @@ function SettingsForm({ current }: { current: OperationalSettings }) {
 
   return (
     <form className="settings-form" onSubmit={(event) => event.preventDefault()}>
-      <SettingsSection title="Editorial" description="The model that reviews picked moments and decides the cut, layout and captions.">
+      <SettingsSection id="editorial" description="The model that reviews picked moments and decides the cut and captions.">
         <SettingRow label={<label htmlFor="editorial_enabled">Use the editorial model</label>} state={states.editorial_enabled}
           hint="When off, picked moments stop before the editor and no model calls are made.">
           <Switch id="editorial_enabled" name="editorial_enabled"
@@ -161,14 +204,25 @@ function SettingsForm({ current }: { current: OperationalSettings }) {
         </SettingRow>
       </SettingsSection>
 
-      <SettingsSection title="Find moments" description="How much of each recording is kept, and how many recordings are scanned in parallel.">
+      <SettingsSection id="scanning" description="How much of each recording is kept, and how many recordings are scanned in parallel.">
         {scanLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={current[limit.name]}
           state={states[limit.name]} schedule={schedule} flush={flush} />)}
       </SettingsSection>
 
-      <SettingsSection title="Clip production" description="How many picked moments are prepared and rendered at the same time. Higher values finish sooner but use more CPU.">
-        {productionLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={current[limit.name]}
-          state={states[limit.name]} schedule={schedule} flush={flush} />)}
+      <SettingsSection id="production" description="Clip layout and how many clips can be prepared or rendered at once.">
+        <SettingsSubsection id="clip-layout">
+          <SettingRow wide label={<span className="settings-label">Default clip layout</span>} state={states.default_clip_layout}
+            hint={current.default_clip_layout === undefined ? 'Restart ClipFarm with the updated backend to enable this setting.'
+              : `Used for upcoming renders unless the recording has its own layout. ${layoutFallbackHint}`}>
+            <Select name="default_clip_layout" aria-label="Default clip layout" value={current.default_clip_layout ?? 'auto'}
+              disabled={current.default_clip_layout === undefined || states.default_clip_layout === 'saving'} options={layoutOptions}
+              onChange={(value) => flush('default_clip_layout', value)} className="mt-0" />
+          </SettingRow>
+        </SettingsSubsection>
+        <SettingsSubsection id="worker-limits">
+          {productionLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={current[limit.name]}
+            state={states[limit.name]} schedule={schedule} flush={flush} />)}
+        </SettingsSubsection>
       </SettingsSection>
     </form>
   )
@@ -187,7 +241,7 @@ function EnvironmentSection({ environment }: { environment: Settings['environmen
     { name: 'Detector and ranker', value: `${environment.detector_id} · ${environment.ranker_id}` },
   ]
   return (
-    <SettingsSection title="Environment" description="Read-only. Set in the backend's .env file; edit it there and restart the backend to change these.">
+    <SettingsSection id="environment" description="Read-only backend configuration.">
       <dl className="settings-facts">
         {rows.map(row => <div key={row.name}><dt>{row.name}</dt>
           <dd>{row.tone && <i className="status-dot" data-tone={row.tone} />}{row.value}</dd></div>)}

@@ -3,14 +3,16 @@ import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams, useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api'
+import { clipLayoutPreference, layoutFallbackHint, layoutOptions, type ClipLayoutPreference } from '../../shared/clip-layout'
 import { CommandError, QueryError } from '../../shared/feedback'
 import { externalUrl, label, offset, sentence } from '../../shared/presentation'
-import { activeScanStates, cancelScan, maximumNameLength, maximumPicks, pickCandidates, renameScan, scanQuery, type Candidate, type PickResult } from './api'
+import { activeScanStates, cancelScan, maximumNameLength, maximumPicks, pickCandidates, renameScan, scanQuery, setRecordingLayout, type Candidate, type PickResult } from './api'
 import { MomentTimeline } from './moment-timeline'
 import { MomentPlayer } from './player'
 import { WebcamBoxPanel } from './webcam-box'
 import { production, recordingTitle, scanLabels, strengthLabel, type Tone } from './presentation'
 import { useToast } from '../../shared/use-toast'
+import { Select } from '../../shared/select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -23,6 +25,7 @@ const pickLabels: Record<string, string> = {
   unknown: 'This moment is no longer available.',
   deleted: 'Its clip job was deleted.',
 }
+const recordingLayoutOptions = [{ value: '', label: 'Use workspace default' }, ...layoutOptions]
 
 function StatusPill({ text, tone }: { text: string; tone: Tone }) {
   return <Badge variant="outline" className="gap-1.5 border-line px-2 py-0.5 text-xs font-normal text-muted-foreground">
@@ -77,7 +80,8 @@ function RecordingDetail({ scanId }: { scanId: string }) {
   const cache = useQueryClient()
   const notify = useToast()
   const navigate = useNavigate()
-  const query = useQuery(scanQuery(scanId))
+  const scanOptions = scanQuery(scanId)
+  const query = useQuery(scanOptions)
   const scan = query.data
   const available = scan?.candidates.filter((item) => item.state === 'available') ?? []
   const selected = selection.filter((id) => available.some((item) => item.id === id))
@@ -109,7 +113,15 @@ function RecordingDetail({ scanId }: { scanId: string }) {
     onSuccess: () => notify({ text: 'Scan stopped', tone: 'info' }),
     onSettled: update,
   })
-  const pending = picks.isPending || cancel.isPending
+  const layout = useMutation({
+    mutationFn: (value: ClipLayoutPreference | null) => setRecordingLayout(scanId, value),
+    onSuccess: (saved) => {
+      cache.setQueryData(scanOptions.queryKey, current => current && { ...current, clip_layout: saved.clip_layout })
+      notify({ text: 'Recording layout saved' })
+      return cache.invalidateQueries({ queryKey: scanOptions.queryKey })
+    },
+  })
+  const pending = picks.isPending || cancel.isPending || layout.isPending
   const results = new Map(picks.data?.results.map((item) => [item.candidate_id, item]))
   const source = externalUrl(scan?.url)
   const scanning = scan !== undefined && activeScanStates.has(scan.state)
@@ -175,6 +187,16 @@ function RecordingDetail({ scanId }: { scanId: string }) {
                   {picks.isPending ? 'Creating…' : selected.length > 0 ? `Create ${selected.length} clip${selected.length === 1 ? '' : 's'}` : 'Create clips'}
                 </Button>
               </div>
+            </div>
+            <div className="grid gap-2 rounded-md border border-line bg-ground p-3">
+              <h3 className="text-sm font-medium">Recording clip layout</h3>
+              <Select aria-label="Recording clip layout" className="mt-0" value={scan.clip_layout ?? ''} options={recordingLayoutOptions}
+                disabled={pending || scan.clip_layout === undefined}
+                onChange={(value) => layout.mutate(value === '' ? null : clipLayoutPreference.parse(value))} />
+              <p className="text-xs text-muted-foreground">{scan.clip_layout === undefined ? 'Restart ClipFarm with the updated backend to enable this setting.'
+                : `Applies to upcoming renders for this recording. ${layoutFallbackHint}`}</p>
+              {layout.isPending && <p role="status" className="text-xs text-muted-foreground">Saving layout…</p>}
+              <CommandError error={layout.error} />
             </div>
             <CommandError error={picks.error} />
             {scan.candidates.length === 0 && <p className="text-muted-foreground">{scanning ? 'Moments appear here as the scan finds them.' : 'No moments to show.'}</p>}

@@ -34,6 +34,7 @@ const scan = {
   reason: 'coverage_gaps', scanned_through_ms: 60000, scan_end_ms: 90000, candidate_count: 2,
   coverage: [[0, 60000]], gaps: [{ start_ms: 60000, end_ms: 90000, reason: 'source_unavailable' }],
   webcam_box: null as Record<string, number> | null, webcam_box_origin: null as string | null, webcam_preview_artifact_id: artifact,
+  clip_layout: null as string | null,
 }
 let picked = false
 let accountState = 'waiting_quota'
@@ -52,6 +53,7 @@ let watch = {
 }
 let extraWatch: typeof watch | undefined
 let operational = {
+  default_clip_layout: 'auto',
   editorial_enabled: true, default_model: 'gpt-5.6-sol', manual_max_clips: 20, max_running_scans: 1,
   max_running_prepare: 1, max_running_render: 1, max_running_media: 2,
 }
@@ -231,6 +233,9 @@ async function writes(path: string, request: IncomingMessage, response: ServerRe
       scan.webcam_box = input.box ?? null
       scan.webcam_box_origin = input.box ? 'owner' : null
       return json(response, { ...scan })
+    case '/v1/scans/recording-one/layout':
+      scan.clip_layout = input.layout
+      return json(response, { id: scan.id, clip_layout: scan.clip_layout })
     case '/v1/scans/recording-one/picks':
       if (!input.candidate_ids.includes(1) || !input.candidate_ids.includes(2)) return json(response, {}, 422)
       picked = true

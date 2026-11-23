@@ -1,6 +1,7 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 import { postJson, readJson } from '../../shared/api'
+import { clipLayoutPreference, type ClipLayoutPreference } from '../../shared/clip-layout'
 import { statusRefreshMs } from '../../shared/presentation'
 import { recordingFields } from '../../shared/recording-fields'
 
@@ -32,6 +33,7 @@ const scanDetail = scan.extend({
   webcam_box: webcamBox.nullish(),
   webcam_box_origin: z.enum(['detected', 'owner']).nullish(),
   webcam_preview_artifact_id: maybeText,
+  clip_layout: clipLayoutPreference.nullish(),
 })
 const jobRecording = scan.pick({ id: true, name: true, creator: true, url: true }).extend({
   candidates: z.array(candidate.pick({ id: true, preview_url: true, run_id: true, strength: true })),
@@ -113,4 +115,8 @@ export function pickCandidates(id: string, ids: number[]) {
 
 export function setWebcamBox(id: string, box: WebcamBox | null) {
   return postJson(`${scanUrl(id)}/webcam`, z.object({ id: identifier }), { box })
+}
+
+export function setRecordingLayout(id: string, layout: ClipLayoutPreference | null) {
+  return postJson(`${scanUrl(id)}/layout`, z.object({ id: identifier, clip_layout: clipLayoutPreference.nullable() }), { layout })
 }

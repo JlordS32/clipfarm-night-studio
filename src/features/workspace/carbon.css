@@ -121,13 +121,26 @@
 
 /* Settings: each section is a row, its name and purpose on the left and its settings in one panel on the right.
    Each setting is a row inside the panel, so adding one never reflows its neighbours. */
-.settings-page {display:grid;gap:40px;max-width:1080px}
-.settings-form {display:grid;gap:40px}
-.settings-section {display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:32px;align-items:start}
-.settings-section header {display:grid;gap:4px;padding-top:12px}
+.settings-page {display:grid;gap:28px;max-width:1160px}
+.settings-layout,.settings-content,.settings-form {display:grid;min-width:0;gap:28px}
+.settings-section {display:grid;min-width:0;gap:12px}
+.settings-section header {display:grid;gap:4px}
+.settings-nav {padding-bottom:12px;border-bottom:1px solid var(--color-line);font-size:14px}
+.settings-nav ul {display:flex;flex-wrap:wrap;gap:4px}
+.settings-nav a {display:block;padding:6px 10px;border-radius:6px;color:var(--color-muted-foreground)}
+.settings-nav a:hover,.settings-nav a[aria-current="location"] {color:var(--color-ink);background:var(--workspace-selected)}
+.settings-nav .settings-nav-subsections a {font-size:12px}
+@media(min-width:1024px){
+ .settings-layout {grid-template-columns:180px minmax(0,1fr);gap:28px;align-items:start}
+ .settings-nav {position:sticky;top:20px;padding:0 12px 0 0;border-bottom:0;border-right:1px solid var(--color-line)}
+ .settings-nav ul {display:grid}
+ .settings-nav .settings-nav-subsections {margin:2px 0 4px 10px;padding-left:8px;border-left:1px solid var(--color-line)}
+}
 .settings-section h2 {font-size:16px;font-weight:500}
 .settings-section header p {font-size:13px;line-height:20px;color:var(--color-muted-foreground)}
 .settings-rows {background:var(--color-panel);border:1px solid var(--color-line);border-radius:8px}
+.settings-subsection + .settings-subsection {border-top:1px solid var(--color-line)}
+.settings-subsection h3 {padding:12px 20px 0;font-size:12px;font-weight:600;color:var(--color-muted-foreground)}
 .settings-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:24px;padding:16px 20px}
 .settings-row + .settings-row {border-top:1px solid var(--color-line)}
 .settings-row label,.settings-label {font-size:14px;font-weight:500}
@@ -142,9 +155,6 @@
 .settings-facts > div + div {border-top:1px solid var(--color-line)}
 .settings-facts dt {color:var(--color-muted-foreground)}
 .settings-facts dd {display:flex;align-items:center;gap:8px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-@media(max-width:900px){
- .settings-section {grid-template-columns:1fr;gap:12px}.settings-section header {padding-top:0}
-}
 @media(max-width:560px){
  .settings-row {grid-template-columns:1fr;gap:12px;padding:16px}.settings-control {justify-content:flex-start}.settings-control.wide {width:100%}
  .settings-facts > div {grid-template-columns:1fr;gap:2px;padding:12px 16px}

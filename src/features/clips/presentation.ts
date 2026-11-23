@@ -1,6 +1,6 @@
 import { clipCompleteState, type Clip } from './api'
 
-export const layoutNames: Record<string, string> = { stack: 'Facecam + title + gameplay', react: 'Facecam + gameplay', fill: 'Gameplay crop', blur: 'Blurred background' }
+export { layoutNames } from '../../shared/clip-layout'
 
 const closedDispositions = new Set(['reject', 'changes_requested'])
 
