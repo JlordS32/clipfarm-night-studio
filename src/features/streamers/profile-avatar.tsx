@@ -29,10 +29,14 @@ function AvatarImage({ src }: { src: string }) {
     decoding="async" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
 }
 
-export function ProfileAvatar({ name, url, large = false }: { name: string; url?: string | null; large?: boolean }) {
+export function ProfileAvatar({ name, url, large = false, hero = false, platform }: {
+  name: string; url?: string | null; large?: boolean; hero?: boolean; platform?: string | null
+}) {
   const initials = name.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join('').toUpperCase()
   const src = iconUrl(url)
-  return <span aria-hidden="true" className={`relative grid shrink-0 place-items-center overflow-hidden rounded-full border border-line bg-panel font-medium text-muted-foreground ${large ? 'size-14 text-lg' : 'size-10 text-sm'}`}>
+  const size = hero ? 'size-20 text-2xl' : large ? 'size-14 text-lg' : 'size-10 text-sm'
+  // The ring takes the colour of the streamer's main platform, so a profile reads as YouTube or Twitch at a glance.
+  return <span aria-hidden="true" data-platform={platform ?? undefined} className={`profile-avatar relative grid shrink-0 place-items-center overflow-hidden rounded-full border border-line bg-panel font-medium text-muted-foreground ${size}`}>
     {initials}
     {src && <AvatarImage key={src} src={src} />}
   </span>

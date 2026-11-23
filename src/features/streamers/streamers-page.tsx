@@ -1,8 +1,12 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
+import { ArrowUpRight } from 'lucide-react'
 import { QueryError, CommandError } from '../../shared/feedback'
-import { dateLabel, sentence } from '../../shared/presentation'
+import { dateLabel, externalUrl, sentence } from '../../shared/presentation'
+import { PlatformMark } from '../../shared/platform-mark'
+import { platformOf, youtubeThumbnail } from '../../shared/platform'
+import { RecordingThumbnail } from '../../shared/recording-thumbnail'
 import { useToast } from '../../shared/use-toast'
 import { Select } from '../../shared/select'
 import { Button } from '@/components/ui/button'
@@ -15,13 +19,19 @@ import {
 import { LinkedChannels } from './linked-channels'
 import { AvatarEditor, ProfileAvatar } from './profile-avatar'
 
+const recentRecordingsShown = 6
+const recordingTones: Record<string, string> = { queued: 'wait', scanning: 'active', ready: 'live', partial: 'wait', failed: 'alert' }
+const recordingStates: Record<string, string> = {
+  queued: 'Waiting to scan', scanning: 'Scanning', ready: 'Ready to pick', no_candidates: 'No moments',
+  partial: 'Partly scanned', failed: 'Scan failed', cancelled: 'Stopped',
+}
+
 function countLabel(count: number, singular: string) {
   return `${count} ${count === 1 ? singular : `${singular}s`}`
 }
 
-function channelLine(profile: StreamerSummary) {
-  const provider = profile.provider === 'youtube' ? 'YouTube' : profile.provider === 'twitch' ? 'Twitch' : null
-  const channel = [profile.handle ?? profile.channel_id, provider].filter(Boolean).join(' · ')
+function channelHandle(profile: StreamerSummary) {
+  const channel = profile.handle ?? profile.channel_id
   const additional = (profile.channel_count ?? 0) - 1
   if (!channel) return 'No linked channels'
   return additional > 0 ? `${channel} · +${additional} more` : channel
@@ -43,13 +53,16 @@ export function StreamersPage() {
         {streamers.map((streamer) => <li key={streamer.id}>
           <Link className="grid gap-1 p-4 hover:bg-ground sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6" to={`/streamers/${encodeURIComponent(streamer.id)}`}>
             <span className="flex min-w-0 items-center gap-3">
-              <ProfileAvatar name={streamer.name} url={streamer.avatar_url} />
+              <ProfileAvatar name={streamer.name} url={streamer.avatar_url} platform={streamer.provider} />
               <span className="min-w-0">
                 <strong className="block font-medium wrap-anywhere">{streamer.name}</strong>
-                <small className="text-sm text-muted-foreground wrap-anywhere">{channelLine(streamer)}</small>
+                <small className="flex items-center gap-1.5 text-sm text-muted-foreground wrap-anywhere">
+                  {streamer.provider && <PlatformMark platform={streamer.provider} size={14} />}
+                  {channelHandle(streamer)}
+                </small>
               </span>
             </span>
-            <span className="text-sm text-muted-foreground max-sm:pl-13">
+            <span className="text-sm text-muted-foreground tabular-nums max-sm:pl-13">
               {countLabel(streamer.recording_count, 'recording')} · {countLabel(streamer.clip_count, 'clip')} · {countLabel(streamer.watch_count, 'watch')}
             </span>
           </Link>
@@ -59,49 +72,39 @@ export function StreamersPage() {
   )
 }
 
-function ProfileIdentity({ profile }: { profile: StreamerDetail }) {
+function ProfileDetails({ profile }: { profile: StreamerDetail }) {
   const cache = useQueryClient()
   const notify = useToast()
-  const rename = useMutation({
-    mutationFn: (name: string) => updateStreamer(profile.id, { name }),
+  const save = useMutation({
+    mutationFn: (changes: { name: string; notes: string | null }) => updateStreamer(profile.id, changes),
     onSuccess: () => {
-      notify({ text: 'Streamer renamed' })
-      void cache.invalidateQueries({ queryKey: ['streamers'] })
-    },
-  })
-  const notes = useMutation({
-    mutationFn: (value: string | null) => updateStreamer(profile.id, { notes: value }),
-    onSuccess: () => {
-      notify({ text: 'Notes saved' })
+      notify({ text: 'Streamer saved' })
       void cache.invalidateQueries({ queryKey: ['streamers'] })
     },
   })
   return (
-    <div className="grid gap-4">
-      <form className="flex flex-wrap items-end gap-2" aria-label="Rename streamer" onSubmit={(event) => {
-        event.preventDefault()
-        const name = String(new FormData(event.currentTarget).get('name') ?? '').trim()
-        if (name) rename.mutate(name)
-      }}>
-        <div className="grid min-w-0 flex-1 gap-1">
-          <label className="text-sm text-muted-foreground" htmlFor="streamer-name">Display name</label>
-          <Input id="streamer-name" name="name" defaultValue={profile.name} maxLength={maximumNameLength} required />
-        </div>
-        <Button type="submit" disabled={rename.isPending}>{rename.isPending ? 'Saving…' : 'Save name'}</Button>
-      </form>
-      <CommandError error={rename.error} />
-      <form className="grid gap-2" aria-label="Streamer notes" onSubmit={(event) => {
-        event.preventDefault()
-        const value = String(new FormData(event.currentTarget).get('notes') ?? '').trim()
-        notes.mutate(value || null)
-      }}>
+    <form className="panel grid content-start gap-3" aria-labelledby="streamer-details" onSubmit={(event) => {
+      event.preventDefault()
+      const form = new FormData(event.currentTarget)
+      const name = String(form.get('name') ?? '').trim()
+      const notes = String(form.get('notes') ?? '').trim()
+      if (name) save.mutate({ name, notes: notes || null })
+    }}>
+      <h2 id="streamer-details" className="font-medium">Profile</h2>
+      <div className="grid gap-1">
+        <label className="text-sm text-muted-foreground" htmlFor="streamer-name">Display name</label>
+        <Input id="streamer-name" name="name" defaultValue={profile.name} maxLength={maximumNameLength} required />
+      </div>
+      <div className="grid gap-1">
         <label className="text-sm text-muted-foreground" htmlFor="streamer-notes">Notes</label>
         <Textarea id="streamer-notes" name="notes" defaultValue={profile.notes ?? ''} maxLength={maximumNotesLength} rows={3}
-          placeholder="Optional notes. These are not instructions for the editor." />
-        <Button className="justify-self-start" type="submit" disabled={notes.isPending}>{notes.isPending ? 'Saving…' : 'Save notes'}</Button>
-      </form>
-      <CommandError error={notes.error} />
-    </div>
+          placeholder="Their running jokes, regular crew, what makes a good clip. Not instructions for the editor." />
+      </div>
+      <Button className="justify-self-start" variant="outline" type="submit" disabled={save.isPending}>
+        {save.isPending ? 'Saving…' : 'Save profile'}
+      </Button>
+      <CommandError error={save.error} />
+    </form>
   )
 }
 
@@ -127,20 +130,22 @@ function MergeForm({ profile }: { profile: StreamerDetail }) {
   }))
   if (options.length === 0) return null
   return (
-    <form className="grid gap-2 rounded-lg border border-line p-4" aria-label="Merge streamer" onSubmit={(event) => {
-      event.preventDefault()
-      if (chosen) merge.mutate(chosen)
-    }}>
-      <h2 className="font-medium">Merge into another streamer</h2>
-      <p className="text-sm text-muted-foreground">Moves this streamer’s channels, recordings, clips and watches onto the selected profile, then deletes this one.</p>
-      <Select aria-label="Streamer to keep" options={[{ value: '', label: 'Choose a streamer' }, ...options]}
-        value={chosen} onChange={setChosen} disabled={merge.isPending} />
-      <Button className="justify-self-start" variant="outline" type="submit"
-        disabled={merge.isPending || !options.some((option) => option.value === chosen)}>
-        {merge.isPending ? 'Merging…' : 'Merge'}
-      </Button>
-      <CommandError error={merge.error} />
-    </form>
+    <details className="panel group">
+      <summary className="cursor-pointer text-sm text-muted-foreground hover:text-ink">Same person as another profile? Merge into another streamer</summary>
+      <form className="mt-3 grid gap-2" aria-label="Merge streamer" onSubmit={(event) => {
+        event.preventDefault()
+        if (chosen) merge.mutate(chosen)
+      }}>
+        <p className="text-sm text-muted-foreground">Moves this streamer’s channels, recordings, clips and watches onto the selected profile, then deletes this one.</p>
+        <Select aria-label="Streamer to keep" options={[{ value: '', label: 'Choose a streamer' }, ...options]}
+          value={chosen} onChange={setChosen} disabled={merge.isPending} />
+        <Button className="justify-self-start" variant="outline" type="submit"
+          disabled={merge.isPending || !options.some((option) => option.value === chosen)}>
+          {merge.isPending ? 'Merging…' : 'Merge'}
+        </Button>
+        <CommandError error={merge.error} />
+      </form>
+    </details>
   )
 }
 
@@ -159,52 +164,86 @@ function StreamerDetail({ profileId }: { profileId: string }) {
       {query.isPending && <p role="status" className="text-muted-foreground">Loading streamer…</p>}
       <QueryError query={query} what="this streamer" />
       {profile && <>
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-5">
-          <div className="flex min-w-0 items-center gap-3">
-            <ProfileAvatar name={profile.name} url={profile.avatar_url} large />
-            <div className="min-w-0">
-              <h1 className="text-3xl font-medium tracking-tight wrap-anywhere">{profile.name}</h1>
-              <p className="text-sm text-muted-foreground wrap-anywhere">{channelLine(profile)}</p>
+        <header className="streamer-hero" data-platform={profile.provider ?? undefined}>
+          <div className="flex min-w-0 flex-wrap items-center gap-5">
+            <ProfileAvatar name={profile.name} url={profile.avatar_url} platform={profile.provider} hero />
+            <div className="grid min-w-0 gap-2">
+              <h1 className="text-4xl font-medium tracking-tight wrap-anywhere">{profile.name}</h1>
+              {profile.channels.length > 0
+                ? <ul className="flex flex-wrap gap-2" aria-label="Channels">
+                    {profile.channels.map((channel) => {
+                      const url = externalUrl(channel.url)
+                      const label = channel.handle ?? channel.name ?? channel.channel_id
+                      return <li key={channel.id}>
+                        <a className="platform-chip" href={url} target="_blank" rel="noreferrer">
+                          <PlatformMark platform={channel.provider} size={16} />
+                          <span className="wrap-anywhere">{label}</span>
+                          <ArrowUpRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                        </a>
+                      </li>
+                    })}
+                  </ul>
+                : <p className="text-sm text-muted-foreground">No linked channels yet. Add one below to fill in the name and picture.</p>}
+              {profile.notes && <p className="max-w-prose text-sm text-muted-foreground wrap-anywhere">{profile.notes}</p>}
             </div>
           </div>
-          <AvatarEditor profileId={profile.id} customized={profile.has_custom_avatar ?? false} />
+          <div className="grid justify-items-start gap-4 lg:justify-items-end">
+            <AvatarEditor profileId={profile.id} customized={profile.has_custom_avatar ?? false} />
+            <dl className="recording-figures" aria-label="Streamer figures">
+              <div><dt>Recordings</dt><dd><Link className="hover:underline underline-offset-4" to={`/recordings${filter}`}>{profile.recording_count}</Link></dd></div>
+              <div className={profile.clip_count > 0 ? 'lead' : undefined}><dt>Clips</dt><dd><Link className="hover:underline underline-offset-4" to={`/clips${filter}`}>{profile.clip_count}</Link></dd></div>
+              <div><dt>Watches</dt><dd>{profile.watch_count}</dd></div>
+            </dl>
+          </div>
         </header>
-        <div className="flex flex-wrap gap-3 text-sm">
-          <Link className="text-muted-foreground underline-offset-4 hover:text-ink hover:underline" to={`/recordings${filter}`}>
-            {countLabel(profile.recording_count, 'recording')}
-          </Link>
-          <Link className="text-muted-foreground underline-offset-4 hover:text-ink hover:underline" to={`/clips${filter}`}>
-            {countLabel(profile.clip_count, 'clip')}
-          </Link>
-          <Link className="text-muted-foreground underline-offset-4 hover:text-ink hover:underline" to={`/jobs${filter}`}>
-            Clip jobs
-          </Link>
-        </div>
+
+        <section className="grid gap-3" aria-labelledby="streamer-recordings">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="streamer-recordings" className="text-lg font-medium">Recordings</h2>
+            <div className="flex gap-4 text-sm">
+              <Link className="text-muted-foreground hover:text-ink" to={`/jobs${filter}`}>Clip jobs</Link>
+              {profile.recording_count > 0 && <Link className="text-muted-foreground hover:text-ink" to={`/recordings${filter}`}>All {profile.recording_count} recordings →</Link>}
+            </div>
+          </div>
+          {profile.recordings.length === 0 && <p className="rounded-lg border border-dashed border-line p-5 text-muted-foreground">No recordings yet. Scan one of their streams from Find moments.</p>}
+          {profile.recordings.length > 0 && <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Recent recordings">
+            {profile.recordings.slice(0, recentRecordingsShown).map((scan) => {
+              const platform = platformOf(scan.url)
+              return <li key={scan.id}>
+                <Link className="recording-card" to={`/recordings/${encodeURIComponent(scan.id)}`}>
+                  <span className="relative block">
+                    <RecordingThumbnail src={youtubeThumbnail(scan.url)} />
+                    {platform && <span className="recording-card-mark"><PlatformMark platform={platform} size={18} /></span>}
+                  </span>
+                  <span className="grid gap-1 px-1">
+                    <strong className="font-medium wrap-anywhere">{scan.name || scan.creator || scan.url}</strong>
+                    <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <span className="status-dot" data-tone={recordingTones[scan.state] ?? 'neutral'} aria-hidden="true" />
+                      {recordingStates[scan.state] ?? sentence(scan.state)} · {dateLabel(scan.created_at)}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            })}
+          </ul>}
+        </section>
+
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <LinkedChannels channels={profile.channels} profileId={profile.id} />
-          <ProfileIdentity profile={profile} />
+          <ProfileDetails profile={profile} />
         </div>
-        {profile.watches.length > 0 && <section className="grid gap-2">
-          <h2 className="font-medium">Watches</h2>
+        {profile.watches.length > 0 && <section className="grid gap-2" aria-labelledby="streamer-watches">
+          <h2 id="streamer-watches" className="font-medium">Watches</h2>
           <ul className="divide-y divide-line rounded-lg border border-line bg-panel">
-            {profile.watches.map((watch) => <li className="flex flex-wrap justify-between gap-3 p-3 text-sm" key={watch.id}>
-              <span>{watch.channel_id} · {sentence(watch.provider)}</span>
+            {profile.watches.map((watch) => <li className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm" key={watch.id}>
+              <span className="flex items-center gap-2">
+                {(watch.provider === 'youtube' || watch.provider === 'twitch') && <PlatformMark platform={watch.provider} />}
+                {watch.channel_id}
+              </span>
               <span className="text-muted-foreground">{watch.enabled ? 'Capture on' : 'Capture off'} · {watch.candidate_enabled ? 'Moments on' : 'Moments off'}</span>
             </li>)}
           </ul>
         </section>}
-        <section className="grid gap-2">
-          <h2 className="font-medium">Recent recordings</h2>
-          {profile.recordings.length === 0 && <p className="text-muted-foreground">No recordings linked yet.</p>}
-          {profile.recordings.length > 0 && <ul className="divide-y divide-line rounded-lg border border-line bg-panel">
-            {profile.recordings.map((scan) => <li key={scan.id}>
-              <Link className="flex flex-wrap items-baseline justify-between gap-3 p-3" to={`/recordings/${encodeURIComponent(scan.id)}`}>
-                <span className="font-medium wrap-anywhere">{scan.name || scan.creator || scan.url}</span>
-                <span className="text-sm text-muted-foreground">{sentence(scan.state)} · {dateLabel(scan.created_at)}</span>
-              </Link>
-            </li>)}
-          </ul>}
-        </section>
         <MergeForm profile={profile} />
       </>}
     </section>

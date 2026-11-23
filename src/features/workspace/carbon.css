@@ -47,6 +47,19 @@
 .moment-track button {position:absolute;inset-block:0;min-width:2px;background:var(--color-line-hover);border-right:1px solid var(--workspace-selected);cursor:pointer}
 .moment-track button:hover {filter:brightness(1.25)}
 .moment-track button[aria-pressed=true] {background:var(--color-primary);box-shadow:0 0 0 1px var(--color-ground),0 0 0 2px var(--color-primary);z-index:1}
+/* Streamer identity: each platform's own colour appears only on its mark, the avatar ring and the hero's top edge. */
+:root {--platform-youtube:#ff0033;--platform-twitch:#9146ff}
+.profile-avatar[data-platform=youtube] {box-shadow:0 0 0 2px var(--color-ground),0 0 0 4px var(--platform-youtube)}
+.profile-avatar[data-platform=twitch] {box-shadow:0 0 0 2px var(--color-ground),0 0 0 4px var(--platform-twitch)}
+.streamer-hero {display:grid;gap:24px;align-items:end;padding:24px;border-radius:12px;border:1px solid var(--color-line);border-top:3px solid var(--color-line-hover);background:var(--color-panel)}
+.streamer-hero[data-platform=youtube] {border-top-color:var(--platform-youtube)}
+.streamer-hero[data-platform=twitch] {border-top-color:var(--platform-twitch)}
+@media (min-width:1024px) {.streamer-hero {grid-template-columns:minmax(0,1fr) auto}}
+.platform-chip {display:inline-flex;align-items:center;gap:8px;height:32px;padding-inline:10px;border-radius:8px;background:var(--color-ground);border:1px solid var(--color-line);font-size:14px;transition:border-color .15s ease}
+.platform-chip:hover {border-color:var(--color-line-hover)}
+.recording-card {display:grid;gap:10px;padding:8px;border-radius:10px;transition:background-color .15s ease}
+.recording-card:hover {background:var(--workspace-selected)}
+.recording-card-mark {position:absolute;left:8px;bottom:8px;display:grid;place-items:center;width:28px;height:28px;border-radius:6px;background:rgb(0 0 0 / 0.72)}
 /* Level meters: one per signal, filled to the moment's share of its own recording. */
 .signal-meters {display:inline-flex;align-items:flex-end;gap:2px;height:14px;vertical-align:-2px}
 .signal-meter {position:relative;width:4px;height:14px;border-radius:1px;background:var(--color-line);overflow:hidden}

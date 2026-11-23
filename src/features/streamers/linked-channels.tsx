@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { CommandError } from '../../shared/feedback'
 import { externalUrl } from '../../shared/presentation'
+import { PlatformMark } from '../../shared/platform-mark'
+import { platformNames } from '../../shared/platform'
 import { useToast } from '../../shared/use-toast'
 import { linkStreamerChannel, unlinkStreamerChannel, type LinkedChannel } from './api'
 
@@ -40,25 +42,28 @@ export function LinkedChannels({ channels, profileId }: { channels: LinkedChanne
   })
   const busy = link.isPending || unlink.isPending
   const channel = removing ? channels.find((item) => item.id === removing) : undefined
-  return <section className="grid min-w-0 gap-3" aria-labelledby="streamer-channels">
+  return <section className="panel grid min-w-0 content-start gap-3" aria-labelledby="streamer-channels">
     <div>
       <h2 id="streamer-channels" className="font-medium">Linked channels</h2>
       <p className="mt-1 text-sm text-muted-foreground">Paste a channel or video link to look up its creator.</p>
     </div>
-    {channels.length > 0 && <ul className="divide-y divide-line rounded-lg border border-line bg-panel">
+    {channels.length > 0 && <ul className="divide-y divide-line rounded-lg border border-line bg-ground">
       {channels.map((item) => {
         const name = channelLabel(item)
         const url = externalUrl(item.url)
         return <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
-          <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-3">
+            <PlatformMark platform={item.provider} size={22} />
+            <div className="min-w-0">
             {url ? <a className="inline-flex items-baseline gap-1.5 text-sm font-medium hover:underline" href={url}
               target="_blank" rel="noreferrer">
               <span className="wrap-anywhere">{name}</span><ArrowUpRight className="size-3 shrink-0 self-center text-muted-foreground" aria-hidden="true" />
             </a> : <span className="text-sm font-medium wrap-anywhere">{name}</span>}
             <p className="text-xs text-muted-foreground wrap-anywhere">
-              {item.provider === 'youtube' ? 'YouTube' : 'Twitch'}
+              {platformNames[item.provider]}
               {item.handle && item.handle !== name && ` · ${item.handle}`}
             </p>
+            </div>
           </div>
           <div className="flex gap-1">
             <Button size="sm" variant="ghost" type="button" disabled={busy} aria-label={`Edit ${name}`} onClick={() => {

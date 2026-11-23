@@ -1,31 +1,20 @@
-import { useState } from 'react'
 import { Link } from 'react-router'
-import { ArrowUpRight, Film } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { dateLabel, externalUrl, offset, sentence } from '../../shared/presentation'
+import { youtubeThumbnail } from '../../shared/platform'
+import { RecordingThumbnail } from '../../shared/recording-thumbnail'
 import type { ScanSummary } from './api'
 import { isRanking, recordingTitle, scanStatusLabel, youtubeVideoId } from './presentation'
 import { Button } from '@/components/ui/button'
 
-const youtubeThumbnailHost = 'https://i.ytimg.com'
-const validYoutubeId = /^[A-Za-z0-9_-]{11}$/
 const twitchHosts = new Set(['www.twitch.tv', 'twitch.tv'])
 const scanTones: Record<string, string> = { queued: 'wait', scanning: 'active', ready: 'live', partial: 'wait', failed: 'alert' }
-
-function RecordingThumbnail({ src }: { src: string | undefined }) {
-  const [unavailable, setUnavailable] = useState(false)
-  return <span className="grid aspect-video w-full place-items-center overflow-hidden rounded-md border border-line bg-ground">
-    {src && !unavailable
-      ? <img className="aspect-video w-full object-cover" alt="" src={src} loading="lazy" decoding="async"
-        referrerPolicy="no-referrer" onError={() => setUnavailable(true)} />
-      : <Film className="size-7 text-muted-foreground" aria-hidden="true" />}
-  </span>
-}
 
 function RecordingLibraryRow({ scan }: { scan: ScanSummary }) {
   const title = recordingTitle(scan)
   const source = externalUrl(scan.url)
   const youtubeId = source ? youtubeVideoId(source) : undefined
-  const thumbnail = youtubeId && validYoutubeId.test(youtubeId) ? `${youtubeThumbnailHost}/vi/${youtubeId}/mqdefault.jpg` : undefined
+  const thumbnail = source ? youtubeThumbnail(source) : undefined
   const provider = youtubeId ? 'YouTube' : source && twitchHosts.has(new URL(source).hostname) ? 'Twitch' : undefined
   const duration = scan.duration_ms ? offset(scan.duration_ms) : undefined
   const metadata = [scan.name && scan.creator, provider, duration].filter(Boolean).join(' · ')
