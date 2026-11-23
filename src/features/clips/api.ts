@@ -73,6 +73,30 @@ export function clipListQuery(profileId?: string | null) {
   })
 }
 
+type GalleryCursor = { createdAt: string; revisionId: number }
+
+export function galleryClipQuery(profileId: string, filters: URLSearchParams) {
+  const criteria = filters.toString()
+  return infiniteQueryOptions({
+    queryKey: ['clips', 'gallery', profileId, criteria],
+    initialPageParam: null as GalleryCursor | null,
+    queryFn: ({ pageParam, signal }) => {
+      const params = new URLSearchParams(criteria)
+      params.set('limit', String(pageSize))
+      if (profileId) params.set('profile_id', profileId)
+      if (pageParam) {
+        params.set('cursor_at', pageParam.createdAt)
+        params.set('cursor_id', String(pageParam.revisionId))
+      }
+      return readJson(`${clipsPath}/gallery?${params}`, clipList, signal)
+    },
+    getNextPageParam: (lastPage) => {
+      const last = lastPage.at(-1)
+      if (last && lastPage.length === pageSize) return { createdAt: last.created_at, revisionId: last.current_revision_id }
+    },
+  })
+}
+
 export const clipPages = clipListQuery()
 
 export function clipQuery(runId: string) {

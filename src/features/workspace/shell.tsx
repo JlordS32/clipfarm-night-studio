@@ -1,5 +1,5 @@
 import './carbon.css'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { recentScansQuery, recordingTitle, scanPages } from '../recordings'
@@ -54,6 +54,16 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const recent = useQuery(recentScansQuery)
   const badges = useWorkBadges()
   const [searching, setSearching] = useState(false)
+  const navigation = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const nav = navigation.current
+    const active = nav?.querySelector('[aria-current="page"]')
+    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return
+    const rail = nav.getBoundingClientRect()
+    const link = active.getBoundingClientRect()
+    if (link.right > rail.right) nav.scrollLeft += link.right - rail.right
+    else if (link.left < rail.left) nav.scrollLeft += link.left - rail.left
+  }, [pathname])
   useEffect(() => {
     function handleKey(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -73,7 +83,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const title = childTitle ?? current?.label
   return <div className="workspace-shell"><aside className="workspace-sidebar">
     <Link className="workspace-brand" to="/"><span className="brand-mark" aria-hidden="true" />ClipFarm</Link>
-    <nav aria-label="Workspace">{destinations.map(item => {
+    <nav ref={navigation} aria-label="Workspace">{destinations.map(item => {
       const badge = badges.get(item.path)
       return <NavLink key={item.path} end={item.path === '/'} to={item.path} aria-label={item.label} aria-description={badge?.description}>
         <Icon path={item.symbol} />{item.label}

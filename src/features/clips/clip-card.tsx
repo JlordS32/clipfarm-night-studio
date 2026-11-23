@@ -1,25 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { artifactUrl, clipCardRevision, clipCompleteState, type Clip } from './api'
-import { clipLink, clipTitle, layoutNames, revisionNumber } from './presentation'
+import { artifactUrl, clipCardRevision, type Clip } from './api'
+import { clipLink, clipStatus, clipTitle, layoutNames, revisionNumber } from './presentation'
 
 const previewMargin = '160px'
 const previewStart = '#t=0.1'
 
-function clipStatus(clip: Clip) {
-  if (clip.approved_revision_id === clip.current_revision_id) return { text: 'Approved', tone: 'live' }
-  if (clip.disposition === 'reject') return { text: 'Rejected', tone: 'neutral' }
-  if (clip.disposition === 'changes_requested') return { text: 'Changes requested', tone: 'neutral' }
-  if (clip.state === clipCompleteState) return { text: 'Needs review', tone: 'wait' }
-  if (clip.state === 'running') return { text: clip.assessment ? 'Running' : 'Assessing', tone: 'active' }
-  const state = clip.state.replaceAll('_', ' ')
-  return { text: state.charAt(0).toUpperCase() + state.slice(1), tone: 'neutral' }
-}
-
 // A clip as a list row that selects it, or as a poster that links to its page.
-export function ClipCard({ clip, select, selected = false, poster = false, showStatus = true }: {
+export function ClipCard({ clip, select, selected = false, poster = false, showStatus = true, gallerySearch }: {
   clip: Clip; select?: () => void; selected?: boolean; poster?: boolean; showStatus?: boolean
+  gallerySearch?: string
 }) {
   const card = useRef<HTMLLIElement>(null)
   const [nearViewport, setNearViewport] = useState(() => typeof IntersectionObserver === 'undefined')
@@ -35,7 +26,7 @@ export function ClipCard({ clip, select, selected = false, poster = false, showS
     observer.observe(element)
     return () => observer.disconnect()
   }, [nearViewport])
-  const detail = useQuery({ ...clipCardRevision(clip), enabled: nearViewport })
+  const detail = useQuery({ ...clipCardRevision(clip), enabled: nearViewport && (!poster || !clip.artifact_id) })
   const revision = detail.data?.revision
   const format = clip.decision?.layout ?? detail.data?.decision?.layout
   const metadata = [revision != null ? `Rev ${revisionNumber(revision)}` : '', format ? layoutNames[format] : ''].filter(Boolean)
@@ -47,7 +38,9 @@ export function ClipCard({ clip, select, selected = false, poster = false, showS
   </div>
   const state = <span className="clip-status"><i className="status-dot" data-tone={status.tone} />{status.text}</span>
   if (poster) {
-    return <li ref={card}><Link className="clip-poster" to={clipLink(clip)}>{frame}<span className="clip-caption">
+    return <li ref={card} data-gallery-clip={gallerySearch === undefined ? undefined : clip.run_id}>
+      <Link className="clip-poster" to={clipLink(clip)}
+      state={gallerySearch === undefined ? undefined : { gallerySearch }}>{frame}<span className="clip-caption">
       {state}<strong>{clipTitle(clip)}</strong>
     </span></Link></li>
   }

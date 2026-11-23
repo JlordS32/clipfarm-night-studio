@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { MediaPlayerInstance } from '@vidstack/react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ArrowUpRight, ChevronDown, Download } from 'lucide-react'
 import { ApiError } from '../../shared/api'
 import { CommandError, FieldError, QueryError } from '../../shared/feedback'
@@ -44,11 +44,18 @@ export function ClipPlayback() {
 
 function ClipPage({ runId }: { runId: string }) {
   const recording = useQuery(runQuery(runId)).data?.source_metadata.origin?.scan_id
+  const { state } = useLocation()
+  const gallerySearch: unknown = state?.gallerySearch
+  const fromGallery = typeof gallerySearch === 'string'
+  const backClass = 'text-sm text-muted-foreground hover:text-ink'
   return (
     <section aria-labelledby="clip-heading">
-      {recording
-        ? <Link className="text-sm text-muted-foreground hover:text-ink" to={`/recordings/${encodeURIComponent(recording)}`}>← Back to recording</Link>
-        : <Link className="text-sm text-muted-foreground hover:text-ink" to="/clips">← All clips</Link>}
+      <div className="flex flex-wrap gap-x-4 gap-y-2">
+        {fromGallery && <Link className={backClass} to={{ pathname: '/gallery', search: gallerySearch }}>← Back to Gallery</Link>}
+        {recording
+          ? <Link className={backClass} to={`/recordings/${encodeURIComponent(recording)}`}>{fromGallery ? 'Open recording' : '← Back to recording'}</Link>
+          : !fromGallery && <Link className={backClass} to="/clips">← All clips</Link>}
+      </div>
       <h1 id="clip-heading" className="my-4 text-3xl font-medium tracking-tight">Clip review</h1>
       <ClipReview runId={runId} />
     </section>

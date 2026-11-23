@@ -20,6 +20,8 @@ For a parallel development instance, set `CLIPFARM_API_PORT=8011` in the backend
 
 Night Studio lets you paste a recording link, pick moments, review clips, and follow clip jobs, the model account and activity history. On desktop, use keyboard shortcuts to work through **To review** on the **Clips** page.
 
+Open **Gallery** to browse rendered clips as posters. Filter by title, streamer, review status, duration, or render dates. Use **Group by** to organize results by render month, render day, streamer, or review status, or show them as one grid. Gallery requires the backend version that provides `/v1/clips/gallery`.
+
 | Step | Required backend processes |
 | --- | --- |
 | Find moments in a recording | API (`clipfarm start`) and scanner (`clipfarm scanner`) |

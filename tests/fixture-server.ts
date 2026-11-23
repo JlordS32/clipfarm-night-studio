@@ -128,12 +128,17 @@ async function layouts(method: string, path: string, request: IncomingMessage, r
 
 async function reads(path: string, request: IncomingMessage, response: ServerResponse) {
   switch (path) {
-    case '/v1/clips': return json(response, [
-      { ...run, run_id: runId, current_revision_id: revision, approved_revision_id: approvedRevision(), artifact_id: artifact,
-        decision: { title: 'Fixture clip', layout: 'react' }, technical: { duration_ms: 8000 } },
-      ...(!stillDeleted ? [{ ...run, run_id: 'fixture-still', current_revision_id: 3, approved_revision_id: 3, artifact_id: stillArtifact,
-        decision: { title: 'Fixture still', layout: 'fill' } }] : []),
-    ])
+    case '/v1/clips':
+    case '/v1/clips/gallery': {
+      const q = new URL(request.url ?? '/', 'http://localhost').searchParams.get('q')?.toLowerCase() ?? ''
+      const clips = [
+        { ...run, run_id: runId, current_revision_id: revision, approved_revision_id: approvedRevision(), artifact_id: artifact, profile_id: streamer.id,
+          decision: { title: 'Fixture clip', layout: 'react' }, technical: { duration_ms: 8000 } },
+        ...(!stillDeleted ? [{ ...run, run_id: 'fixture-still', current_revision_id: 3, approved_revision_id: 3, artifact_id: stillArtifact,
+          decision: { title: 'Fixture still', layout: 'fill' } }] : []),
+      ]
+      return json(response, clips.filter(clip => clip.decision.title.toLowerCase().includes(q)))
+    }
     case '/v1/clips/fixture-still': return stillDeleted ? json(response, {}, 404) : json(response, {
       state: 'succeeded', current_revision_id: 3, approved_revision_id: 3, reviews: [],
       revisions: [{ id: 3, revision: 0, artifact_id: stillArtifact }],
