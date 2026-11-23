@@ -17,8 +17,9 @@ export default defineConfig(({ command, mode, isPreview }) => ({
       configureServer(server) {
         const localEnv = loadEnv(mode, process.cwd(), 'CLIPFARM_')
         server.middlewares.use(gateway({
-          port,
+          port: server.config.server.port ?? port,
           token: localEnv.CLIPFARM_API_TOKEN,
+          upstream: localEnv.CLIPFARM_API_UPSTREAM,
           allowCommands: localEnv.CLIPFARM_DEV_COMMANDS === '1',
         }))
       },

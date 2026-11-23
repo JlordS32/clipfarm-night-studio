@@ -4,7 +4,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { recentScansQuery, recordingTitle, scanPages } from '../recordings'
 import { clipPages, clipLink, clipTitle } from '../clips'
-import { destinations, keyboardShortcut, quickAccessLimit } from './navigation'
+import { destinations, keyboardShortcut, quickAccessLimit, recordingsDestination } from './navigation'
 import { useWorkBadges } from './use-work-badges'
 import { CommandError } from '../../shared/feedback'
 import { Button } from '@/components/ui/button'
@@ -78,7 +78,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         {badge && <span className="workspace-nav-count" title={badge.description} aria-hidden="true">{badge.text}</span>}
       </NavLink>
     })}</nav>
-    {!!recent.data?.length && <div className="workspace-shortcuts"><h2>Quick access</h2>{recent.data.slice(0, quickAccessLimit).map(r => <Link key={r.id} to={recordingLink(r.id)}><Icon path={destinations[1].symbol} /><span>{recordingTitle(r)}</span></Link>)}</div>}
+    {!!recent.data?.length && <div className="workspace-shortcuts"><h2>Quick access</h2>{recent.data.slice(0, quickAccessLimit).map(r => <Link key={r.id} to={recordingLink(r.id)}><Icon path={recordingsDestination.symbol} /><span>{recordingTitle(r)}</span></Link>)}</div>}
     <small className="workspace-local">Local workspace</small>
   </aside><div className="workspace-content"><header className="workspace-bar"><div>Workspace <span>/</span> {current && detailTitle && <><Link to={current.path}>{current.label}</Link> <span>/</span> </>}<b>{title ?? 'Unavailable'}</b></div>
     <button type="button" onClick={() => setSearching(true)} aria-label="Search workspace"><Icon path="M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0" /><span>Search workspace</span><kbd>{keyboardShortcut}</kbd></button>

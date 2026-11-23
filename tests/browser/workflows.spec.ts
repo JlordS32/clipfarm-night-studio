@@ -13,12 +13,21 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await page.getByRole('button', { name: 'Sign in' }).click()
 
   const navigation = page.getByRole('navigation', { name: 'Workspace' })
-  const destinations = ['Find moments', 'Recordings', 'Clips', 'Clip jobs', 'Activity', 'Streamers', 'Settings']
+  const destinations = ['Dashboard', 'Find moments', 'Recordings', 'Clips', 'Clip jobs', 'Activity', 'Streamers', 'Settings']
   await expect(navigation.getByRole('link')).toHaveCount(destinations.length)
   for (const [index, label] of destinations.entries()) await expect(navigation.getByRole('link').nth(index)).toHaveAccessibleName(label)
   await expect(navigation.getByRole('link', { name: 'Clips', exact: true })).toHaveAccessibleDescription('1 clip to review')
   await expect(navigation.getByRole('link', { name: 'Clip jobs', exact: true })).toHaveAccessibleDescription('2 active or retryable clip jobs')
   await expect(page.getByRole('heading', { name: 'Find moments' })).toBeVisible()
+  await navigation.getByRole('link', { name: 'Dashboard' }).click()
+  await expect(page.getByRole('heading', { name: 'Scan-to-approval funnel' })).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Fixture analytics streamer' })).toBeVisible()
+  await page.getByLabel('Platform').selectOption('twitch')
+  const filteredAnalytics = page.waitForResponse((response) => response.url().includes('/v1/analytics/overview?')
+    && new URL(response.url()).searchParams.get('provider') === 'twitch')
+  await page.getByRole('button', { name: 'Apply filters' }).click()
+  expect((await filteredAnalytics).status()).toBe(200)
+  await navigation.getByRole('link', { name: 'Find moments' }).click()
   await expect(page.getByText('No recordings yet.', { exact: false })).toBeVisible()
   await expect(page.getByText('Not running:')).toHaveCount(0)
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 13, 15)')

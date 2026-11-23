@@ -1,0 +1,206 @@
+import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import { Table, TableBody, TableHead, TableHeader, TableRow } from '../../components/ui/table'
+import type { Counts, Overview } from './api'
+
+const hourMs = 3_600_000
+const minuteMs = 60_000
+const secondMs = 1000
+const denseDayCount = 90
+const integer = new Intl.NumberFormat()
+const decimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
+const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 })
+const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
+const cards = [
+  ['recordings', 'Recordings with results'],
+  ['covered_ms', 'Hours analyzed'],
+  ['picked', 'Candidates picked'],
+  ['rendered', 'Clips rendered'],
+  ['approved', 'Currently approved'],
+] as const
+const funnel = [
+  ['candidates', 'Candidates'], ['picked', 'Picked'], ['queued', 'Admitted picks'],
+  ['rendered', 'Rendered clips'], ['reviewed', 'Reviewed'], ['approved', 'Approved'],
+] as const
+const timingLabels = {
+  pick_to_queue: 'Pick to queue',
+  first_render: 'Run to first render',
+  first_review: 'Render to first review',
+  scan_elapsed: 'Scan processing time',
+} as const
+
+function rate(numerator: number, denominator: number) {
+  return denominator ? percent.format(numerator / denominator) : '—'
+}
+
+function duration(ms: number | null) {
+  if (ms === null) return '—'
+  if (ms >= hourMs) return `${decimal.format(ms / hourMs)} h`
+  if (ms >= minuteMs) return `${decimal.format(ms / minuteMs)} min`
+  return `${decimal.format(ms / secondMs)} s`
+}
+
+function Panel({ title, children }: { title: string; children: ReactNode }) {
+  return <section className="analytics-panel">
+    <h2>{title}</h2>
+    {children}
+  </section>
+}
+
+function MetricTable({ headings, children }: { headings: string[]; children: ReactNode }) {
+  return <div className="analytics-table-wrap" tabIndex={0} role="region" aria-label={headings[0] + ' metrics'}>
+    <Table className="analytics-table">
+      <TableHeader><TableRow>{headings.map((name) =>
+        <TableHead key={name} scope="col">{name}</TableHead>)}</TableRow></TableHeader>
+      <TableBody>{children}</TableBody>
+    </Table>
+  </div>
+}
+
+function trendDate(day: string) {
+  return shortDate.format(new Date(day))
+}
+
+function Trend({ daily }: { daily: Overview['daily'] }) {
+  const [metric, setMetric] = useState<'recordings' | 'picked' | 'rendered' | 'approved'>('rendered')
+  const peak = Math.max(2, ...daily.map((day) => day[metric]))
+  const tickStep = Math.ceil(peak / 2)
+  const ceiling = tickStep * 2
+  const ticks = [ceiling, tickStep, 0]
+  const last = daily.at(-1)
+  return <Panel title="Recording timeline">
+    <div className="analytics-plot-controls">
+    <p>Grouped by recording scan date</p>
+    <label className="analytics-inline-control"><span className="sr-only">Chart metric</span>
+      <select value={metric} onChange={(event) => {
+        const value = event.target.value
+        if (value === 'recordings' || value === 'picked' || value === 'rendered' || value === 'approved') setMetric(value)
+      }}>
+        <option value="recordings">Recordings</option><option value="picked">Picks</option>
+        <option value="rendered">Rendered clips</option><option value="approved">Current approvals</option>
+      </select>
+    </label>
+    </div>
+    <div className="analytics-plot" aria-hidden="true">
+      <div className="analytics-ticks">{ticks.map((tick) => <span key={tick}>{integer.format(tick)}</span>)}</div>
+      <div className="analytics-guides">{ticks.map((tick) => <span key={tick} />)}</div>
+      <div className="analytics-bars" data-dense={daily.length > denseDayCount}>
+        {daily.map((day) => <div key={day.date} className="analytics-day" title={`${day.date} · ${integer.format(day[metric])}`}>
+          <span style={{ height: `${day[metric] / ceiling * 100}%` }} />
+        </div>)}
+      </div>
+    </div>
+    <div className="analytics-dates">
+      <span>{daily[0] && trendDate(daily[0].date)}</span>
+      <span>{last && trendDate(last.date)}</span>
+    </div>
+    <details className="analytics-values">
+      <summary className="cursor-pointer">Show daily values</summary>
+      <MetricTable headings={['Scan date', 'Count']}>
+        {daily.map((day) => <tr key={day.date}><td>{day.date}</td><td>{integer.format(day[metric])}</td></tr>)}
+      </MetricTable>
+    </details>
+  </Panel>
+}
+
+function streamerYield(row: Counts) {
+  return row.covered_ms ? row.approved * hourMs / row.covered_ms : null
+}
+
+function Streamers({ streamers }: { streamers: Overview['streamers'] }) {
+  const [sort, setSort] = useState('yield')
+  const rows = [...streamers].sort((a, b) => {
+    if (sort === 'name') return a.name.localeCompare(b.name)
+    if (sort === 'approved') return b.approved - a.approved
+    if (sort === 'coverage') return b.covered_ms - a.covered_ms
+    return (streamerYield(b) ?? -1) - (streamerYield(a) ?? -1)
+  })
+  return <Panel title="Streamer performance">
+    {rows.length ? <>
+      <label className="analytics-inline-control mb-2">Sort by
+        <select value={sort} onChange={(event) => setSort(event.target.value)}>
+          <option value="yield">Approvals per covered hour</option><option value="approved">Approvals</option>
+          <option value="coverage">Covered hours</option><option value="name">Name</option>
+        </select>
+      </label>
+      <MetricTable headings={['Streamer', 'Covered hours', 'Candidates / h', 'Pick rate', 'Rendered', 'Approved', 'Approvals / h']}>
+        {rows.map((row) => {
+          const yieldPerHour = streamerYield(row)
+          return <tr key={row.profile_id ?? ''}>
+            <td>{row.profile_id ? <Link className="underline" to={`/streamers/${encodeURIComponent(row.profile_id)}`}>{row.name}</Link> : row.name}</td>
+            <td>{decimal.format(row.covered_ms / hourMs)}</td>
+            <td>{row.covered_ms ? decimal.format(row.candidates * hourMs / row.covered_ms) : '—'}</td>
+            <td>{rate(row.picked, row.candidates)} ({row.picked}/{row.candidates})</td>
+            <td>{integer.format(row.rendered)}</td><td>{integer.format(row.approved)}</td>
+            <td>{yieldPerHour === null ? '—' : decimal.format(yieldPerHour)}</td>
+          </tr>
+        })}
+      </MetricTable>
+    </> : <p className="text-sm text-muted-foreground">No streamer data for these filters.</p>}
+  </Panel>
+}
+
+export function DashboardFigures({ data }: { data: Overview }) {
+  const { current, previous } = data
+  return <>
+    {!current.scans && <p role="status" className="analytics-empty">No recording scans match these filters.</p>}
+    <dl className="analytics-metrics">
+      {cards.map(([key, label]) => {
+        const format = key === 'covered_ms'
+          ? (value: number) => decimal.format(value / hourMs)
+          : (value: number) => integer.format(value)
+        const delta = current[key] - previous[key]
+        return <div key={key}>
+          <dt>{label}</dt>
+          <dd>{format(current[key])}</dd>
+          <dd className="analytics-delta">{delta === 0 ? 'No change' : `${delta > 0 ? '+' : ''}${format(delta)}`} vs prior period</dd>
+        </div>
+      })}
+    </dl>
+    <div className="analytics-overview">
+      <Trend daily={data.daily} />
+      <Panel title="Scan-to-approval funnel">
+        <ol className="analytics-funnel">{funnel.map(([key, label]) => <li key={key}>
+          <span>{label}</span><strong>{integer.format(current[key])}</strong>
+        </li>)}</ol>
+        <dl className="analytics-rates">
+          <div><dt>Pick rate</dt><dd>{rate(current.picked, current.candidates)}</dd></div>
+          <div><dt>Approval rate</dt><dd>{rate(current.approved, current.reviewed)}</dd></div>
+        </dl>
+        <p className="analytics-note">Picks and reviews follow their scan. Shared runs count once per group.</p>
+      </Panel>
+    </div>
+    <Streamers streamers={data.streamers} />
+    <div className="analytics-operations">
+      <Panel title="Scan coverage">
+        {current.planned_ms > 0 && <meter className="analytics-coverage" aria-label="Share of planned recording time analyzed"
+          min={0} max={current.planned_ms} value={Math.min(current.covered_ms, current.planned_ms)} />}
+        <p className="text-sm">{duration(current.covered_ms)} analyzed of {duration(current.planned_ms)} planned ({rate(current.covered_ms, current.planned_ms)})</p>
+        <ul className="my-3 grid gap-1 text-sm">
+          {Object.entries(data.scan_states).map(([state, count]) =>
+            <li key={state} className="flex justify-between"><span className="capitalize">{state.replaceAll('_', ' ')}</span>{integer.format(count)}</li>)}
+        </ul>
+        <h3 className="text-sm font-medium">Recorded gaps</h3>
+        {data.gaps.length ? <ul className="mt-1 grid gap-1 text-sm">
+          {data.gaps.map((gap) => <li key={gap.reason} className="flex justify-between">
+            <span className="capitalize">{gap.reason.replaceAll('_', ' ')}</span>{duration(gap.duration_ms)}
+          </li>)}
+        </ul> : <p className="mt-1 text-sm text-muted-foreground">No recorded gaps.</p>}
+        <Link className="mt-3 inline-block text-sm underline" to="/recordings">Open recordings</Link>
+      </Panel>
+      <Panel title="Processing and review">
+        <p className="mb-3 text-sm">{integer.format(current.waiting)} picks awaiting queue capacity in this cohort</p>
+        <MetricTable headings={['Interval', 'Samples', 'Median', 'p90']}>
+          {Object.entries(timingLabels).map(([key, label]) => {
+            const value = data.timings[key]
+            return <tr key={key}><td>{label}</td><td>{value.samples}</td><td>{duration(value.median_ms)}</td><td>{duration(value.p90_ms)}</td></tr>
+          })}
+        </MetricTable>
+        {data.stages.length > 0 && <div className="mt-3"><MetricTable headings={['Stage', 'Failed', 'Retried']}>
+          {data.stages.map((stage) => <tr key={stage.stage}><td className="capitalize">{stage.stage}</td><td>{stage.failed}</td><td>{stage.retried}</td></tr>)}
+        </MetricTable></div>}
+        <Link className="mt-3 inline-block text-sm underline" to="/jobs">Open clip jobs</Link>
+      </Panel>
+    </div>
+  </>
+}

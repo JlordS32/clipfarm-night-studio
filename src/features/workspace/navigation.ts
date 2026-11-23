@@ -1,6 +1,9 @@
+export const recordingsDestination = { path: '/recordings', label: 'Recordings', symbol: 'M3 7h18v13H3z M6 4h12' } as const
+
 export const destinations = [
+  { path: '/dashboard', label: 'Dashboard', symbol: 'M3 3v14h14 M7 13V9 M11 13V6 M15 13V4' },
   { path: '/', label: 'Find moments', symbol: 'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5m6-6 5 3-5 3z' },
-  { path: '/recordings', label: 'Recordings', symbol: 'M3 7h18v13H3z M6 4h12' },
+  recordingsDestination,
   { path: '/clips', label: 'Clips', symbol: 'M4 6h16v14H4z M4 11h16 M8 6l3 5m3-5 3 5' },
   { path: '/jobs', label: 'Clip jobs', symbol: 'M4 6h16 M4 12h16 M4 18h10' },
   { path: '/activity', label: 'Activity', symbol: 'M3 12h4l3-8 4 16 3-8h4' },
