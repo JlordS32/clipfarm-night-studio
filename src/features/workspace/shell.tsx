@@ -15,6 +15,14 @@ function Icon({ path }: { path: string }) {
   return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>
 }
 
+function SearchTrigger({ onOpen, header = false }: { onOpen: () => void; header?: boolean }) {
+  return <button type="button" className={header ? 'workspace-search-trigger workspace-header-search' : 'workspace-search-trigger'}
+    onClick={onOpen} aria-label="Search workspace" aria-haspopup="dialog">
+    <Icon path="M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0" />
+    <span>{header ? 'Search workspace' : 'Search'}</span><kbd>{keyboardShortcut}</kbd>
+  </button>
+}
+
 const recordingLink = (id: string) => '/recordings/' + encodeURIComponent(id)
 
 // Ctrl+K search over pages and the recordings and clips loaded so far; cmdk filters and moves the selection.
@@ -92,9 +100,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   }
   return <div className="workspace-shell"><aside className="workspace-sidebar">
     <Link className="workspace-brand" to="/"><span className="brand-mark" aria-hidden="true" />ClipFarm</Link>
-    <button type="button" className="workspace-search-trigger" onClick={() => setSearching(true)} aria-label="Search workspace" aria-haspopup="dialog">
-      <Icon path="M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0" /><span>Search</span><kbd>{keyboardShortcut}</kbd>
-    </button>
+    <SearchTrigger onOpen={() => setSearching(true)} />
     <nav ref={navigation} aria-label="Workspace">
       <div className="workspace-nav-body">
         {destinationLink(dashboardDestination)}
@@ -115,5 +121,6 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
       <div className="workspace-nav-settings">{destinationLink(settingsDestination)}</div>
     </nav>
   </aside><div className="workspace-content"><header className="workspace-bar"><div>Workspace <span>/</span> {current && childTitle && <><Link to={current.path}>{current.label}</Link> <span>/</span> </>}<b>{title ?? 'Unavailable'}</b></div>
+    <SearchTrigger header onOpen={() => setSearching(true)} />
   </header>{children}</div><WorkspaceSearch open={searching} setOpen={setSearching} /></div>
 }
