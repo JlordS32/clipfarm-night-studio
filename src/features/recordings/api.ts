@@ -10,6 +10,8 @@ const pageSize = 25
 const recentCount = 5
 const jobRecordingRefreshMs = 60_000
 const notFoundStatus = 404
+export const isUnavailableRecordingLibrary = (error: unknown) =>
+  error instanceof ApiError && error.status === notFoundStatus
 export const maximumNameLength = 120
 const identifier = z.string().min(1)
 const time = z.number().int().nonnegative()
@@ -125,7 +127,7 @@ export function recordingLibraryQuery(filters?: URLSearchParams) {
         return await readJson(`${scansPath}/library?${params}`, z.array(scanSummary), signal)
       } catch (error) {
         // Keep the unfiltered library usable while a running backend awaits its restart.
-        if (!criteria && error instanceof ApiError && error.status === notFoundStatus) {
+        if (!criteria && isUnavailableRecordingLibrary(error)) {
           return listScans(pageSize, pageParam?.at ?? null, signal)
         }
         throw error

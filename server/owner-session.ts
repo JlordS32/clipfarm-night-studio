@@ -4,17 +4,24 @@ import { localHost } from './gateway.ts'
 
 const cookieName = 'clipfarm_session'
 const endpoint = '/sign-in'
-const maximumBodyBytes = 512
+const maximumBodyBytes = 16_384
+const maximumDestinationLength = 4096
 const tokenBytes = 24
 const codePattern = /^[A-Za-z0-9_-]{32}$/
-const workspacePath = /^\/(?:clips|runs|recordings|sources|settings)(?:\/[a-zA-Z0-9_-]+)?$/
+const workspacePath = /^\/(?:dashboard|activity|jobs|gallery|review|(?:clips|runs|recordings|streamers|settings|layouts)(?:\/[a-zA-Z0-9_-]+)?)?\/?$/
+const htmlAttributeEscapes: Record<string, string> = { '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }
+const escapeAttribute = (value: string) => value.replace(/[&"<>]/g, character => htmlAttributeEscapes[character])
 const signInPage = (destination: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in | ClipFarm</title>
 <style>body{color-scheme:dark;background:#09090b;color:#fafafa;font:16px system-ui;margin:10vh auto;padding:0 1rem;max-width:30rem}label,input,button{display:block;margin-top:1rem}input,button{padding:.6rem;font:inherit}input{box-sizing:border-box;width:100%}button{background:#fff;color:#09090b;border:0;border-radius:4px}button:hover{background:#e4e4e7}</style></head>
 <body><main><h1>ClipFarm Night Studio</h1><p>Enter the sign-in code shown in the Night Studio terminal.</p>
-<form action="/sign-in" method="post"><input type="hidden" name="destination" value="${destination}"><label for="code">Sign-in code</label><input id="code" name="code" type="password" required autofocus autocomplete="off"><button type="submit">Sign in</button></form></main></body></html>`
+<form action="/sign-in" method="post"><input type="hidden" name="destination" value="${escapeAttribute(destination)}"><label for="code">Sign-in code</label><input id="code" name="code" type="password" required autofocus autocomplete="off"><button type="submit">Sign in</button></form></main></body></html>`
 
-function destination(path: string | null) {
-  return path && workspacePath.test(path) ? path : '/'
+function destination(target: string | null, origin: string) {
+  if (!target?.startsWith('/') || target.startsWith('//') || target.includes('\\') ||
+    target.length > maximumDestinationLength || [...target].some(character => character < ' ' || character === '\x7f')) return '/'
+  const url = URL.parse(target, origin)
+  if (!url || url.origin !== origin || !workspacePath.test(url.pathname)) return '/'
+  return url.pathname + url.search
 }
 
 export function newSignInCode() {
@@ -55,7 +62,7 @@ export function ownerSession(port: number, code: string) {
         }
         codeUsed = true
         response.writeHead(303, {
-          Location: destination(fields.get('destination')),
+          Location: destination(fields.get('destination'), origin),
           'Set-Cookie': `${cookieName}=${session}; HttpOnly; SameSite=Strict; Path=/`,
           'Cache-Control': 'no-store',
         }).end()
@@ -74,7 +81,7 @@ export function ownerSession(port: number, code: string) {
         'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
         'Cross-Origin-Resource-Policy': 'same-origin',
         'Referrer-Policy': 'same-origin',
-      }).end(signInPage(destination(path)))
+      }).end(signInPage(destination(request.url ?? null, origin)))
       return
     }
     response.writeHead(401, { 'Cache-Control': 'no-store' }).end()

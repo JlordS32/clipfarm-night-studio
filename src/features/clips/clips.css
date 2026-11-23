@@ -88,6 +88,13 @@
   --clip-player-height: 56dvh;
 }
 
+@container (width < 32rem) {
+  .clip-review-body > .clip-stage {
+    --clip-player-height: min(38dvh, 24rem);
+    padding: 12px;
+  }
+}
+
 .clip-video {
   display: grid;
   min-height: 12rem;

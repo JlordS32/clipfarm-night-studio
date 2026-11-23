@@ -3,7 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
 import { QueryError } from '../../shared/feedback'
 import { dateLabel, label } from '../../shared/presentation'
-import { recentScansQuery, recordingLibraryQuery, type ScanSummary } from './api'
+import { isUnavailableRecordingLibrary, recentScansQuery, recordingLibraryPages, recordingLibraryQuery, type ScanSummary } from './api'
 import { recordingTitle, scanStatusLabel } from './presentation'
 import { RecordingLibrary } from './recording-library'
 import { streamersQuery } from '../streamers'
@@ -50,8 +50,11 @@ export function RecordingsListPage() {
   const [params, setParams] = useSearchParams()
   const filters = readLibraryFilters(params)
   const query = useInfiniteQuery(recordingLibraryQuery(filters.criteria))
+  const needsBackendRestart = Boolean(filters.criteria.size) && isUnavailableRecordingLibrary(query.error)
+  const fallback = useInfiniteQuery({ ...recordingLibraryPages, enabled: needsBackendRestart })
+  const library = needsBackendRestart ? fallback : query
   const profiles = useQuery(streamersQuery)
-  const scans = [...new Map(query.data?.pages.flat().map((scan) => [scan.id, scan])).values()]
+  const scans = [...new Map(library.data?.pages.flat().map((scan) => [scan.id, scan])).values()]
   const filtered = Boolean(filters.q || filters.profile || filters.unassigned || filters.state || filters.provider)
 
   function update(changes: Record<string, string>) {
@@ -74,18 +77,26 @@ export function RecordingsListPage() {
       </header>
       <RecordingLibraryFilters filters={filters} profiles={profiles.data?.map(profile => ({ value: profile.id, label: profile.name })) ?? []}
         filtered={filtered} update={update} clear={clear} />
-      {query.isPending && <p role="status" className="text-muted-foreground">Loading recordings…</p>}
-      <QueryError query={query} what="recordings" />
-      {query.isSuccess && scans.length === 0 && <div className="recording-library-empty">
-        <p>{filtered ? 'No recordings match these filters.' : 'No recordings have been scanned yet.'}</p>
-        {filtered && <Button variant="outline" size="sm" onClick={clear}>Show all recordings</Button>}
+      {needsBackendRestart && <div className="recording-library-empty" role="status">
+        <p className="font-medium text-ink">Showing all recordings</p>
+        <p>The running backend is an older version. Restart ClipFarm to apply these filters.</p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>Retry filters</Button>
+          <Button variant="ghost" size="sm" onClick={() => update({ q: '', profile_id: '', unassigned: '', state: '', provider: '', sort: '' })}>Reset filters</Button>
+        </div>
+      </div>}
+      {library.isPending && <p role="status" className="text-muted-foreground">Loading recordings…</p>}
+      <QueryError query={library} what="recordings" />
+      {library.isSuccess && scans.length === 0 && <div className="recording-library-empty">
+        <p>{filtered && !needsBackendRestart ? 'No recordings match these filters.' : 'No recordings have been scanned yet.'}</p>
+        {filtered && !needsBackendRestart && <Button variant="outline" size="sm" onClick={clear}>Show all recordings</Button>}
       </div>}
       {scans.length > 0 && <>
         <RecordingLibrary scans={scans} profiles={new Map(profiles.data?.map(profile => [profile.id, profile]))} search={search} />
         <footer className="recording-library-footer">
           <span role="status">{scans.length} {scans.length === 1 ? 'recording' : 'recordings'} shown</span>
-          {query.hasNextPage && <Button variant="outline" size="sm" type="button" disabled={query.isFetching}
-            onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading more…' : 'Load more recordings'}</Button>}
+          {library.hasNextPage && <Button variant="outline" size="sm" type="button" disabled={library.isFetching}
+            onClick={() => void library.fetchNextPage()}>{library.isFetchingNextPage ? 'Loading more…' : 'Load more recordings'}</Button>}
         </footer>
       </>}
     </section>

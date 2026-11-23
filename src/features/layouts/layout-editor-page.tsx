@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { CommandError, QueryError } from '../../shared/feedback'
@@ -18,6 +18,16 @@ import { layoutPresets } from './presets'
 import { RegionPicker } from './region-picker'
 
 const canvasDisplayHeight = 640
+const compactCanvasHeight = 360
+const compactEditor = '(width < 64rem)'
+
+function subscribeToCompactEditor(onChange: () => void) {
+  const query = window.matchMedia(compactEditor)
+  query.addEventListener('change', onChange)
+  return () => query.removeEventListener('change', onChange)
+}
+
+const isCompactEditor = () => window.matchMedia(compactEditor).matches
 const defaultFrameMs = 1000
 const frameStepMs = 5000
 const sourceOptions = [
@@ -62,6 +72,7 @@ export function LayoutEditorPage() {
 }
 
 function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: string; initialName: string; initialSpec: LayoutSpec }) {
+  const compact = useSyncExternalStore(subscribeToCompactEditor, isCompactEditor)
   const [name, setName] = useState(initialName)
   const [spec, setSpec] = useState<LayoutSpec>(initialSpec)
   const [selected, setSelected] = useState<Selection>(0)
@@ -124,6 +135,22 @@ function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: strin
     { value: '', label: 'Test card' },
     ...(recordings.data ?? []).map((item) => ({ value: item.id, label: item.name || item.creator || item.url })),
   ]
+  const presets = !layoutId && <section className="panel grid gap-2" aria-labelledby="layout-start">
+    <h2 id="layout-start" className="font-medium">Start from</h2>
+    <div className="flex flex-wrap gap-2">
+      {layoutPresets.map((preset) => <Button key={preset.id} variant="outline" size="sm" type="button"
+        onClick={() => { setSpec(preset.spec); setSelected(0) }}>{preset.name}</Button>)}
+    </div>
+  </section>
+  const layers = <section className="panel grid gap-2" aria-labelledby="layout-layers">
+    <h2 id="layout-layers" className="font-medium">Layers</h2>
+    <div className="layout-layers">
+      {spec.panels.map((item, index) => <button key={index} type="button" aria-pressed={selected === index}
+        onClick={() => setSelected(index)}>Panel {index + 1} · {sourceOptions.find((option) => option.value === item.source)?.label}</button>)}
+      <button type="button" aria-pressed={selected === 'captions'} onClick={() => setSelected('captions')}>Captions</button>
+      {spec.band && <button type="button" aria-pressed={selected === 'band'} onClick={() => setSelected('band')}>Title band</button>}
+    </div>
+  </section>
 
   return (
     <section className="grid gap-5">
@@ -145,20 +172,15 @@ function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: strin
       {problems.length > 0 && name.trim() && <p className="text-sm text-muted-foreground">{problems.join(' ')}</p>}
 
       <div className="grid items-start gap-6 lg:grid-cols-[auto_minmax(0,1fr)]">
+        {compact && <div className="grid min-w-0 gap-3">{presets}{layers}</div>}
         <div className="grid justify-items-center gap-3">
           <LayoutCanvas spec={spec} frameUrl={frameUrl} webcam={webcam} selected={selected} onSelect={setSelected}
-            onChange={setSpec} height={canvasDisplayHeight} />
+            onChange={setSpec} height={compact ? compactCanvasHeight : canvasDisplayHeight} />
           <p className="max-w-[360px] text-center text-xs text-muted-foreground">Drag panels and the captions anywhere, and a panel's corner to resize. Drag the title band up or down. Arrow keys nudge whatever is selected.</p>
         </div>
 
         <div className="grid min-w-0 gap-4">
-          {!layoutId && <section className="panel grid gap-2" aria-labelledby="layout-start">
-            <h2 id="layout-start" className="font-medium">Start from</h2>
-            <div className="flex flex-wrap gap-2">
-              {layoutPresets.map((preset) => <Button key={preset.id} variant="outline" size="sm" type="button"
-                onClick={() => { setSpec(preset.spec); setSelected(0) }}>{preset.name}</Button>)}
-            </div>
-          </section>}
+          {!compact && presets}
 
           <section className="panel grid gap-3" aria-labelledby="layout-preview-source">
             <h2 id="layout-preview-source" className="font-medium">Preview on</h2>
@@ -179,15 +201,7 @@ function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: strin
             <CommandError error={exact.error} />
           </section>
 
-          <section className="panel grid gap-2" aria-labelledby="layout-layers">
-            <h2 id="layout-layers" className="font-medium">Layers</h2>
-            <div className="layout-layers">
-              {spec.panels.map((item, index) => <button key={index} type="button" aria-pressed={selected === index}
-                onClick={() => setSelected(index)}>Panel {index + 1} · {sourceOptions.find((option) => option.value === item.source)?.label}</button>)}
-              <button type="button" aria-pressed={selected === 'captions'} onClick={() => setSelected('captions')}>Captions</button>
-              {spec.band && <button type="button" aria-pressed={selected === 'band'} onClick={() => setSelected('band')}>Title band</button>}
-            </div>
-          </section>
+          {!compact && layers}
 
           {panel && panelIndex !== undefined && <section className="panel grid gap-3" aria-labelledby="layout-panel">
             <div className="flex flex-wrap items-center justify-between gap-2">

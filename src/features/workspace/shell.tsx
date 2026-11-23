@@ -2,6 +2,7 @@ import './carbon.css'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { recentScansQuery, recordingLibraryPages, recordingTitle } from '../recordings'
 import { clipPages, clipLink, clipTitle } from '../clips'
 import { dashboardDestination, destinationGroups, destinations, keyboardShortcut, recordingsDestination, settingsDestination, type Destination } from './navigation'
@@ -16,6 +17,56 @@ function Icon({ path }: { path: string }) {
 }
 
 const recordingLink = (id: string) => '/recordings/' + encodeURIComponent(id)
+const navScrollMargin = 4
+const scrollStep = 0.75
+
+function useWorkspaceRail(pathname: string) {
+  const navigation = useRef<HTMLElement>(null)
+  const [edges, setEdges] = useState({ left: false, right: false })
+
+  useEffect(() => {
+    const nav = navigation.current
+    if (!nav) return
+    let frame = 0
+    const measure = () => {
+      const left = nav.scrollLeft > 1
+      const right = nav.scrollWidth - nav.clientWidth - nav.scrollLeft > 1
+      setEdges(previous => previous.left === left && previous.right === right ? previous : { left, right })
+    }
+    const revealActive = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const active = nav.querySelector('[aria-current="page"]')
+        if (active && nav.scrollWidth > nav.clientWidth) {
+          const rail = nav.getBoundingClientRect()
+          const link = active.getBoundingClientRect()
+          const delta = link.right > rail.right - navScrollMargin
+            ? link.right - rail.right + navScrollMargin
+            : Math.min(0, link.left - rail.left - navScrollMargin)
+          if (delta) nav.scrollLeft += delta
+        }
+        measure()
+      })
+    }
+    const observer = new ResizeObserver(revealActive)
+    observer.observe(nav)
+    for (const link of nav.querySelectorAll('a')) observer.observe(link)
+    nav.addEventListener('scroll', measure, { passive: true })
+    revealActive()
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      nav.removeEventListener('scroll', measure)
+    }
+  }, [pathname])
+
+  function scroll(direction: -1 | 1) {
+    const nav = navigation.current
+    if (nav) nav.scrollBy({ left: direction * nav.clientWidth * scrollStep })
+  }
+
+  return { navigation, edges, scroll }
+}
 
 // Ctrl+K search over pages and the recordings and clips loaded so far; cmdk filters and moves the selection.
 function WorkspaceSearch({ open, setOpen }: { open: boolean; setOpen: (open: boolean) => void }) {
@@ -55,16 +106,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const recent = useQuery(recentScansQuery)
   const badges = useWorkBadges()
   const [searching, setSearching] = useState(false)
-  const navigation = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const nav = navigation.current
-    const active = nav?.querySelector('[aria-current="page"]')
-    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return
-    const rail = nav.getBoundingClientRect()
-    const link = active.getBoundingClientRect()
-    if (link.right > rail.right) nav.scrollLeft += link.right - rail.right
-    else if (link.left < rail.left) nav.scrollLeft += link.left - rail.left
-  }, [pathname])
+  const { navigation, edges, scroll } = useWorkspaceRail(pathname)
   useEffect(() => {
     function handleKey(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -92,7 +134,10 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   }
   return <div className="workspace-shell"><aside className="workspace-sidebar">
     <Link className="workspace-brand" to="/"><span className="brand-mark" aria-hidden="true" />ClipFarm</Link>
-    <nav ref={navigation} aria-label="Workspace">
+    <div className="workspace-nav-rail">
+    <button className="workspace-nav-scroll" type="button" aria-label="Scroll navigation left"
+      aria-controls="workspace-navigation" disabled={!edges.left} onClick={() => scroll(-1)}><ChevronLeft aria-hidden="true" /></button>
+    <nav ref={navigation} id="workspace-navigation" aria-label="Workspace">
       <div className="workspace-nav-body">
         {destinationLink(dashboardDestination)}
         {destinationGroups.map(group => <div className="workspace-nav-group" role="group" aria-label={group.title} key={group.title}>
@@ -111,6 +156,9 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
       </div>
       <div className="workspace-nav-settings">{destinationLink(settingsDestination)}</div>
     </nav>
+    <button className="workspace-nav-scroll" type="button" aria-label="Scroll navigation right"
+      aria-controls="workspace-navigation" disabled={!edges.right} onClick={() => scroll(1)}><ChevronRight aria-hidden="true" /></button>
+    </div>
   </aside><div className="workspace-content"><header className="workspace-bar"><div>Workspace <span>/</span> {current && childTitle && <><Link to={current.path}>{current.label}</Link> <span>/</span> </>}<b>{title ?? 'Unavailable'}</b></div>
     <button type="button" className="workspace-header-search" onClick={() => setSearching(true)}
       aria-label="Search workspace" aria-haspopup="dialog">
