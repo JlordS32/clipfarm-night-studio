@@ -7,6 +7,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useMatch } f
 import { ClipPlayback, ClipsPage } from './features/clips'
 import { AccountBanner, JobsPage, RunDetailPage } from './features/runs'
 import { RecordingPage, RecordingsListPage } from './features/recordings'
+import { AnalyticsPage } from './features/analytics'
 import { Dashboard } from './pages/dashboard'
 import { BackendBanner, ProcessBanner } from './features/processes'
 import { PageErrorBoundary } from './shared/error-boundary'
@@ -35,6 +36,7 @@ function Workspace() {
         <PageErrorBoundary key={pageKey}>
         <Routes>
           <Route index element={<Dashboard />} />
+          <Route path="dashboard" element={<AnalyticsPage />} />
           <Route path="recordings" element={<RecordingsListPage />} />
           <Route path="recordings/:scanId" element={<RecordingPage />} />
           <Route path="clips" element={<ClipsPage />} />

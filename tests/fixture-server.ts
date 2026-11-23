@@ -151,6 +151,21 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
     })
     case '/v1/settings': return json(response, { operational, environment })
     case '/v1/storage': return json(response, { used_bytes: 1288490189, limit_bytes: 5368709120, available_bytes: 4080218931 })
+    case '/v1/analytics/overview': {
+      const params = new URL(request.url ?? '/', 'http://localhost').searchParams
+      const start = params.get('start')
+      const counts = {
+        scans: 1, recordings: 1, covered_ms: 3_600_000, planned_ms: 3_600_000,
+        candidates: 2, picked: 1, queued: 1, rendered: 1, reviewed: 1, approved: 1, waiting: 0,
+      }
+      const timing = { samples: 1, median_ms: 1000, p90_ms: 1000 }
+      return json(response, {
+        current: counts, previous: counts, daily: [{ ...counts, date: start }],
+        streamers: [{ ...counts, name: 'Fixture analytics streamer', profile_id: null }],
+        scan_states: { ready: 1 }, gaps: [], stages: [{ stage: 'render', failed: 0, retried: 1 }],
+        timings: { pick_to_queue: timing, first_render: timing, first_review: timing, scan_elapsed: timing },
+      })
+    }
     case '/v1/quality': return json(response, {
       scope: 'recording_scans', recordings: 4, candidates: 40, picked_candidates: 12, clips: 9, reviewed_clips: 6, approved_clips: 4,
       pick_rate: 0.3, approval_rate: 4 / 6, clips_per_recording: 2.25,
