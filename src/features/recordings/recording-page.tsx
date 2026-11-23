@@ -238,7 +238,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
             : null}
           <p className="text-sm text-muted-foreground">{replayThrough != null
             ? 'Moments are re-ranked once it finishes, or after 8 minutes with the chat downloaded so far. The moments below are audio-only until then.'
-            : 'Checking for a chat replay and the Most replayed graph. The moments below are audio-only until ranking finishes.'}</p>
+            : 'Checking for a chat replay. The moments below are audio-only until ranking finishes.'}</p>
         </section>}
         {(!complete || scan.reason || scan.gaps.length > 0) && <section className="panel grid gap-2" aria-label="Scan progress">
           <span className="text-sm">Scanned {offset(scan.scanned_through_ms)}{scan.scan_end_ms !== null && ` of ${offset(scan.scan_end_ms)}`}</span>

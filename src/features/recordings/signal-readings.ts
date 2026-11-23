@@ -2,7 +2,9 @@ import type { Candidate, ScanDetail } from './api'
 import { strengthLabel } from './presentation'
 
 // The signals in the order the page always shows them, so meters line up from row to row.
-export const signalOrder = ['audio_rise', 'heatmap', 'chat'] as const
+// Most replayed still counts toward the score when YouTube has it, but it is rarely there for streams, so the
+// page leaves it out.
+export const signalOrder = ['audio_rise', 'chat'] as const
 export const signalLabels: Record<string, string> = { audio_rise: 'Audio', heatmap: 'Most replayed', chat: 'Chat' }
 const unavailableReasons: Record<string, string> = {
   no_heatmap: 'No Most replayed graph for this video',
@@ -51,7 +53,7 @@ export function topShare(percentile: number) {
 // One plain line naming what proposed the moment, with the detail a person would want to hear first.
 export function momentReason(moment: Candidate) {
   const words = moment.evidence.chat_words?.slice(0, 3) ?? []
-  const nominated = moment.evidence.nominated_by ?? []
+  const nominated = (moment.evidence.nominated_by ?? []).filter((name) => (signalOrder as readonly string[]).includes(name))
   if (!nominated.length) return `Loud ${strengthLabel(moment.strength)}`
   return nominated.map((name) => {
     if (name === 'chat') return words.length ? `Chat: ${words.map((word) => `“${word}”`).join(', ')}` : 'Chat spike'

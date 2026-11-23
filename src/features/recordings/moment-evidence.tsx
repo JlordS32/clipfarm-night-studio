@@ -44,7 +44,7 @@ export function WhyThisMoment({ scan, moment, rank, ranked, score, scanning }: {
     </div>
     {!scan.signals && <>
       <p className="text-sm">Audio rose {strengthLabel(moment.strength)} above the recording's rolling baseline.</p>
-      {!scanning && <p className="text-sm text-muted-foreground">This recording was ranked on audio alone. Rescan to rank it with Most replayed and chat as well.</p>}
+      {!scanning && <p className="text-sm text-muted-foreground">This recording was ranked on audio alone. Rescan to rank it with chat as well.</p>}
     </>}
     {scan.signals && <dl className="why-signals">
       {signalOrder.map((name) => {

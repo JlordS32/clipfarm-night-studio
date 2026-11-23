@@ -20,7 +20,7 @@ export function ScanSignals({ signals, recordingUrl }: { signals: ScanDetail['si
   return <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
     <span className="text-muted-foreground">Signals</span>
     <ul aria-label="Detection signals" className="flex flex-wrap gap-x-3 gap-y-1">
-      {signals.map((signal) => {
+      {signals.filter((signal) => signal.name !== 'heatmap').map((signal) => {
         const name = signalNames[signal.name]?.scan ?? sentence(signal.name)
         const unavailable = signal.state === 'unavailable'
         const reason = signal.reason === 'fetch_failed' ? `${name} could not be downloaded`
