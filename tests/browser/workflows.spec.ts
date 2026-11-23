@@ -380,6 +380,12 @@ test('recording shows ranked signal evidence and clears picks when fusion replac
     await moments.getByRole('button', { name: 'Create 1 clip' }).click()
     await expect(moments.getByText('This moment was re-ranked, pick it again.')).toBeVisible()
     expect(submitted).toEqual([22])
+
+    // A video whose embed never loads stops spinning and offers it on YouTube instead.
+    await context.route(/youtube(-nocookie)?\.com|ytimg\.com|googlevideo\.com/, route => route.abort())
+    await page.reload()
+    await expect(page.getByText('YouTube will not play this video inside ClipFarm', { exact: false })).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByRole('link', { name: /on YouTube ↗$/ })).toHaveAttribute('href', /youtube\.com\/watch/)
   } finally {
     finish.resolve()
     await context.close()
