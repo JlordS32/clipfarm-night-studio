@@ -3,7 +3,7 @@ import { useEntrance } from './shared/motion'
 import { WorkspaceShell } from './features/workspace'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createQueryClient } from './shared/query-client'
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useMatch } from 'react-router'
 import { ClipPlayback, ClipsPage } from './features/clips'
 import { AccountBanner, JobsPage, RunDetailPage } from './features/runs'
 import { RecordingPage, RecordingsListPage } from './features/recordings'
@@ -21,16 +21,17 @@ const queryClient = createQueryClient()
 function Workspace() {
   useChangeStream()
   const { pathname } = useLocation()
+  const pageKey = useMatch('/settings/*') ? '/settings' : pathname
   const main = useRef<HTMLElement>(null)
-  useEntrance(main, 'page', pathname)
+  useEntrance(main, 'page', pageKey)
   return (
     <WorkspaceShell>
       <BackendBanner />
       <ProcessBanner />
       <AccountBanner />
       <EventToasts />
-      <main ref={main} className="workspace-main" data-layout={pathname === '/clips' ? 'clips' : undefined} key={pathname}>
-        <PageErrorBoundary key={pathname}>
+      <main ref={main} className="workspace-main" data-layout={pathname === '/clips' ? 'clips' : undefined} key={pageKey}>
+        <PageErrorBoundary key={pageKey}>
         <Routes>
           <Route index element={<Dashboard />} />
           <Route path="recordings" element={<RecordingsListPage />} />
@@ -42,7 +43,7 @@ function Workspace() {
           <Route path="runs" element={<Navigate to="/jobs" replace />} />
           <Route path="activity" element={<ActivityPage />} />
           <Route path="runs/:runId" element={<RunDetailPage />} />
-          <Route path="settings" element={<SettingsPage />} />
+          <Route path="settings/*" element={<SettingsPage />} />
           <Route path="*" element={<section className="grid max-w-xl gap-3">
             <h1 className="text-3xl font-medium">Page not found</h1>
             <p className="text-muted-foreground">There is no page at this address. It may have moved, or the link is incomplete.</p>

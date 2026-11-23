@@ -67,7 +67,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const [section, detail] = pathname.split('/').slice(1)
   // Clip job detail lives under /runs but belongs to the Clip jobs page.
   const current = destinations.find(item => item.path === '/' + (section === 'runs' ? 'jobs' : section))
-  const title = detail ? ({ recordings: 'Recording', clips: 'Clip', runs: 'Clip job' } as Record<string,string>)[section] : current?.label
+  const detailTitle = detail ? ({ recordings: 'Recording', clips: 'Clip', runs: 'Clip job' } as Record<string,string>)[section] : undefined
+  const title = detailTitle ?? current?.label
   return <div className="workspace-shell"><aside className="workspace-sidebar">
     <Link className="workspace-brand" to="/"><span className="brand-mark" aria-hidden="true" />ClipFarm</Link>
     <nav aria-label="Workspace">{destinations.map(item => {
@@ -79,7 +80,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
     })}</nav>
     {!!recent.data?.length && <div className="workspace-shortcuts"><h2>Quick access</h2>{recent.data.slice(0, quickAccessLimit).map(r => <Link key={r.id} to={recordingLink(r.id)}><Icon path={destinations[1].symbol} /><span>{recordingTitle(r)}</span></Link>)}</div>}
     <small className="workspace-local">Local workspace</small>
-  </aside><div className="workspace-content"><header className="workspace-bar"><div>Workspace <span>/</span> {current && detail && <><Link to={current.path}>{current.label}</Link> <span>/</span> </>}<b>{title ?? 'Unavailable'}</b></div>
+  </aside><div className="workspace-content"><header className="workspace-bar"><div>Workspace <span>/</span> {current && detailTitle && <><Link to={current.path}>{current.label}</Link> <span>/</span> </>}<b>{title ?? 'Unavailable'}</b></div>
     <button type="button" onClick={() => setSearching(true)} aria-label="Search workspace"><Icon path="M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0" /><span>Search workspace</span><kbd>{keyboardShortcut}</kbd></button>
   </header>{children}</div><WorkspaceSearch open={searching} setOpen={setSearching} /></div>
 }

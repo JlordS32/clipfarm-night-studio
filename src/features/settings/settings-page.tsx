@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useLocation } from 'react-router'
+import { Link, Navigate, NavLink, useLocation, useParams } from 'react-router'
 import { QueryError } from '../../shared/feedback'
 import { apiErrorMessage } from '../../shared/api'
 import { layoutFallbackHint, layoutOptions } from '../../shared/clip-layout'
@@ -20,11 +20,26 @@ const bytesPerGigabyte = 1024 ** 3
 const bytesPerMegabyte = 1024 ** 2
 const maximumSlots = 64
 const sectionNames = {
-  editorial: 'Editorial', scanning: 'Find moments', production: 'Clip production', storage: 'Storage', environment: 'Environment',
+  editorial: 'Editorial',
+  'find-moments': 'Find moments',
+  'clip-production/clip-layout': 'Clip layout',
+  'clip-production/worker-limits': 'Worker limits',
+  storage: 'Storage',
+  environment: 'Environment',
 } as const
 type SectionId = keyof typeof sectionNames
-const productionSubsections = { 'clip-layout': 'Clip layout', 'worker-limits': 'Worker limits' } as const
-type ProductionSubsectionId = keyof typeof productionSubsections
+const defaultSection: SectionId = 'editorial'
+const productionSections = ['clip-production/clip-layout', 'clip-production/worker-limits'] as const
+const legacySections = new Map<string, SectionId>([
+  ['#editorial', 'editorial'], ['#scanning', 'find-moments'], ['#production', productionSections[0]],
+  ['#clip-layout', productionSections[0]], ['#worker-limits', productionSections[1]],
+  ['#storage', 'storage'], ['#environment', 'environment'],
+])
+const settingsLink = (section: SectionId) => `/settings/${section}`
+
+function isSection(path: string | undefined): path is SectionId {
+  return path !== undefined && Object.hasOwn(sectionNames, path)
+}
 
 // Numeric limits, grouped by section. Adding a limit is one entry here plus its field in the API schema.
 const scanLimits: Limit[] = [
@@ -43,29 +58,26 @@ const productionLimits: Limit[] = [
 ]
 
 function SettingsSection({ id, description, children }: { id: SectionId; description: string; children: ReactNode }) {
-  return <section id={id} className="settings-section scroll-mt-5" aria-labelledby={`${id}-heading`}>
-    <header><h2 id={`${id}-heading`}>{sectionNames[id]}</h2><p>{description}</p></header>
+  return <section className="settings-section" aria-labelledby="settings-section-heading">
+    <header><h2 id="settings-section-heading">{sectionNames[id]}</h2><p>{description}</p></header>
     <div className="settings-rows">{children}</div>
   </section>
 }
 
-function SettingsSubsection({ id, children }: { id: ProductionSubsectionId; children: ReactNode }) {
-  return <div id={id} className="settings-subsection scroll-mt-5"><h3>{productionSubsections[id]}</h3>{children}</div>
-}
-
 function SettingsNavigation() {
-  const { hash } = useLocation()
-  const active = hash || '#editorial'
-  const sectionLink = (id: string, label: string) => <a href={`#${id}`}
-    aria-current={active === `#${id}` ? 'location' : undefined}>{label}</a>
+  const sectionLink = (id: SectionId) => <NavLink to={settingsLink(id)} end>{sectionNames[id]}</NavLink>
   return <nav className="settings-nav" aria-label="Settings sections">
     <ul>
-      {Object.entries(sectionNames).map(([id, label]) => <li key={id}>
-        {sectionLink(id, label)}
-        {id === 'production' && <ul className="settings-nav-subsections">
-          {Object.entries(productionSubsections).map(([key, name]) => <li key={key}>{sectionLink(key, name)}</li>)}
-        </ul>}
-      </li>)}
+      <li>{sectionLink('editorial')}</li>
+      <li>{sectionLink('find-moments')}</li>
+      <li>
+        <Link to={settingsLink(productionSections[0])}>Clip production</Link>
+        <ul className="settings-nav-subsections">
+          {productionSections.map(id => <li key={id}>{sectionLink(id)}</li>)}
+        </ul>
+      </li>
+      <li>{sectionLink('storage')}</li>
+      <li>{sectionLink('environment')}</li>
     </ul>
   </nav>
 }
@@ -92,11 +104,11 @@ function SettingRow({ label, hint, state, wide = false, children }: {
 }
 
 function LimitRow({ limit, value, state, schedule, flush }: {
-  limit: Limit; value: number; state?: SaveState; schedule: Commit; flush: Commit
+  limit: Limit; value: number; state?: SaveState; schedule: (name: LimitName, value: number) => void; flush: Commit
 }) {
   return <SettingRow label={<label htmlFor={limit.name}>{limit.label}</label>} hint={`${limit.hint} 1 to ${limit.max}.`} state={state}>
     <span className="settings-number">
-      <Input id={limit.name} name={limit.name} type="number" inputMode="numeric" min={1} max={limit.max} required defaultValue={value}
+      <Input id={limit.name} name={limit.name} type="number" inputMode="numeric" min={1} max={limit.max} required value={Number.isNaN(value) ? '' : value}
         className="h-9 w-18 text-right tabular-nums"
         aria-invalid={typeof state === 'object'}
         onChange={(event) => schedule(limit.name, event.target.valueAsNumber)}
@@ -108,15 +120,17 @@ function LimitRow({ limit, value, state, schedule, flush }: {
 
 export function SettingsPage() {
   const { hash } = useLocation()
+  const route = useParams()['*']
+  const path = route?.replace(/\/+$/, '')
   const query = useQuery(settingsQuery)
-  const loaded = Boolean(query.data)
   useEffect(() => {
-    if (!loaded) return
-    const id = hash.slice(1)
-    if (Object.hasOwn(sectionNames, id) || Object.hasOwn(productionSubsections, id)) {
-      document.getElementById(id)?.scrollIntoView({ block: 'start' })
-    }
-  }, [hash, loaded])
+    if (isSection(path)) window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [path])
+  if (!isSection(path)) {
+    const section = path === 'clip-production' ? productionSections[0] : legacySections.get(hash) ?? defaultSection
+    return <Navigate to={settingsLink(section)} replace />
+  }
+  if (route !== path) return <Navigate to={settingsLink(path)} replace />
   return (
     <section className="settings-page">
       <div>
@@ -125,16 +139,16 @@ export function SettingsPage() {
       </div>
       {query.isPending && <p role="status" className="text-muted-foreground">Loading settings…</p>}
       <QueryError query={query} what="settings" />
-      {query.data && <div className="settings-layout">
+      <div className="settings-layout">
         <SettingsNavigation />
-        <div className="settings-content">
-          <SettingsForm current={query.data.operational} />
-          <SettingsSection id="storage" description="Space used by rendered clips and their sources. Delete clips, clip jobs or recordings to free it.">
+        {query.data && <div className="settings-content">
+          <SettingsForm current={query.data.operational} section={path} />
+          {path === 'storage' && <SettingsSection id="storage" description="Space used by rendered clips and their sources. Delete clips, clip jobs or recordings to free it.">
             <div className="px-5 py-4"><StorageMeter /></div>
-          </SettingsSection>
-          <EnvironmentSection environment={query.data.environment} />
-        </div>
-      </div>}
+          </SettingsSection>}
+          {path === 'environment' && <EnvironmentSection environment={query.data.environment} />}
+        </div>}
+      </div>
     </section>
   )
 }
@@ -146,7 +160,7 @@ const fieldNames: Record<FieldName, string> = {
   max_running_render: 'Rendering at once', max_running_media: 'Media jobs in total',
 }
 
-function SettingsForm({ current }: { current: OperationalSettings }) {
+function SettingsForm({ current, section }: { current: OperationalSettings; section: SectionId }) {
   const cache = useQueryClient()
   const notify = useToast()
   const save = useMutation({
@@ -155,6 +169,8 @@ function SettingsForm({ current }: { current: OperationalSettings }) {
     onSuccess: (saved) => cache.setQueryData(settingsQuery.queryKey, saved),
   })
   const [states, setStates] = useState<Partial<Record<FieldName, SaveState>>>({})
+  const [drafts, setDrafts] = useState<Partial<Record<LimitName, number>>>({})
+  const pending = useRef<Partial<Record<FieldName, { value: unknown }>>>({})
   const timers = useRef<Partial<Record<FieldName, number>>>({})
   const setState = (name: FieldName, state?: SaveState) => setStates(previous => ({ ...previous, [name]: state }))
 
@@ -167,50 +183,67 @@ function SettingsForm({ current }: { current: OperationalSettings }) {
       setState(name, { error: limit ? `Use 1 to ${limit.max}.` : parsed.error.issues[0].message })
       return
     }
-    if (current[name] === parsed.data) {
+    function finish() {
+      if (limit) setDrafts(previous => previous[limit.name] === parsed.data
+        ? { ...previous, [limit.name]: undefined } : previous)
       setState(name, undefined)
+    }
+    const earlier = pending.current[name]
+    if (earlier?.value === parsed.data) return
+    const saved = cache.getQueryData(settingsQuery.queryKey)?.operational ?? current
+    if (!earlier && saved[name] === parsed.data) {
+      finish()
       return
     }
+    const request = { value: parsed.data }
+    pending.current[name] = request
     setState(name, 'saving')
     try {
       await save.mutateAsync({ [name]: parsed.data } as Partial<OperationalSettings>)
-      setState(name, undefined)
+      if (pending.current[name] !== request) return
+      delete pending.current[name]
+      finish()
       notify({ text: `Saved: ${fieldNames[name]}` })
     } catch (error) {
+      if (pending.current[name] !== request) return
+      delete pending.current[name]
       setState(name, { error: apiErrorMessage(error) })
     }
   }
 
   // Typing waits for a pause so 35 is not saved as 3 first; leaving the field saves at once.
-  function schedule(name: FieldName, value: unknown) {
+  function schedule(name: LimitName, value: number) {
     const autosaveDelayMs = 700
+    setDrafts(previous => ({ ...previous, [name]: value }))
     window.clearTimeout(timers.current[name])
     timers.current[name] = window.setTimeout(() => void commit(name, value), autosaveDelayMs)
   }
   const flush: Commit = (name, value) => void commit(name, value)
 
+  if (section === 'storage' || section === 'environment') return null
+
   return (
     <form className="settings-form" onSubmit={(event) => event.preventDefault()}>
-      <SettingsSection id="editorial" description="The model that reviews picked moments and decides the cut and captions.">
+      {section === 'editorial' && <SettingsSection id="editorial" description="The model that reviews picked moments and decides the cut and captions.">
         <SettingRow label={<label htmlFor="editorial_enabled">Use the editorial model</label>} state={states.editorial_enabled}
           hint="When off, picked moments stop before the editor and no model calls are made.">
           <Switch id="editorial_enabled" name="editorial_enabled"
-            defaultChecked={current.editorial_enabled} onCheckedChange={(checked) => flush('editorial_enabled', checked)} />
+            checked={current.editorial_enabled} disabled={states.editorial_enabled === 'saving'}
+            onCheckedChange={(checked) => flush('editorial_enabled', checked)} />
         </SettingRow>
         <SettingRow wide label={<span className="settings-label">Default model</span>} state={states.default_model}
           hint="Preselected when you find moments. It must be available on your ChatGPT plan.">
-          <Select name="default_model" aria-label="Default model" defaultValue={current.default_model}
+          <Select name="default_model" aria-label="Default model" value={current.default_model} disabled={states.default_model === 'saving'}
             options={modelOptions(current.default_model)} onChange={(value) => flush('default_model', value)} className="mt-0" />
         </SettingRow>
-      </SettingsSection>
+      </SettingsSection>}
 
-      <SettingsSection id="scanning" description="How much of each recording is kept, and how many recordings are scanned in parallel.">
-        {scanLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={current[limit.name]}
+      {section === 'find-moments' && <SettingsSection id={section} description="How much of each recording is kept, and how many recordings are scanned in parallel.">
+        {scanLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={drafts[limit.name] ?? current[limit.name]}
           state={states[limit.name]} schedule={schedule} flush={flush} />)}
-      </SettingsSection>
+      </SettingsSection>}
 
-      <SettingsSection id="production" description="Clip layout and how many clips can be prepared or rendered at once.">
-        <SettingsSubsection id="clip-layout">
+      {section === 'clip-production/clip-layout' && <SettingsSection id={section} description="Choose a workspace default for upcoming clip renders.">
           <SettingRow wide label={<span className="settings-label">Default clip layout</span>} state={states.default_clip_layout}
             hint={current.default_clip_layout === undefined ? 'Restart ClipFarm with the updated backend to enable this setting.'
               : `Used for upcoming renders unless the recording has its own layout. ${layoutFallbackHint}`}>
@@ -218,12 +251,11 @@ function SettingsForm({ current }: { current: OperationalSettings }) {
               disabled={current.default_clip_layout === undefined || states.default_clip_layout === 'saving'} options={layoutOptions}
               onChange={(value) => flush('default_clip_layout', value)} className="mt-0" />
           </SettingRow>
-        </SettingsSubsection>
-        <SettingsSubsection id="worker-limits">
-          {productionLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={current[limit.name]}
+      </SettingsSection>}
+      {section === 'clip-production/worker-limits' && <SettingsSection id={section} description="Control how many clips can be prepared and rendered at once.">
+          {productionLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={drafts[limit.name] ?? current[limit.name]}
             state={states[limit.name]} schedule={schedule} flush={flush} />)}
-        </SettingsSubsection>
-      </SettingsSection>
+      </SettingsSection>}
     </form>
   )
 }

@@ -128,7 +128,7 @@
 .settings-nav {padding-bottom:12px;border-bottom:1px solid var(--color-line);font-size:14px}
 .settings-nav ul {display:flex;flex-wrap:wrap;gap:4px}
 .settings-nav a {display:block;padding:6px 10px;border-radius:6px;color:var(--color-muted-foreground)}
-.settings-nav a:hover,.settings-nav a[aria-current="location"] {color:var(--color-ink);background:var(--workspace-selected)}
+.settings-nav a:hover,.settings-nav a[aria-current="page"] {color:var(--color-ink);background:var(--workspace-selected)}
 .settings-nav .settings-nav-subsections a {font-size:12px}
 @media(min-width:1024px){
  .settings-layout {grid-template-columns:180px minmax(0,1fr);gap:28px;align-items:start}
@@ -139,8 +139,6 @@
 .settings-section h2 {font-size:16px;font-weight:500}
 .settings-section header p {font-size:13px;line-height:20px;color:var(--color-muted-foreground)}
 .settings-rows {background:var(--color-panel);border:1px solid var(--color-line);border-radius:8px}
-.settings-subsection + .settings-subsection {border-top:1px solid var(--color-line)}
-.settings-subsection h3 {padding:12px 20px 0;font-size:12px;font-weight:600;color:var(--color-muted-foreground)}
 .settings-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:24px;padding:16px 20px}
 .settings-row + .settings-row {border-top:1px solid var(--color-line)}
 .settings-row label,.settings-label {font-size:14px;font-weight:500}
