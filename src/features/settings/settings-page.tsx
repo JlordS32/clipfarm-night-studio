@@ -10,6 +10,7 @@ import { useToast } from '../../shared/use-toast'
 import { operationalFields, saveSettings, settingsQuery, type OperationalSettings, type Settings } from './api'
 import { modelOptions } from './models'
 import { Select } from '../../shared/select'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { StorageMeter } from '../storage'
@@ -20,26 +21,28 @@ type Limit = { name: LimitName; label: string; hint: string; unit: string; max: 
 const bytesPerGigabyte = 1024 ** 3
 const bytesPerMegabyte = 1024 ** 2
 const maximumSlots = 64
-const sectionNames = {
-  editorial: 'Editorial',
-  'find-moments': 'Find moments',
-  'clip-production/clip-layout': 'Clip layout',
-  'clip-production/worker-limits': 'Worker limits',
-  storage: 'Storage',
-  environment: 'Environment',
+// Three pages, each a group of related sections: what the editor and scanner do, how clips are made, and the
+// machine they run on.
+const pageNames = { general: 'General', clips: 'Clips', system: 'System' } as const
+const pageDescriptions = {
+  general: 'The editorial model and how recordings are scanned.',
+  clips: 'How clips are laid out and how many are made at once.',
+  system: 'Storage and the backend this workspace runs on.',
 } as const
-type SectionId = keyof typeof sectionNames
-const defaultSection: SectionId = 'editorial'
-const productionSections = ['clip-production/clip-layout', 'clip-production/worker-limits'] as const
-const legacySections = new Map<string, SectionId>([
-  ['#editorial', 'editorial'], ['#scanning', 'find-moments'], ['#production', productionSections[0]],
-  ['#clip-layout', productionSections[0]], ['#worker-limits', productionSections[1]],
-  ['#storage', 'storage'], ['#environment', 'environment'],
+type PageId = keyof typeof pageNames
+const defaultPage: PageId = 'general'
+// Older links named each section on its own page; they land on the page that now holds it.
+const legacyPages = new Map<string, PageId>([
+  ['editorial', 'general'], ['find-moments', 'general'], ['clip-production', 'clips'],
+  ['clip-production/clip-layout', 'clips'], ['clip-production/worker-limits', 'clips'],
+  ['storage', 'system'], ['environment', 'system'],
+  ['#editorial', 'general'], ['#scanning', 'general'], ['#production', 'clips'],
+  ['#clip-layout', 'clips'], ['#worker-limits', 'clips'], ['#storage', 'system'], ['#environment', 'system'],
 ])
-const settingsLink = (section: SectionId) => `/settings/${section}`
+const settingsLink = (page: PageId) => `/settings/${page}`
 
-function isSection(path: string | undefined): path is SectionId {
-  return path !== undefined && Object.hasOwn(sectionNames, path)
+function isPage(path: string | undefined): path is PageId {
+  return path !== undefined && Object.hasOwn(pageNames, path)
 }
 
 // Numeric limits, grouped by section. Adding a limit is one entry here plus its field in the API schema.
@@ -58,28 +61,19 @@ const productionLimits: Limit[] = [
     hint: 'Combined cap for preparing and rendering together.' },
 ]
 
-function SettingsSection({ id, description, children }: { id: SectionId; description: string; children: ReactNode }) {
-  return <section className="settings-section" aria-labelledby="settings-section-heading">
-    <header><h2 id="settings-section-heading">{sectionNames[id]}</h2><p>{description}</p></header>
+function SettingsSection({ id, title, description, children }: { id: string; title: string; description: string; children: ReactNode }) {
+  return <section className="settings-section" aria-labelledby={`settings-${id}`}>
+    <header><h2 id={`settings-${id}`}>{title}</h2><p>{description}</p></header>
     <div className="settings-rows">{children}</div>
   </section>
 }
 
 function SettingsNavigation() {
-  const sectionLink = (id: SectionId) => <NavLink to={settingsLink(id)} end>{sectionNames[id]}</NavLink>
   return <nav className="settings-nav" aria-label="Settings sections">
     <ul>
-      <li>{sectionLink('editorial')}</li>
-      <li>{sectionLink('find-moments')}</li>
-      <li>
-        <Link to={settingsLink(productionSections[0])}>Clip production</Link>
-        <ul className="settings-nav-subsections">
-          {productionSections.map(id => <li key={id}>{sectionLink(id)}</li>)}
-          <li><NavLink to="/layouts">Custom layouts</NavLink></li>
-        </ul>
-      </li>
-      <li>{sectionLink('storage')}</li>
-      <li>{sectionLink('environment')}</li>
+      {(Object.keys(pageNames) as PageId[]).map((id) => <li key={id}>
+        <NavLink to={settingsLink(id)} end>{pageNames[id]}</NavLink>
+      </li>)}
     </ul>
   </nav>
 }
@@ -126,29 +120,31 @@ export function SettingsPage() {
   const path = route?.replace(/\/+$/, '')
   const query = useQuery(settingsQuery)
   useEffect(() => {
-    if (isSection(path)) window.scrollTo({ top: 0, behavior: 'instant' })
+    if (isPage(path)) window.scrollTo({ top: 0, behavior: 'instant' })
   }, [path])
-  if (!isSection(path)) {
-    const section = path === 'clip-production' ? productionSections[0] : legacySections.get(hash) ?? defaultSection
-    return <Navigate to={settingsLink(section)} replace />
+  if (!isPage(path)) {
+    const page = legacyPages.get(path ?? '') ?? legacyPages.get(hash) ?? defaultPage
+    return <Navigate to={settingsLink(page)} replace />
   }
   if (route !== path) return <Navigate to={settingsLink(path)} replace />
   return (
     <section className="settings-page">
       <div>
         <h1 className="text-3xl font-medium">Settings</h1>
-        <p className="mt-1 text-muted-foreground">Changes save as you make them.</p>
+        <p className="mt-1 text-muted-foreground">{pageDescriptions[path]} Changes save as you make them.</p>
       </div>
       {query.isPending && <p role="status" className="text-muted-foreground">Loading settings…</p>}
       <QueryError query={query} what="settings" />
       <div className="settings-layout">
         <SettingsNavigation />
         {query.data && <div className="settings-content">
-          <SettingsForm current={query.data.operational} section={path} />
-          {path === 'storage' && <SettingsSection id="storage" description="Space used by rendered clips and their sources. Delete clips, clip jobs or recordings to free it.">
-            <div className="px-5 py-4"><StorageMeter /></div>
-          </SettingsSection>}
-          {path === 'environment' && <EnvironmentSection environment={query.data.environment} />}
+          <SettingsForm current={query.data.operational} page={path} />
+          {path === 'system' && <>
+            <SettingsSection id="storage" title="Storage" description="Space used by rendered clips and their sources. Delete clips, clip jobs or recordings to free it.">
+              <div className="px-5 py-4"><StorageMeter /></div>
+            </SettingsSection>
+            <EnvironmentSection environment={query.data.environment} />
+          </>}
         </div>}
       </div>
     </section>
@@ -162,8 +158,9 @@ const fieldNames: Record<FieldName, string> = {
   max_running_render: 'Rendering at once', max_running_media: 'Media jobs in total',
 }
 
-function SettingsForm({ current, section }: { current: OperationalSettings; section: SectionId }) {
+function SettingsForm({ current, page }: { current: OperationalSettings; page: PageId }) {
   const layoutOptions = useLayoutOptions()
+  const customCount = layoutOptions.filter((option) => option.value.startsWith('custom:')).length
   const cache = useQueryClient()
   const notify = useToast()
   const save = useMutation({
@@ -223,11 +220,11 @@ function SettingsForm({ current, section }: { current: OperationalSettings; sect
   }
   const flush: Commit = (name, value) => void commit(name, value)
 
-  if (section === 'storage' || section === 'environment') return null
+  if (page === 'system') return null
 
   return (
     <form className="settings-form" onSubmit={(event) => event.preventDefault()}>
-      {section === 'editorial' && <SettingsSection id="editorial" description="The model that reviews picked moments and decides the cut and captions.">
+      {page === 'general' && <SettingsSection id="editorial" title="Editorial" description="The model that reviews picked moments and decides the cut and captions.">
         <SettingRow label={<label htmlFor="editorial_enabled">Use the editorial model</label>} state={states.editorial_enabled}
           hint="When off, picked moments stop before the editor and no model calls are made.">
           <Switch id="editorial_enabled" name="editorial_enabled"
@@ -241,12 +238,12 @@ function SettingsForm({ current, section }: { current: OperationalSettings; sect
         </SettingRow>
       </SettingsSection>}
 
-      {section === 'find-moments' && <SettingsSection id={section} description="How much of each recording is kept, and how many recordings are scanned in parallel.">
+      {page === 'general' && <SettingsSection id="find-moments" title="Find moments" description="How much of each recording is kept, and how many recordings are scanned in parallel.">
         {scanLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={drafts[limit.name] ?? current[limit.name]}
           state={states[limit.name]} schedule={schedule} flush={flush} />)}
       </SettingsSection>}
 
-      {section === 'clip-production/clip-layout' && <SettingsSection id={section} description="Choose a workspace default for upcoming clip renders.">
+      {page === 'clips' && <SettingsSection id="clip-layout" title="Clip layout" description="How upcoming clips are arranged on the vertical frame.">
           <SettingRow wide label={<span className="settings-label">Default clip layout</span>} state={states.default_clip_layout}
             hint={current.default_clip_layout === undefined ? 'Restart ClipFarm with the updated backend to enable this setting.'
               : `Used for upcoming renders unless the recording has its own layout. ${layoutFallbackHint}`}>
@@ -254,9 +251,12 @@ function SettingsForm({ current, section }: { current: OperationalSettings; sect
               disabled={current.default_clip_layout === undefined || states.default_clip_layout === 'saving'} options={layoutOptions}
               onChange={(value) => flush('default_clip_layout', value)} className="mt-0" />
           </SettingRow>
-          <p className="text-sm text-muted-foreground">Want the camera somewhere else, or the minimap in a corner? <Link className="font-medium text-ink underline-offset-4 hover:underline" to="/layouts">Design your own layouts</Link>.</p>
+          <SettingRow label={<span className="settings-label">Custom layouts</span>}
+            hint={`Put the camera anywhere, add the minimap or chat, choose a title band. ${customCount ? `${customCount} saved.` : 'None saved yet.'}`}>
+            <Button asChild variant="outline"><Link to="/layouts">Manage layouts</Link></Button>
+          </SettingRow>
       </SettingsSection>}
-      {section === 'clip-production/worker-limits' && <SettingsSection id={section} description="Control how many clips can be prepared and rendered at once.">
+      {page === 'clips' && <SettingsSection id="worker-limits" title="Worker limits" description="How many clips can be prepared and rendered at once.">
           {productionLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={drafts[limit.name] ?? current[limit.name]}
             state={states[limit.name]} schedule={schedule} flush={flush} />)}
       </SettingsSection>}
@@ -277,7 +277,7 @@ function EnvironmentSection({ environment }: { environment: Settings['environmen
     { name: 'Detector and ranker', value: `${environment.detector_id} · ${environment.ranker_id}` },
   ]
   return (
-    <SettingsSection id="environment" description="Read-only backend configuration.">
+    <SettingsSection id="environment" title="Environment" description="Read-only backend configuration.">
       <dl className="settings-facts">
         {rows.map(row => <div key={row.name}><dt>{row.name}</dt>
           <dd>{row.tone && <i className="status-dot" data-tone={row.tone} />}{row.value}</dd></div>)}
