@@ -113,9 +113,17 @@ export function LayoutCanvas({ spec, frameUrl, webcam, selected, onSelect, onCha
         <span style={{ color: isDark(spec.band.color) ? '#ffffff' : '#000000', fontSize: 58 * scale }}>{sampleTitle}</span>
       </div>}
 
-      <div className="layout-captions" style={{ top: spec.captions.centre_y * scale }}
-        onPointerDown={(event) => begin(event, { kind: 'captions', startY: event.clientY, value: spec.captions.centre_y })}>
-        <span style={{ fontSize: 84 * scale }}>{sampleCaption}</span>
+      <div className="layout-captions" style={{ top: spec.captions.centre_y * scale }} role="slider"
+        aria-label="Caption position" aria-valuemin={200} aria-valuemax={1800} aria-valuenow={spec.captions.centre_y} tabIndex={0}
+        onPointerDown={(event) => begin(event, { kind: 'captions', startY: event.clientY, value: spec.captions.centre_y })}
+        onKeyDown={(event) => {
+          const step = event.key === 'ArrowUp' ? -largeNudge : event.key === 'ArrowDown' ? largeNudge : 0
+          if (!step) return
+          event.preventDefault()
+          onChange({ ...spec, captions: { centre_y: Math.min(1800, Math.max(200, even(spec.captions.centre_y + step))) } })
+        }}>
+        <span className="layout-captions-line" aria-hidden="true" />
+        <span className="layout-captions-text" style={{ fontSize: 84 * scale }}>{sampleCaption}</span>
       </div>
     </div>
   )

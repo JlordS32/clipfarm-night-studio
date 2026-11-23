@@ -59,9 +59,12 @@
 .layout-picture img {position:absolute;max-width:none;pointer-events:none}
 .layout-placeholder {position:absolute;inset:0;display:grid;place-items:center;background:#3a3a40;color:var(--color-muted-foreground);font-size:12px;pointer-events:none}
 .layout-resize {position:absolute;right:-6px;bottom:-6px;width:12px;height:12px;border-radius:3px;background:var(--color-primary);cursor:nwse-resize}
-.layout-band {position:absolute;inset-inline:0;display:grid;place-items:center;cursor:ns-resize;font-family:'Arial Black',Arial,sans-serif;font-weight:900;text-align:center}
-.layout-captions {position:absolute;inset-inline:0;height:0;cursor:ns-resize;border-top:1px solid color-mix(in srgb,var(--color-primary) 70%,transparent)}
-.layout-captions span {position:absolute;left:50%;top:0;transform:translate(-50%,-50%);color:#fff;font-family:'Arial Black',Arial,sans-serif;font-weight:900;white-space:nowrap;-webkit-text-stroke:1px #000;pointer-events:none}
+.layout-band {position:absolute;inset-inline:0;z-index:1;display:grid;place-items:center;cursor:ns-resize;font-family:'Arial Black',Arial,sans-serif;font-weight:900;text-align:center}
+/* The caption line is grabbed anywhere in a 32px strip around it, or on its sample text, so it drags easily over panels. */
+.layout-captions {position:absolute;inset-inline:0;height:32px;transform:translateY(-50%);cursor:ns-resize;z-index:2;outline:none}
+.layout-captions:hover .layout-captions-line,.layout-captions:focus-visible .layout-captions-line {background:var(--color-primary);height:2px}
+.layout-captions-line {position:absolute;inset-inline:0;top:50%;height:1px;background:color-mix(in srgb,var(--color-primary) 70%,transparent)}
+.layout-captions-text {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff;font-family:'Arial Black',Arial,sans-serif;font-weight:900;white-space:nowrap;-webkit-text-stroke:1px #000}
 .layout-card {display:flex;gap:16px;align-items:center;padding:12px;border-radius:10px;border:1px solid var(--color-line);background:var(--color-panel);transition:border-color .15s ease}
 .layout-card:hover {border-color:var(--color-line-hover)}
 .layout-thumbnail {position:relative;flex:none;overflow:hidden;border-radius:4px;background:var(--color-ground);border:1px solid var(--color-line)}
