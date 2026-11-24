@@ -337,6 +337,13 @@ test('owner sees and checks editorial accounts in Settings', async ({ browser, b
     await expect(claude).toContainText('Shared terminal account')
     await expect(claude.getByRole('status')).toContainText('Signed out')
     await expect(claude.getByRole('button', { name: 'Usage' })).toHaveCount(0)
+    const defaultModel = page.getByRole('combobox', { name: 'Default model' })
+    await defaultModel.click()
+    const options = page.getByRole('listbox')
+    await expect(options.getByRole('option')).toHaveCount(6)
+    await expect(options.getByRole('option', { name: 'GPT-5.5', exact: true })).toContainText('General-purpose editing')
+    await expect(options.getByRole('option', { name: 'GPT-5.2', exact: true })).toContainText('Earlier model for cuts and captions')
+    await page.keyboard.press('Escape')
     await claude.getByText('Sign-in instructions', { exact: true }).click()
     await expect(claude.getByText('clipfarm editorial-auth claude login --profile shared')).toBeVisible()
     const checked = page.waitForResponse(response => response.request().method() === 'POST'
@@ -344,8 +351,11 @@ test('owner sees and checks editorial accounts in Settings', async ({ browser, b
     await claude.getByRole('button', { name: 'Check status for Claude Code' }).click()
     expect((await checked).ok()).toBe(true)
     await expect(claude.getByRole('status')).toContainText('Signed in to Claude Pro')
-    const defaultModel = page.getByRole('combobox', { name: 'Default model' })
     await defaultModel.click()
+    await expect(options.getByRole('option')).toHaveCount(9)
+    await expect(options.getByRole('option', { name: 'Claude Sonnet 5.5', exact: true })).toContainText('Balanced for everyday edits')
+    await expect(options.getByRole('option', { name: 'Claude Opus 5.5', exact: true })).toContainText('For nuanced editorial calls')
+    await expect(options.getByRole('option', { name: 'Claude Haiku 5.5', exact: true })).toContainText('Fast, for bulk picks')
     await page.getByRole('option', { name: 'Claude Sonnet 5.5', exact: true }).click()
     await expect(claude).toContainText('Default editor')
     await page.goto('/')
@@ -386,6 +396,53 @@ test('owner sees and checks editorial accounts in Settings', async ({ browser, b
     expect(await accounts.locator('img').evaluateAll(images => images.every(image =>
       image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0))).toBe(true)
     expect(await accounts.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  } finally {
+    await context.close()
+  }
+})
+
+test('all editorial pickers hide models from signed-out accounts', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ storageState: ownerSession, baseURL })
+  try {
+    const page = await context.newPage()
+    let claudeSignedIn = true
+    await page.route('**/v1/editorial/providers', async route => {
+      const response = await route.fetch()
+      const data = await response.json()
+      await route.fulfill({ response, json: { providers: data.providers.map((provider: { provider: string }) => ({
+        ...provider, signed_in: provider.provider === 'claude' && claudeSignedIn,
+      })) } })
+    })
+
+    await page.goto('/settings/general')
+    const defaultModel = page.getByRole('combobox', { name: 'Default model' })
+    await expect(defaultModel).toHaveText('Choose a model')
+    await defaultModel.click()
+    const options = page.getByRole('listbox')
+    await expect(options.getByRole('option')).toHaveCount(3)
+    await expect(options.getByRole('option', { name: /GPT/ })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
+    await page.evaluate(() => localStorage.setItem('clipfarm.model', 'gpt-5.2'))
+    await page.goto('/')
+    const scanModel = page.getByRole('combobox', { name: 'Editorial model' })
+    await expect(scanModel).toHaveText('Claude Sonnet 5.5')
+    await scanModel.click()
+    await expect(options.getByRole('option', { name: /GPT/ })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
+    await page.goto('/jobs')
+    await page.getByRole('button', { name: 'Clip a time range' }).click()
+    const range = page.getByRole('dialog', { name: 'Clip a time range' })
+    await expect(range.getByRole('combobox', { name: 'Editorial model' })).toHaveText('Claude Sonnet 5.5')
+    await range.getByRole('combobox', { name: 'Editorial model' }).click()
+    await expect(options.getByRole('option')).toHaveCount(3)
+
+    claudeSignedIn = false
+    await page.goto('/')
+    await expect(scanModel).toHaveText('Sign in to choose')
+    await expect(scanModel).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Find moments' })).toBeDisabled()
   } finally {
     await context.close()
   }

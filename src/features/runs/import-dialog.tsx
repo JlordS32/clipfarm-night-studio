@@ -6,7 +6,7 @@ import { CommandError, FieldError } from '../../shared/feedback'
 import { Select } from '../../shared/select'
 import { useCommandIdentity } from '../../shared/use-command-identity'
 import { useToast } from '../../shared/use-toast'
-import { defaultEditorialModel, modelOptions, settingsQuery } from '../settings'
+import { defaultEditorialModel, settingsQuery, useEditorialModelOptions } from '../settings'
 import { importFields, importRecording, secondsToMilliseconds } from './api'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -38,6 +38,10 @@ function ImportForm({ done }: { done: () => void }) {
   const identity = useCommandIdentity('import')
   const settings = useQuery(settingsQuery).data
   const configuredModel = settings?.operational.default_model ?? defaultEditorialModel
+  const models = useEditorialModelOptions(configuredModel, settings?.editorial_models)
+  const [selection, setSelection] = useState<string | null>(null)
+  const selectedModel = selection === null ? models.preferredModel : models.available(selection) ? selection : ''
+  const submissionModel = selectedModel || (settings?.operational.editorial_enabled === false ? configuredModel : '')
   const [validation, setValidation] = useState('')
   const submission = useMutation({
     mutationFn: async (payload: Parameters<typeof importRecording>[0]) => importRecording(payload, await identity.keyFor(payload)),
@@ -52,11 +56,11 @@ function ImportForm({ done }: { done: () => void }) {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submission.isPending) return
+    if (submission.isPending || !submissionModel) return
     const fields = new FormData(event.currentTarget)
     const result = importFields.safeParse({
       url: String(fields.get('url')).trim(),
-      model: fields.get('model'),
+      model: submissionModel,
       start_ms: secondsToMilliseconds(fields.get('start')),
       end_ms: secondsToMilliseconds(fields.get('end')),
     })
@@ -75,11 +79,12 @@ function ImportForm({ done }: { done: () => void }) {
         <label className="grid gap-1 text-sm">Start (seconds)<Input name="start" type="number" min="0" step="0.001" placeholder="0" /></label>
         <label className="grid gap-1 text-sm">End (seconds)<Input name="end" type="number" min="0" step="0.001" placeholder="Automatic" /></label>
       </div>
-      <label className="grid gap-1 text-sm">Editorial model<Select key={configuredModel} name="model" defaultValue={configuredModel} options={modelOptions(configuredModel, settings?.editorial_models)} className="mt-0" /></label>
+      <label className="grid gap-1 text-sm">Editorial model<Select value={selectedModel} onChange={setSelection}
+        disabled={!models.options.length} options={models.options} placeholder={models.placeholder} className="mt-0" /></label>
       <p className="text-sm text-muted-foreground">A blank end uses up to 120 seconds from the start.</p>
       <FieldError message={validation} />
       <CommandError error={submission.error} />
-      <Button className="justify-self-start" type="submit" disabled={submission.isPending}>{submission.isPending ? 'Queueing…' : 'Queue clip'}</Button>
+      <Button className="justify-self-start" type="submit" disabled={submission.isPending || !submissionModel}>{submission.isPending ? 'Queueing…' : 'Queue clip'}</Button>
     </form>
   )
 }

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { CommandError, FieldError } from '../../shared/feedback'
 import { useCommandIdentity } from '../../shared/use-command-identity'
-import { defaultEditorialModel, modelOptions, settingsQuery } from '../settings'
+import { defaultEditorialModel, settingsQuery, useEditorialModelOptions } from '../settings'
 import { maximumNameLength, scanFields, startScan } from './api'
 import { Select } from '../../shared/select'
 import { useToast } from '../../shared/use-toast'
@@ -12,13 +12,11 @@ import { Button } from '@/components/ui/button'
 
 const modelStorageKey = 'clipfarm.model'
 
-// The last model chosen in this browser wins; otherwise the owner's default from Settings.
-function rememberedModel(fallback: string, options: ReturnType<typeof modelOptions>) {
+function rememberedModel() {
   try {
-    const model = localStorage.getItem(modelStorageKey)
-    return model && options.some((item) => item.value === model) ? model : fallback
+    return localStorage.getItem(modelStorageKey)
   } catch {
-    return fallback
+    return null
   }
 }
 
@@ -33,8 +31,12 @@ function rememberModel(model: string) {
 export function ScanForm() {
   const settings = useQuery(settingsQuery).data
   const configuredModel = settings?.operational.default_model ?? defaultEditorialModel
-  const options = modelOptions(configuredModel, settings?.editorial_models)
-  const initialModel = rememberedModel(configuredModel, options)
+  const models = useEditorialModelOptions(configuredModel, settings?.editorial_models)
+  const remembered = rememberedModel()
+  const [selection, setSelection] = useState<string | null>(null)
+  const selectedModel = selection === null ? (remembered && models.available(remembered) ? remembered : models.preferredModel)
+    : models.available(selection) ? selection : ''
+  const submissionModel = selectedModel || (settings?.operational.editorial_enabled === false ? configuredModel : '')
   const cache = useQueryClient()
   const navigate = useNavigate()
   const identity = useCommandIdentity('scan')
@@ -53,11 +55,11 @@ export function ScanForm() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (creation.isPending) return
+    if (creation.isPending || !submissionModel) return
     const fields = new FormData(event.currentTarget)
     const name = String(fields.get('name') ?? '').trim()
     const result = scanFields.safeParse({
-      url: String(fields.get('url')).trim(), model: fields.get('model'), name: name || undefined,
+      url: String(fields.get('url')).trim(), model: submissionModel, name: name || undefined,
     })
     if (!result.success) {
       setValidation(result.error.issues[0].message)
@@ -71,10 +73,10 @@ export function ScanForm() {
     <form className="scan-composer" onSubmit={submit}>
       <div className="composer-entry">
         <label className="grow min-w-0"><span className="sr-only">Recording link</span><input className="w-full" name="url" type="url" required placeholder="Paste a recording link…" /></label>
-        <Button disabled={creation.isPending}>{creation.isPending ? 'Submitting…' : 'Find moments'} <span aria-hidden="true">→</span></Button>
+        <Button disabled={creation.isPending || !submissionModel}>{creation.isPending ? 'Submitting…' : 'Find moments'} <span aria-hidden="true">→</span></Button>
       </div>
-      <div className="composer-options"><label>Editorial model<Select key={initialModel} name="model" compact defaultValue={initialModel}
-        options={options} /></label>
+      <div className="composer-options"><label>Editorial model<Select compact value={selectedModel} onChange={setSelection}
+        disabled={!models.options.length} options={models.options} placeholder={models.placeholder} /></label>
       <label>Name (optional)<input name="name" maxLength={maximumNameLength} placeholder="Add name" /></label></div>
       <div className="px-4 pb-3 empty:hidden"><FieldError message={validation} /></div>
       <CommandError error={creation.error} />

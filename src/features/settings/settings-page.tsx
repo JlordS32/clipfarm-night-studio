@@ -9,7 +9,7 @@ import { useLayoutOptions } from '../layouts'
 import { useToast } from '../../shared/use-toast'
 import { operationalFields, saveSettings, settingsQuery, type OperationalSettings, type Settings } from './api'
 import { EditorialProviders } from './editorial-providers'
-import { modelOptions } from './models'
+import { useEditorialModelOptions } from './models'
 import { Select } from '../../shared/select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -165,6 +165,7 @@ function SettingsForm({ current, page, selectedRuntime, additionalModels }: {
   current: OperationalSettings; page: PageId; selectedRuntime: string; additionalModels: Settings['editorial_models']
 }) {
   const layoutOptions = useLayoutOptions()
+  const models = useEditorialModelOptions(current.default_model, additionalModels, page === 'general')
   const customCount = layoutOptions.filter((option) => option.value.startsWith('custom:')).length
   const cache = useQueryClient()
   const notify = useToast()
@@ -238,8 +239,9 @@ function SettingsForm({ current, page, selectedRuntime, additionalModels }: {
         </SettingRow>
         <SettingRow wide label={<span className="settings-label">Default model</span>} state={states.default_model}
           hint="Preselected for new scans.">
-          <Select name="default_model" aria-label="Default model" value={current.default_model} disabled={states.default_model === 'saving'}
-            options={modelOptions(current.default_model, additionalModels)} onChange={(value) => flush('default_model', value)} className="mt-0" />
+          <Select name="default_model" aria-label="Default model" value={current.default_model}
+            disabled={states.default_model === 'saving' || !models.options.length}
+            options={models.options} placeholder={models.placeholder} onChange={(value) => flush('default_model', value)} className="mt-0" />
         </SettingRow>
       </SettingsSection>}
 
