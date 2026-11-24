@@ -357,8 +357,10 @@ test('owner sees and checks editorial accounts in Settings', async ({ browser, b
     await expect(claude).toContainText('Shared terminal account')
     await codex.getByRole('button', { name: 'Usage' }).click()
     const usage = page.getByRole('dialog', { name: 'Codex usage' })
-    await expect(usage.getByRole('progressbar', { name: '5-hour limit' })).toHaveAttribute('value', '17')
-    await expect(usage.getByRole('progressbar', { name: '7-day limit' })).toHaveAttribute('value', '24')
+    const fiveHourLimit = usage.getByRole('progressbar', { name: '5-hour limit' })
+    await expect(fiveHourLimit).toHaveAttribute('data-slot', 'progress')
+    await expect(fiveHourLimit).toHaveAttribute('aria-valuenow', '17')
+    await expect(usage.getByRole('progressbar', { name: '7-day limit' })).toHaveAttribute('aria-valuenow', '24')
     await page.keyboard.press('Escape')
     await expect(usage).not.toBeVisible()
     expect(await accounts.locator('img').evaluateAll(images => images.every(image =>

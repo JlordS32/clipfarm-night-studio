@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Progress } from '@/components/ui/progress'
 import { QueryError } from '../../shared/feedback'
 import { dateLabel } from '../../shared/presentation'
 import { codexUsageQuery, type CredentialMode, type UsageWindow } from './editorial-api'
 
 const minutesPerHour = 60
 const minutesPerDay = 24 * minutesPerHour
-const fullPercent = 100
 
 function windowLabel(window: UsageWindow) {
   const minutes = window.window_minutes
@@ -38,7 +38,7 @@ export function CodexUsage({ mode }: { mode: CredentialMode }) {
               <div className="flex items-baseline justify-between gap-4 text-sm">
                 <span>{label}</span><span className="tabular-nums">{Math.round(window.used_percent)}% used</span>
               </div>
-              <progress className="h-2 w-full accent-primary" aria-label={label} value={window.used_percent} max={fullPercent} />
+              <Progress aria-label={label} value={window.used_percent} />
               {window.resets_at && <p className="text-xs text-muted-foreground">Resets {dateLabel(window.resets_at)}</p>}
             </li>
           })}</ul>)}
