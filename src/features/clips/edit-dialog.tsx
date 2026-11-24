@@ -2,8 +2,8 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, X } from 'lucide-react'
-import { ApiError } from '../../shared/api'
-import { CommandError, FieldError, QueryError } from '../../shared/feedback'
+import { apiErrorMessage } from '../../shared/api'
+import { CommandError, FieldError, QueryError, ReadNotice } from '../../shared/feedback'
 import { Select } from '../../shared/select'
 import { useCommandIdentity } from '../../shared/use-command-identity'
 import { useToast } from '../../shared/use-toast'
@@ -65,16 +65,16 @@ function EditForm({ runId, revisionId, inputs, canReview, done }: {
   const [validation, setValidation] = useState('')
   const stale = inputs.current_revision_id !== revisionId
   const duration = inputs.source_duration_ms
-  const sourceId = useQuery(runQuery(runId)).data?.source_metadata.media_artifact_id
+  const source = useQuery(runQuery(runId))
+  const sourceId = source.data?.source_metadata.media_artifact_id
   const [range, setRange] = useState<Range>([decision.start_ms ?? 0, decision.end_ms ?? duration ?? 0])
   const editable = inputs.can_edit && !stale
 
   const submission = useMutation({
     mutationFn: async (payload: EditPayload) => {
-      // The review records the owner's feedback on this exact revision; a refusal (for example a failed run that was
-      // never reviewable) does not block the re-render.
+      // Edit submission validates the revision independently of the optional review.
       if (canReview) await reviewClip(runId, revisionId, 'changes_requested').catch((error: unknown) => {
-        if (!(error instanceof ApiError) || error.status !== 409) throw error
+        notify({ text: `Couldn't record the review decision. ${apiErrorMessage(error)}`, tone: 'error' })
       })
       return submitEdit(runId, payload, await identity.keyFor(payload))
     },
@@ -116,6 +116,7 @@ function EditForm({ runId, revisionId, inputs, canReview, done }: {
       {duration !== undefined && <fieldset className="grid gap-2">
         <legend className="mb-2 text-sm font-medium">Trim</legend>
         <TrimEditor sourceId={sourceId} duration={duration} range={range} setRange={setRange} />
+        <ReadNotice query={source} what="the source preview" />
       </fieldset>}
       {!!inputs.allowed_layouts?.length && <label className="grid gap-1 text-sm">Layout
         <Select value={layout || inputs.allowed_layouts[0]} onChange={setLayout} className="mt-0"

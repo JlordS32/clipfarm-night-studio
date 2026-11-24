@@ -34,6 +34,7 @@ export function QualityFigures() {
   return (
     <section aria-labelledby="quality-heading" className="grid gap-3">
       <h2 id="quality-heading" className="font-medium">How it is going</h2>
+      <QueryError query={query} what="the quality figures" />
       <dl className="grid gap-4 rounded-lg border border-line bg-panel p-5 sm:grid-cols-3">
         {figures.map(figure => <div key={figure.label} className="grid gap-1">
           <dt className="text-xs text-muted-foreground">{figure.label}</dt>

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 const streamPath = '/v1/events/stream'
@@ -40,7 +40,7 @@ function kindOf(frame: Frame) {
   }
 }
 
-async function follow(cache: QueryClient, signal: AbortSignal) {
+async function follow(cache: QueryClient, signal: AbortSignal, setDelayed: (delayed: boolean) => void) {
   let cursor: string | undefined
   let failures = 0
   let pending = new Set<string>()
@@ -55,6 +55,7 @@ async function follow(cache: QueryClient, signal: AbortSignal) {
     for (const key of keys) pending.add(key)
     timer ??= window.setTimeout(flush, batchMs)
   }
+  signal.addEventListener('abort', () => window.clearTimeout(timer), { once: true })
 
   while (!signal.aborted) {
     try {
@@ -62,27 +63,35 @@ async function follow(cache: QueryClient, signal: AbortSignal) {
       if (!response.ok || !response.body) throw new Error(`Change stream returned ${response.status}`)
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
       let buffer = ''
+      let ready = false
       for (;;) {
         const { value, done } = await reader.read()
         if (done) break
-        buffer += value.replaceAll('\r\n', '\n')
+        buffer = (buffer + value).replaceAll('\r\n', '\n')
         let end: number
         while ((end = buffer.indexOf('\n\n')) >= 0) {
           const frame = parseFrame(buffer.slice(0, end))
           buffer = buffer.slice(end + 2)
           if (frame.event === 'ready') {
+            ready = true
+            const reconnecting = failures > 0
             failures = 0
+            setDelayed(false)
             // A cursor ahead of the server means a different or reset database: drop it and refresh everything.
-            if (cursor !== undefined && frame.id !== undefined && Number(frame.id) < Number(cursor)) void cache.invalidateQueries()
+            if (reconnecting || (cursor !== undefined && frame.id !== undefined && Number(frame.id) < Number(cursor))) {
+              void cache.invalidateQueries()
+            }
           } else if (frame.event === 'change') {
             schedule(affectedKeys(kindOf(frame)))
           }
           if (frame.id !== undefined) cursor = frame.id
         }
       }
+      if (!ready && !signal.aborted) throw new Error('Change stream closed before becoming ready')
     } catch {
       if (signal.aborted) return
       failures += 1
+      setDelayed(true)
     }
     await new Promise(resolve => window.setTimeout(resolve, retryMs[Math.min(failures, retryMs.length - 1)]))
   }
@@ -91,9 +100,11 @@ async function follow(cache: QueryClient, signal: AbortSignal) {
 // Keeps cached views current from the backend's change stream; polling stays as the fallback when it is down.
 export function useChangeStream() {
   const cache = useQueryClient()
+  const [delayed, setDelayed] = useState(false)
   useEffect(() => {
     const controller = new AbortController()
-    void follow(cache, controller.signal)
+    void follow(cache, controller.signal, setDelayed)
     return () => controller.abort()
   }, [cache])
+  return delayed
 }

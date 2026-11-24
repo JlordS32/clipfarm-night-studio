@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
-import { CommandError, FieldError } from '../../shared/feedback'
+import { CommandError, FieldError, ReadNotice } from '../../shared/feedback'
 import { Select } from '../../shared/select'
 import { useCommandIdentity } from '../../shared/use-command-identity'
 import { useToast } from '../../shared/use-toast'
@@ -36,7 +36,8 @@ function ImportForm({ done }: { done: () => void }) {
   const cache = useQueryClient()
   const notify = useToast()
   const identity = useCommandIdentity('import')
-  const settings = useQuery(settingsQuery).data
+  const settingsRead = useQuery(settingsQuery)
+  const settings = settingsRead.data
   const configuredModel = settings?.operational.default_model ?? defaultEditorialModel
   const models = useEditorialModelOptions(configuredModel, settings?.editorial_models)
   const [selection, setSelection] = useState<string | null>(null)
@@ -83,6 +84,8 @@ function ImportForm({ done }: { done: () => void }) {
         disabled={!models.options.length} options={models.options} placeholder={models.placeholder} className="mt-0" /></label>
       <p className="text-sm text-muted-foreground">A blank end uses up to 120 seconds from the start.</p>
       <FieldError message={validation} />
+      <ReadNotice query={settingsRead} what="clip defaults" />
+      <ReadNotice query={models.status} what="available editorial models" />
       <CommandError error={submission.error} />
       <Button className="justify-self-start" type="submit" disabled={submission.isPending || !submissionModel}>{submission.isPending ? 'Queueing…' : 'Queue clip'}</Button>
     </form>

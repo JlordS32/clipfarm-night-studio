@@ -1018,3 +1018,51 @@ test('owner previews a date range and confirms clearing rendered clips', async (
     await context.close()
   }
 })
+
+test('failed optional reads and media leave the rest of the workspace usable', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ storageState: ownerSession, baseURL })
+  try {
+    const page = await context.newPage()
+    let failQuality = true
+    let failStream = true
+    let failProviders = false
+    await page.route('**/v1/quality', route => failQuality ? route.fulfill({ status: 503, json: {} }) : route.continue())
+    await page.route('**/v1/events/stream', route => failStream
+      ? route.fulfill({ status: 200, contentType: 'text/event-stream', body: '' }) : route.continue())
+    await page.route('**/v1/editorial/providers', route => failProviders ? route.fulfill({ status: 503, json: {} }) : route.continue())
+    await page.goto('/')
+    const quality = page.getByRole('region', { name: 'How it is going' })
+    await expect(quality.getByRole('alert')).toContainText("Couldn't load the quality figures")
+    await expect(page.getByText('Live updates interrupted. Reconnecting…')).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Recording link' })).toBeEditable()
+    const findMoments = page.getByRole('button', { name: 'Find moments' })
+    await expect(findMoments).toBeEnabled()
+    await expect(page.getByRole('region', { name: 'Recent recordings' }).getByRole('link', { name: /Rodeo night/ })).toBeVisible()
+    failQuality = false
+    await quality.getByRole('button', { name: 'Retry' }).click()
+    await expect(quality.getByText('Pick rate', { exact: true })).toBeVisible()
+    failProviders = true
+    failStream = false
+    await expect(page.getByText('Live updates interrupted. Reconnecting…')).toBeHidden({ timeout: 10_000 })
+    await expect(page.getByText("Couldn't refresh available editorial models.")).toBeVisible()
+    await expect(findMoments).toBeEnabled()
+
+    await page.route('**/v1/layouts', route => route.fulfill({ status: 503, json: {} }))
+    await page.goto('/settings/clips')
+    await expect(page.getByText("Couldn't load custom layouts.")).toBeVisible()
+    await page.getByRole('combobox', { name: 'Default clip layout' }).click()
+    await expect(page.getByRole('option', { name: 'Gameplay crop', exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    await page.route('**/v1/artifacts/*', route => route.fulfill({ status: 404, json: {} }))
+    await page.goto('/recordings/recording-one')
+    await page.getByRole('button', { name: /(?:Draw|Adjust) webcam box/ }).click()
+    const dialog = page.getByRole('dialog', { name: 'Draw the webcam box' })
+    await expect(dialog.getByRole('alert')).toContainText("Couldn't load the webcam preview")
+    await expect(dialog.getByRole('button', { name: 'Save webcam box' })).toBeDisabled()
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByRole('region', { name: 'Moments', exact: true })).toBeVisible()
+  } finally {
+    await context.close()
+  }
+})

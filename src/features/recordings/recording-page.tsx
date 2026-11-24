@@ -7,7 +7,8 @@ import { ApiError } from '../../shared/api'
 import { clipLayoutPreference, layoutFallbackHint, type ClipLayoutPreference } from '../../shared/clip-layout'
 import { useLayoutOptions } from '../layouts'
 import { RecordingClips } from '../clips'
-import { CommandError, QueryError } from '../../shared/feedback'
+import { CommandError, QueryError, ReadNotice } from '../../shared/feedback'
+import { SectionErrorBoundary } from '../../shared/error-boundary'
 import { EditorVerdict } from '../../shared/editor-verdict'
 import { externalUrl, label, offset, sentence } from '../../shared/presentation'
 import { activeScanStates, cancelScan, maximumNameLength, rescanScan, maximumPicks, pickCandidates, renameScan, scanQuery, setRecordingLayout, type Candidate, type PickResult, type ScanDetail } from './api'
@@ -63,6 +64,7 @@ function RecordingStreamer({ scan }: { scan: ScanDetail }) {
       <Select compact aria-label="Streamer" className="mt-0 max-w-56" value={value} options={options}
         disabled={assign.isPending} onChange={(id) => assign.mutate(id || null)} />
       <CommandError error={assign.error} />
+      <ReadNotice query={streamers} what="streamer choices" />
     </label>
   )
 }
@@ -187,7 +189,8 @@ function RecordingDetail({ scanId }: { scanId: string }) {
   const allSelected = selectable.length > 0 && selectable.every((item) => selected.includes(item.id))
   const complete = scan?.scan_end_ms != null && scan.scanned_through_ms >= scan.scan_end_ms
   const ranking = scan !== undefined && isRanking(scan)
-  const recordingLayoutOptions = [{ value: '', label: 'Use workspace default' }, ...useLayoutOptions()]
+  const { options: layoutOptions, layouts } = useLayoutOptions(scan?.clip_layout)
+  const recordingLayoutOptions = [{ value: '', label: 'Use workspace default' }, ...layoutOptions]
   const replayThrough = ranking ? scan.chat_replay_through_ms : undefined
   const { state } = useLocation()
   const search = typeof state?.recordingsSearch === 'string' ? state.recordingsSearch : ''
@@ -266,7 +269,9 @@ function RecordingDetail({ scanId }: { scanId: string }) {
         <CommandError error={cancel.error} />
         <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(24rem,2fr)] lg:items-start">
           <div className="contents lg:grid lg:min-w-0 lg:gap-5">
-            <div id={playerId} className="order-1 min-w-0 scroll-mt-4"><MomentPlayer recordingUrl={scan.url} moment={active} /></div>
+            <div id={playerId} className="order-1 min-w-0 scroll-mt-4">
+              <SectionErrorBoundary key={active?.id} what="the moment player"><MomentPlayer recordingUrl={scan.url} moment={active} /></SectionErrorBoundary>
+            </div>
             {active && <div className="order-3 min-w-0"><WhyThisMoment scan={scan} moment={active} rank={rank} ranked={rankOrder.length} score={relativeScore(active.score, bestScore)} scanning={scanning} /></div>}
             <div className="order-4 min-w-0">
               {scan.signal_lanes
@@ -285,8 +290,9 @@ function RecordingDetail({ scanId }: { scanId: string }) {
                 <Link className="justify-self-start text-sm font-medium text-ink underline-offset-4 hover:underline" to="/layouts/new">Design a custom layout →</Link>
                 {layout.isPending && <p role="status" className="text-xs text-muted-foreground">Saving layout…</p>}
                 <CommandError error={layout.error} />
+                <ReadNotice query={layouts} what="custom layouts" />
               </div>
-              <WebcamBoxPanel scan={scan} embedded />
+              <SectionErrorBoundary what="webcam controls"><WebcamBoxPanel scan={scan} embedded /></SectionErrorBoundary>
             </section>
           </div>
 
@@ -324,13 +330,13 @@ function RecordingDetail({ scanId }: { scanId: string }) {
             </ul>}
           </section>
         </div>
-        <RecordingClips scanId={scan.id} momentOf={(runId) => {
+        <SectionErrorBoundary what="clips from this recording"><RecordingClips scanId={scan.id} momentOf={(runId) => {
           const moment = scan.candidates.find((item) => item.run_id === runId)
           return moment && { at: moment.start_ms, label: offset(moment.start_ms), select: () => {
             setPlaying(moment.id)
             document.getElementById(playerId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
           } }
-        }} />
+        }} /></SectionErrorBoundary>
       </>}
     </section>
   )

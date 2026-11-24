@@ -3,7 +3,7 @@ import { Skeleton } from '../../shared/skeleton'
 import { Link, useSearchParams } from 'react-router'
 import { ArrowUpRight } from 'lucide-react'
 import { apiErrorMessage } from '../../shared/api'
-import { QueryError } from '../../shared/feedback'
+import { QueryError, ReadNotice } from '../../shared/feedback'
 import { dateLabel, offset, sentence } from '../../shared/presentation'
 import { useToast } from '../../shared/use-toast'
 import { busyStates, changeRun, loadedRuns, retryStates, runListQuery, type Run } from './api'
@@ -85,7 +85,7 @@ export function JobsPage() {
   const runs = loadedRuns(query.data?.pages)
   const counts = Object.fromEntries(groups.map(group => [group.id, runs.filter(run => group.states.includes(run.state)).length]))
   const visible = runs.filter(run => selected.states.includes(run.state))
-  const recordings = useJobRecordings(visible)
+  const { recordings, failedRecording } = useJobRecordings(visible)
   return (
     <section className="grid min-w-0 gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -110,6 +110,7 @@ export function JobsPage() {
       </Tabs>
       {(query.isPending || query.isFetchingNextPage) && <p role="status" className="sr-only">Loading clip jobs…</p>}
       <QueryError query={query} what="clip jobs" />
+      {failedRecording && <ReadNotice query={failedRecording} what="some recording details" />}
       {query.isSuccess && !query.isFetchingNextPage && visible.length === 0 && <p className="rounded-lg border border-dashed border-line p-5 text-muted-foreground">{selected.empty}</p>}
       {(visible.length > 0 || query.isPending || query.isFetchingNextPage) && <div className="min-w-0 rounded-lg border border-line bg-panel" aria-busy={query.isPending || query.isFetchingNextPage}>
         <Table>

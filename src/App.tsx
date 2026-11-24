@@ -1,8 +1,8 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useEntrance } from './shared/motion'
 import { WorkspaceShell } from './features/workspace'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { createQueryClient } from './shared/query-client'
+import { createQueryClient, reportUnexpectedError } from './shared/query-client'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useMatch } from 'react-router'
 import { ClipPlayback, ClipsPage, GalleryPage } from './features/clips'
 import { AccountBanner, JobsPage, RunDetailPage } from './features/runs'
@@ -10,7 +10,7 @@ import { RecordingPage, RecordingsListPage } from './features/recordings'
 import { AnalyticsPage } from './features/analytics'
 import { Dashboard } from './pages/dashboard'
 import { BackendBanner, ProcessBanner } from './features/processes'
-import { PageErrorBoundary } from './shared/error-boundary'
+import { PageErrorBoundary, SectionErrorBoundary } from './shared/error-boundary'
 import { Button } from '@/components/ui/button'
 import { SettingsPage } from './features/settings'
 import { LayoutEditorPage, LayoutsPage } from './features/layouts'
@@ -22,17 +22,18 @@ import { useChangeStream } from './shared/change-stream'
 
 const queryClient = createQueryClient()
 function Workspace() {
-  useChangeStream()
+  const updatesDelayed = useChangeStream()
   const { pathname } = useLocation()
   const pageKey = useMatch('/settings/*') ? '/settings' : pathname
   const main = useRef<HTMLElement>(null)
   useEntrance(main, 'page', pageKey)
   return (
     <WorkspaceShell>
-      <BackendBanner />
-      <ProcessBanner />
-      <AccountBanner />
-      <EventToasts />
+      <SectionErrorBoundary what="backend status"><BackendBanner /></SectionErrorBoundary>
+      <SectionErrorBoundary what="worker status"><ProcessBanner /></SectionErrorBoundary>
+      <SectionErrorBoundary what="editorial account status"><AccountBanner /></SectionErrorBoundary>
+      <SectionErrorBoundary what="activity notifications"><EventToasts /></SectionErrorBoundary>
+      {updatesDelayed && <p role="status" className="px-4 py-2 text-sm text-muted-foreground">Live updates interrupted. Reconnecting…</p>}
       <main ref={main} className="workspace-main" data-layout={pathname === '/clips' ? 'clips' : pathname === '/gallery' ? 'gallery' : undefined} key={pageKey}>
         <PageErrorBoundary key={pageKey}>
         <Routes>
@@ -67,9 +68,19 @@ function Workspace() {
 }
 
 export default function App() {
+  useEffect(() => {
+    const failed = (event: ErrorEvent) => { if (event.error) reportUnexpectedError(event.error) }
+    const rejected = (event: PromiseRejectionEvent) => reportUnexpectedError(event.reason)
+    window.addEventListener('error', failed)
+    window.addEventListener('unhandledrejection', rejected)
+    return () => {
+      window.removeEventListener('error', failed)
+      window.removeEventListener('unhandledrejection', rejected)
+    }
+  }, [])
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter><TooltipProvider><Workspace /></TooltipProvider></BrowserRouter>
+      <BrowserRouter><TooltipProvider><PageErrorBoundary><Workspace /></PageErrorBoundary></TooltipProvider></BrowserRouter>
       <Toaster position="bottom-right" visibleToasts={4} closeButton />
     </QueryClientProvider>
   )

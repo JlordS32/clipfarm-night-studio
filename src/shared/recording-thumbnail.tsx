@@ -7,6 +7,7 @@ export function RecordingThumbnail({ src }: { src: string | undefined }) {
     {src && !unavailable
       ? <img className="aspect-video w-full object-cover" alt="" src={src} loading="lazy" decoding="async"
         referrerPolicy="no-referrer" onError={() => setUnavailable(true)} />
-      : <Film className="size-7 text-muted-foreground" aria-hidden="true" />}
+      : <span role={unavailable ? 'img' : undefined} aria-label={unavailable ? 'Thumbnail unavailable' : undefined}
+        title={unavailable ? 'Thumbnail unavailable' : undefined}><Film className="size-7 text-muted-foreground" aria-hidden="true" /></span>}
   </span>
 }

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { RotateCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { CommandError } from '../../shared/feedback'
+import { CommandError, ReadNotice } from '../../shared/feedback'
 import { Select } from '../../shared/select'
 import { settingsQuery, useEditorialModelOptions } from '../settings'
 
@@ -13,7 +13,8 @@ export function RescanDialog({ model, disabled, pending, error, onOpen, onRescan
 }) {
   const [open, setOpen] = useState(false)
   const [selection, setSelection] = useState<string | null>(null)
-  const { data: settings } = useQuery({ ...settingsQuery, enabled: open })
+  const settingsRead = useQuery({ ...settingsQuery, enabled: open })
+  const settings = settingsRead.data
   const models = useEditorialModelOptions(model, settings?.editorial_models, open)
   const requestedModel = selection ?? model
   const selectedModel = models.available(requestedModel) ? requestedModel : ''
@@ -50,6 +51,8 @@ export function RescanDialog({ model, disabled, pending, error, onOpen, onRescan
               disabled={pending || !models.options.length} placeholder={placeholder} className="mt-0" />
           </label>
           <CommandError error={error} />
+          <ReadNotice query={settingsRead} what="the editorial model list" />
+          <ReadNotice query={models.status} what="editorial account status" />
           <DialogFooter>
             <DialogClose asChild><Button variant="outline" type="button" disabled={pending}>Cancel</Button></DialogClose>
             <Button type="submit" disabled={!canSubmit}>{pending ? 'Queuing…' : 'Queue rescan'}</Button>

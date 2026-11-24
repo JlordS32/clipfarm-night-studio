@@ -70,6 +70,16 @@ export function FieldError({ message }: { message: string }) {
 
 type QueryState = { isError: boolean; error: unknown; data: unknown; dataUpdatedAt: number; isFetching: boolean; refetch: () => unknown }
 
+export function ReadNotice({ query, what }: { query: QueryState; what: string }) {
+  if (!query.isError) return null
+  return <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+    <AlertCircle className="size-3.5 text-destructive" aria-hidden="true" />
+    <span>Couldn't {query.data !== undefined ? 'refresh' : 'load'} {what}.</span>
+    <button type="button" className="text-ink underline-offset-4 hover:underline"
+      disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? 'Retrying…' : 'Retry'}</button>
+  </div>
+}
+
 // The standard error slot for a query: nothing while it is fine, a stale notice over kept data, or the full block.
 export function QueryError({ query, what }: { query: QueryState; what: string }) {
   if (!query.isError) return null

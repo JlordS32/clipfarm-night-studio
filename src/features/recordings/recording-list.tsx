@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Loading, SkeletonRows } from '../../shared/skeleton'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
-import { QueryError } from '../../shared/feedback'
+import { QueryError, ReadNotice } from '../../shared/feedback'
 import { dateLabel, label } from '../../shared/presentation'
 import { recentScansQuery, recordingLibraryPages, recordingLibraryQuery, type ScanSummary } from './api'
 import { recordingTitle, scanStatusLabel } from './presentation'
@@ -78,6 +78,7 @@ export function RecordingsListPage() {
       </header>
       <RecordingLibraryFilters filters={filters} profiles={profiles.data?.map(profile => ({ value: profile.id, label: profile.name })) ?? []}
         filtered={filtered} update={update} clear={clear} />
+      <ReadNotice query={profiles} what="streamer filters" />
       {needsBackendRestart && <div className="recording-library-empty" role="status">
         <p className="font-medium text-ink">Showing all recordings</p>
         <p>The running backend is an older version. Restart ClipFarm to apply these filters.</p>

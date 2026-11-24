@@ -46,6 +46,7 @@ export function LayoutCanvas({ spec, frameUrl, webcam, selected, onSelect, onCha
   onSelect: (selection: Selection) => void; onChange: (spec: LayoutSpec) => void; height: number
 }) {
   const [source, setSource] = useState<Size>()
+  const [failedFrame, setFailedFrame] = useState<string>()
   const drag = useRef<Drag | null>(null)
   const scale = height / canvasHeight
   const toCanvas = (pixels: number) => pixels / scale
@@ -91,8 +92,15 @@ export function LayoutCanvas({ spec, frameUrl, webcam, selected, onSelect, onCha
     <div className="layout-canvas" style={{ width: canvasWidth * scale, height }}
       onPointerMove={move} onPointerUp={() => { drag.current = null }} onPointerDown={() => onSelect(undefined)}>
       <img className="layout-source-probe" src={frameUrl} alt="" aria-hidden="true"
-        onLoad={(event) => setSource({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} />
-      {background.kind === 'color'
+        onLoad={(event) => {
+          setFailedFrame(undefined)
+          setSource({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })
+        }}
+        onError={() => { setFailedFrame(frameUrl); setSource(undefined) }} />
+      {failedFrame === frameUrl && <p role="status" className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-ground/90 p-2 text-center text-xs">
+        Preview frame unavailable. Layout controls are still available.
+      </p>}
+      {background.kind === 'color' || failedFrame === frameUrl
         ? <div className="layout-background" style={{ background: background.color ?? '#000000' }} />
         : <img className="layout-background" src={frameUrl} alt="" draggable={false}
             style={background.kind === 'blur' ? { filter: `blur(${backgroundBlurPx * scale}px) brightness(0.92)` } : undefined} />}

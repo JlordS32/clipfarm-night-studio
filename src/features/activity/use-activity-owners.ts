@@ -26,7 +26,7 @@ export function useActivityOwners() {
   for (const clip of clips.data?.pages.flat() ?? []) runTitle.set(clip.run_id, { title: clipTitle(clip), to: clipLink(clip) })
   const scanTitle = new Map((scans.data?.pages.flat() ?? []).map(scan => [scan.id, recordingTitle(scan)]))
 
-  return (event: ActivityEvent): EventOwners => {
+  function ownersOf(event: ActivityEvent): EventOwners {
     const runId = event.run_id ?? undefined
     const scanId = (typeof event.data.scan_id === 'string' ? event.data.scan_id : undefined) ?? (runId ? runScan.get(runId) : undefined)
     const eventName = typeof event.data.name === 'string' && event.data.name ? event.data.name : undefined
@@ -35,4 +35,5 @@ export function useActivityOwners() {
       clip: runId ? { id: runId, ...(runTitle.get(runId) ?? { title: `Clip job ${runId.slice(0, 8)}`, to: `/runs/${encodeURIComponent(runId)}` }) } : undefined,
     }
   }
+  return { ownersOf, failedContext: [scans, clips, runs].find(query => query.isError) }
 }

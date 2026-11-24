@@ -7,7 +7,8 @@ import { recentScansQuery, recordingLibraryPages, recordingTitle } from '../reco
 import { clipPages, clipLink, clipTitle } from '../clips'
 import { dashboardDestination, destinationGroups, destinations, keyboardShortcut, recordingsDestination, settingsDestination, type Destination } from './navigation'
 import { useWorkBadges } from './use-work-badges'
-import { CommandError } from '../../shared/feedback'
+import { ReadNotice } from '../../shared/feedback'
+import { SectionErrorBoundary } from '../../shared/error-boundary'
 import { dateLabel } from '../../shared/presentation'
 import { Button } from '@/components/ui/button'
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -93,7 +94,10 @@ function WorkspaceSearch({ open, setOpen }: { open: boolean; setOpen: (open: boo
       </CommandGroup>)}
     </CommandList>
     {(clips.isLoading || scans.isLoading) && <p role="status" className="px-4 py-2 text-sm text-muted-foreground">Loading workspace items…</p>}
-    {(clips.isError || scans.isError) && <div className="px-4 py-2"><CommandError error={clips.error ?? scans.error} /></div>}
+    {(clips.isError || scans.isError) && <div className="grid gap-2 px-4 py-2">
+      <ReadNotice query={clips} what="clip search results" />
+      <ReadNotice query={scans} what="recording search results" />
+    </div>}
     {(scans.hasNextPage || clips.hasNextPage) && <div className="flex flex-wrap gap-2 border-t border-line p-3">
       {scans.hasNextPage && <Button size="sm" variant="outline" disabled={scans.isFetching} onClick={() => void scans.fetchNextPage()}>Load more recordings</Button>}
       {clips.hasNextPage && <Button size="sm" variant="outline" disabled={clips.isFetching} onClick={() => void clips.fetchNextPage()}>Load more clips</Button>}
@@ -144,8 +148,9 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         {destinationGroups.map(group => <div className="workspace-nav-group" role="group" aria-label={group.title} key={group.title}>
           <h2>{group.title}</h2>{group.items.map(destinationLink)}
         </div>)}
-        {recentRecordings.length > 0 && <div className="workspace-nav-group workspace-recent" role="group" aria-label="Recent recordings">
+        {(recentRecordings.length > 0 || recent.isError) && <div className="workspace-nav-group workspace-recent" role="group" aria-label="Recent recordings">
           <h2>Recent recordings</h2>
+          <ReadNotice query={recent} what="recent recordings" />
           {recentRecordings.map(recording => <Link key={recording.id} to={recordingLink(recording.id)} title={recording.title}>
             <Icon path={recordingsDestination.symbol} /><span className="workspace-recent-name">
               <span>{recording.title}</span>
@@ -166,5 +171,5 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
       <Icon path="M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0" />
       <span>Search workspace</span><kbd>{keyboardShortcut}</kbd>
     </button>
-  </header>{children}</div><WorkspaceSearch open={searching} setOpen={setSearching} /></div>
+  </header>{children}</div><SectionErrorBoundary what="workspace search"><WorkspaceSearch open={searching} setOpen={setSearching} /></SectionErrorBoundary></div>
 }

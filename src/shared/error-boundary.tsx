@@ -4,6 +4,26 @@ import { Button } from '@/components/ui/button'
 
 type State = { error?: Error }
 
+export class SectionErrorBoundary extends Component<{ children: ReactNode; what: string }, State> {
+  state: State = {}
+
+  static getDerivedStateFromError(error: Error): State {
+    return { error }
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('Night Studio section failed', this.props.what, error, info.componentStack)
+  }
+
+  render() {
+    if (!this.state.error) return this.props.children
+    return <div role="alert" className="grid justify-items-start gap-2 rounded-lg border border-line bg-panel p-3 text-sm">
+      <p>Couldn't display {this.props.what}.</p>
+      <Button type="button" variant="outline" size="sm" onClick={() => this.setState({ error: undefined })}>Retry</Button>
+    </div>
+  }
+}
+
 // A rendering crash replaces only the page area, keeping the sidebar and banners usable. Keyed by route, so moving
 // to another page clears it.
 export class PageErrorBoundary extends Component<{ children: ReactNode }, State> {

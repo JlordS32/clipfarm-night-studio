@@ -5,7 +5,8 @@ import type { MediaPlayerInstance } from '@vidstack/react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ArrowUpRight, ChevronDown, Download } from 'lucide-react'
 import { ApiError } from '../../shared/api'
-import { CommandError, FieldError, QueryError } from '../../shared/feedback'
+import { CommandError, FieldError, QueryError, ReadNotice } from '../../shared/feedback'
+import { SectionErrorBoundary } from '../../shared/error-boundary'
 import { dateLabel, externalUrl, sentence } from '../../shared/presentation'
 import { Select } from '../../shared/select'
 import { isTyping } from '../../shared/keyboard'
@@ -207,12 +208,14 @@ function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipRevie
           </div>
 
         <div className="clip-stage">
-          {revision ? <ClipVideo key={revision.id} id={revision.artifact_id} playerRef={player}
-            onReady={(ready) => setLoadedRevision(ready ? opened : undefined)} /> :
+          {revision ? <SectionErrorBoundary key={revision.id} what="the clip player"><ClipVideo id={revision.artifact_id} playerRef={player}
+            onReady={(ready) => setLoadedRevision(ready ? opened : undefined)} /></SectionErrorBoundary> :
             <p className="p-5 text-muted-foreground">This revision has no playable render.</p>}
         </div>
 
         <div className="clip-inspector">
+          <ReadNotice query={run} what="source details" />
+          <ReadNotice query={edits} what="edit history" />
           <div className="clip-inspector-section grid gap-3">
             <label className="text-sm font-medium">Opened revision<Select value={String(opened)} disabled={decision.isPending}
               options={clip.revisions.map((item) => ({

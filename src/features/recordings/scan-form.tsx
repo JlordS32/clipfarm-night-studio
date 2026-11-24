@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
-import { CommandError, FieldError } from '../../shared/feedback'
+import { CommandError, FieldError, ReadNotice } from '../../shared/feedback'
 import { useCommandIdentity } from '../../shared/use-command-identity'
 import { defaultEditorialModel, settingsQuery, useEditorialModelOptions } from '../settings'
 import { maximumNameLength, scanFields, startScan } from './api'
@@ -11,7 +11,8 @@ import { useToast } from '../../shared/use-toast'
 import { Button } from '@/components/ui/button'
 
 export function ScanForm() {
-  const { data: settings, isPending: loadingSettings } = useQuery(settingsQuery)
+  const settingsRead = useQuery(settingsQuery)
+  const { data: settings, isPending: loadingSettings } = settingsRead
   const configuredModel = settings?.operational.default_model ?? defaultEditorialModel
   const models = useEditorialModelOptions(configuredModel, settings?.editorial_models)
   const [selection, setSelection] = useState<string | null>(null)
@@ -59,7 +60,11 @@ export function ScanForm() {
       <div className="composer-options"><label>Editorial model<Select compact value={selectedModel} onChange={setSelection}
         disabled={!settings || !models.options.length} options={models.options} placeholder={modelPlaceholder} /></label>
       <label>Name (optional)<input name="name" maxLength={maximumNameLength} placeholder="Add name" /></label></div>
-      <div className="px-4 pb-3 empty:hidden"><FieldError message={validation} /></div>
+      <div className="grid gap-2 px-4 pb-3 empty:hidden">
+        <ReadNotice query={settingsRead} what="scan defaults" />
+        <ReadNotice query={models.status} what="available editorial models" />
+        <FieldError message={validation} />
+      </div>
       <CommandError error={creation.error} />
     </form>
   )

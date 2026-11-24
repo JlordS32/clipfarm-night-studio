@@ -1,4 +1,5 @@
 import { useQueries } from '@tanstack/react-query'
+import { ApiError } from '../../shared/api'
 import { externalUrl } from '../../shared/presentation'
 import { jobRecordingQuery, recordingTitle, type JobRecording } from '../recordings'
 import type { Run } from './api'
@@ -6,7 +7,10 @@ import type { Run } from './api'
 export function useJobRecordings(runs: Run[]) {
   const ids = [...new Set(runs.map(run => run.source_metadata.origin?.scan_id).filter(id => id !== undefined))]
   const scans = useQueries({ queries: ids.map(jobRecordingQuery) })
-  return new Map(scans.flatMap(({ data }) => data ? [[data.id, data] as const] : []))
+  return {
+    recordings: new Map(scans.flatMap(({ data }) => data ? [[data.id, data] as const] : [])),
+    failedRecording: scans.find(({ error }) => error && !(error instanceof ApiError && error.status === 404)),
+  }
 }
 
 export function jobRecording(run: Run, scan: JobRecording | undefined) {

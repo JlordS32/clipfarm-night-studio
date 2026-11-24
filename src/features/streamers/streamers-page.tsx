@@ -3,7 +3,7 @@ import { Loading, Skeleton, SkeletonRows } from '../../shared/skeleton'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ArrowUpRight } from 'lucide-react'
-import { QueryError, CommandError } from '../../shared/feedback'
+import { QueryError, CommandError, ReadNotice } from '../../shared/feedback'
 import { dateLabel, externalUrl, sentence } from '../../shared/presentation'
 import { PlatformMark } from '../../shared/platform-mark'
 import { platformOf, youtubeThumbnail } from '../../shared/platform'
@@ -145,6 +145,7 @@ function MergeForm({ profile }: { profile: StreamerDetail }) {
           {merge.isPending ? 'Merging…' : 'Merge'}
         </Button>
         <CommandError error={merge.error} />
+        <ReadNotice query={others} what="streamer choices" />
       </form>
     </details>
   )

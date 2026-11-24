@@ -24,6 +24,11 @@ function toastError(error: unknown) {
   toast.error(summary, { id: summary, description: hint, duration: errorToastMs })
 }
 
+export function reportUnexpectedError(error: unknown) {
+  if (error instanceof DOMException && error.name === 'AbortError') return
+  toastError(error)
+}
+
 // Every failed read or command also raises a toast, on top of the in-block error, so failures are noticed from any
 // page. Aborted requests are not failures.
 export function createQueryClient() {

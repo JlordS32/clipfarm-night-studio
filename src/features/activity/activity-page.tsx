@@ -2,7 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { Loading, SkeletonRows } from '../../shared/skeleton'
 import { Link, useSearchParams } from 'react-router'
 import { ChevronDown } from 'lucide-react'
-import { QueryError } from '../../shared/feedback'
+import { QueryError, ReadNotice } from '../../shared/feedback'
 import { dateLabel } from '../../shared/presentation'
 import { activityPages, type ActivityEvent } from './api'
 import { categories, categoryChip, categoryOf, type Category } from './categories'
@@ -95,7 +95,7 @@ function GroupCard({ group, defaultOpen }: { group: Group; defaultOpen: boolean 
 
 export function ActivityPage() {
   const query = useInfiniteQuery(activityPages)
-  const ownersOf = useActivityOwners()
+  const { ownersOf, failedContext } = useActivityOwners()
   const [params, setParams] = useSearchParams()
   const view = params.get('view') === 'timeline' ? 'timeline' : 'grouped'
   const routine = params.get('routine') === '1'
@@ -151,6 +151,7 @@ export function ActivityPage() {
       </div>
       {query.isPending && <Loading label="Loading activity…"><SkeletonRows count={5} className="rounded-lg border border-line bg-panel" /></Loading>}
       <QueryError query={query} what="the activity history" />
+      {failedContext && events.length > 0 && <ReadNotice query={failedContext} what="some activity context" />}
       {query.isSuccess && visible.length === 0 && <p className="rounded-lg border border-dashed border-line p-5 text-muted-foreground">No matching events in the loaded history.</p>}
       {view === 'grouped' && groups.length > 0 && <div className="grid gap-3" aria-label="Activity by recording">
         {groups.map((group, index) => <GroupCard key={group.key} group={group} defaultOpen={index < openGroups} />)}

@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Loading, SkeletonRows } from '../../shared/skeleton'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
-import { CommandError, QueryError } from '../../shared/feedback'
+import { CommandError, QueryError, ReadNotice } from '../../shared/feedback'
 import { Select } from '../../shared/select'
 import { useToast } from '../../shared/use-toast'
 import { Button } from '@/components/ui/button'
@@ -81,6 +81,7 @@ function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: strin
   const [frameMs, setFrameMs] = useState(defaultFrameMs)
   const [pickingRegion, setPickingRegion] = useState(false)
   const [preview, setPreview] = useState<string>()
+  const [failedPreview, setFailedPreview] = useState<string>()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const cache = useQueryClient()
   const notify = useToast()
@@ -215,6 +216,8 @@ function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: strin
             {scanId && recording.isSuccess && !webcam &&
               <p className="text-sm text-muted-foreground">No webcam box for this recording yet; webcam panels show a placeholder.</p>}
             <CommandError error={exact.error} />
+            <ReadNotice query={recordings} what="preview recordings" />
+            <ReadNotice query={recording} what="the selected recording's preview settings" />
           </section>
 
           {!compact && layers}
@@ -329,7 +332,8 @@ function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: strin
             <DialogTitle className="font-medium">Exact preview</DialogTitle>
             <DialogDescription>Rendered by ClipFarm the way clips will be, without captions.</DialogDescription>
           </DialogHeader>
-          {preview && <img className="mx-auto max-h-[72dvh] rounded-md border border-line" src={preview} alt="Rendered layout preview" />}
+          {preview && (failedPreview === preview ? <p role="alert">Couldn't display the rendered preview. Close this window and render it again.</p>
+            : <img className="mx-auto max-h-[72dvh] rounded-md border border-line" src={preview} alt="Rendered layout preview" onError={() => setFailedPreview(preview)} />)}
         </DialogContent>
       </Dialog>
 

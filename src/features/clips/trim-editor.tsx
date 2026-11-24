@@ -1,8 +1,9 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import type { MediaPlayerInstance } from '@vidstack/react'
 import { VideoPlayer } from '../../shared/media-player'
 import { artifactUrl } from './api'
 import { Slider } from '@/components/ui/slider'
+import { Button } from '@/components/ui/button'
 
 export type Range = [number, number]
 
@@ -23,6 +24,7 @@ export function TrimEditor({ sourceId, duration, range, setRange }: {
   sourceId?: string | null; duration: number; range: Range; setRange: (range: Range) => void
 }) {
   const player = useRef<MediaPlayerInstance>(null)
+  const [failedSource, setFailedSource] = useState<string>()
   const seek = (ms: number) => {
     if (player.current) player.current.currentTime = ms / millisecondsPerSecond
   }
@@ -30,16 +32,20 @@ export function TrimEditor({ sourceId, duration, range, setRange }: {
 
   return (
     <div className="grid gap-3">
-      {sourceId
+      {sourceId && failedSource !== sourceId
         ? <div data-testid="source-preview" data-source={artifactUrl(sourceId)}>
             <VideoPlayer playerRef={player} className="w-full" source={{ file: artifactUrl(sourceId) }} title="Source preview" muted
               onReady={() => seek(start)}
+              onFailed={() => setFailedSource(sourceId)}
               onTime={(seconds) => {
                 const now = seconds * millisecondsPerSecond
                 if (now >= end || now < start - stepMs) seek(start)
               }} />
           </div>
-        : <p className="rounded-md border border-dashed border-line p-4 text-sm text-muted-foreground">The source preview is unavailable, but trimming still works.</p>}
+        : <div className="grid justify-items-start gap-2 rounded-md border border-dashed border-line p-4 text-sm text-muted-foreground">
+          <p role="status">The source preview is unavailable. You can still trim using the sliders.</p>
+          {sourceId && <Button type="button" size="sm" variant="outline" onClick={() => setFailedSource(undefined)}>Retry preview</Button>}
+        </div>}
       <Slider min={0} max={duration} step={stepMs} minStepsBetweenThumbs={minimumLengthMs / stepMs} value={range}
         thumbLabels={['Clip start', 'Clip end']}
         onValueChange={(next) => {

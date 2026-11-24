@@ -1,9 +1,10 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { ClipQueueSkeleton, ClipReviewSkeleton } from './clip-skeletons'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Search } from 'lucide-react'
 import { QueryError } from '../../shared/feedback'
+import { SectionErrorBoundary } from '../../shared/error-boundary'
 import { isTyping } from '../../shared/keyboard'
 import { clipListQuery, clipQuery, type Clip } from './api'
 import { ProfileFilter, useProfileFilter } from '../streamers'
@@ -102,7 +103,7 @@ export function ClipsPage() {
     advanceWithinTab()
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!wide) return
     function handleKey(event: KeyboardEvent) {
       if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return
@@ -166,7 +167,9 @@ export function ClipsPage() {
           </div>}
         </div>
         {wide && active && <div className="min-w-0">
-          <ClipReview key={active.run_id} runId={active.run_id} onDeleted={removed} onDecided={tab === 'review' ? advanceWithinTab : undefined} />
+          <SectionErrorBoundary key={active.run_id} what="the selected clip">
+            <ClipReview runId={active.run_id} onDeleted={removed} onDecided={tab === 'review' ? advanceWithinTab : undefined} />
+          </SectionErrorBoundary>
         </div>}
       </div>}
       {visible.length === 0 && query.isFetchingNextPage && <ClipQueueSkeleton count={2} />}

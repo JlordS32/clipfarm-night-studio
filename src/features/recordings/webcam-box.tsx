@@ -100,8 +100,10 @@ function BoxDrawer({ source, initial, pending, onSave, onCancel }: {
   const [box, setBox] = useState<WebcamBox | null>(initial)
   const [aspect, setAspect] = useState('16 / 9')
   const [duration, setDuration] = useState(0)
+  const [previewFailed, setPreviewFailed] = useState(false)
+  const [previewAttempt, setPreviewAttempt] = useState(0)
   const [time, setTime] = useState(0)
-  const usable = box !== null && box.width >= smallestWebcamSide && box.height >= smallestWebcamSide
+  const usable = duration > 0 && !previewFailed && box !== null && box.width >= smallestWebcamSide && box.height >= smallestWebcamSide
 
   function point(event: PointerEvent<HTMLDivElement>) {
     const area = event.currentTarget.getBoundingClientRect()
@@ -167,7 +169,8 @@ function BoxDrawer({ source, initial, pending, onSave, onCancel }: {
         style={{ aspectRatio: aspect }} onPointerDown={start} onPointerMove={drag} onPointerUp={finish}
         onPointerCancel={cancel} onLostPointerCapture={cancel} onKeyDown={nudge}
         role="application" aria-label="Webcam box drawing area" aria-describedby={keyboardHelp} tabIndex={pending || box ? -1 : 0}>
-        <video ref={video} className="pointer-events-none size-full" src={source} muted playsInline preload="auto"
+        <video key={previewAttempt} ref={video} className="pointer-events-none size-full" src={source} muted playsInline preload="auto"
+          onError={() => { setPreviewFailed(true); setDuration(0) }}
           onLoadedMetadata={(event) => {
             const element = event.currentTarget
             if (element.videoWidth && element.videoHeight) setAspect(`${element.videoWidth} / ${element.videoHeight}`)
@@ -185,6 +188,14 @@ function BoxDrawer({ source, initial, pending, onSave, onCancel }: {
           </button>)}
         </div>}
       </div>
+      {previewFailed && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+        <p>Couldn't load the webcam preview.</p>
+        <Button size="sm" variant="outline" type="button" onClick={() => {
+          setPreviewFailed(false)
+          setPreviewAttempt(attempt => attempt + 1)
+        }}>Retry preview</Button>
+      </div>}
+      {!previewFailed && duration === 0 && <p role="status" className="text-sm text-muted-foreground">Loading webcam preview…</p>}
       <span id={keyboardHelp} className="sr-only">Press Enter to start with a centered box. Use the arrow keys to move the box or adjust a focused corner.</span>
       {duration > 0 && <Slider min={0} max={duration} step={0.1} value={[time]} thumbLabels={['Frame']}
         onValueChange={([seconds]) => { if (seconds !== undefined) seek(seconds) }} />}

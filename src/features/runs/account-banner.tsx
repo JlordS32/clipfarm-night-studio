@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, apiErrorMessage } from '../../shared/api'
+import { ReadNotice } from '../../shared/feedback'
 import { dateLabel, sentence } from '../../shared/presentation'
 import { useToast } from '../../shared/use-toast'
 import { accountQuery, accountStates, resumableStates, resumeAccount, type ProviderAccountState } from './api'
@@ -18,11 +19,14 @@ const accountFixes: Record<string, string> = {
 const accountNames: Record<string, string> = { codex: 'Codex', claude: 'Claude Code' }
 
 export function AccountBanner() {
-  const { data } = useQuery(accountQuery)
-  if (!data?.editorial_enabled) return null
-  return accountStates(data).filter(account => resumableStates.has(account.state)).map(account =>
+  const query = useQuery(accountQuery)
+  const { data } = query
+  return <>
+    {query.isError && <div className="px-4 py-2"><ReadNotice query={query} what="editorial queue status" /></div>}
+    {data?.editorial_enabled && accountStates(data).filter(account => resumableStates.has(account.state)).map(account =>
     <ProviderAccountBanner key={account.provider ?? 'default'} data={account} />,
-  )
+    )}
+  </>
 }
 
 function ProviderAccountBanner({ data }: { data: ProviderAccountState }) {

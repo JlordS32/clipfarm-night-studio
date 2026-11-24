@@ -3,7 +3,8 @@ import { Loading, SkeletonRows } from '../../shared/skeleton'
 import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, NavLink, useLocation, useParams } from 'react-router'
-import { QueryError } from '../../shared/feedback'
+import { QueryError, ReadNotice } from '../../shared/feedback'
+import { SectionErrorBoundary } from '../../shared/error-boundary'
 import { apiErrorMessage } from '../../shared/api'
 import { layoutFallbackHint } from '../../shared/clip-layout'
 import { useLayoutOptions } from '../layouts'
@@ -155,7 +156,7 @@ export function SettingsPage() {
           {path === 'system' && <>
             <SettingsSection id="storage" title="Storage" description="Space used by rendered clips and their sources. Delete clips, clip jobs or recordings to free it.">
               <div className="px-5 py-4">
-                <StorageMeter />
+                <SectionErrorBoundary what="the storage meter"><StorageMeter /></SectionErrorBoundary>
                 <div className="mt-3 flex justify-end"><ClearClipsDialog /></div>
               </div>
             </SettingsSection>
@@ -177,9 +178,9 @@ const fieldNames: Record<FieldName, string> = {
 function SettingsForm({ current, page, selectedRuntime, additionalModels }: {
   current: OperationalSettings; page: PageId; selectedRuntime: string; additionalModels: Settings['editorial_models']
 }) {
-  const layoutOptions = useLayoutOptions()
+  const { options: layoutOptions, layouts } = useLayoutOptions(current.default_clip_layout, page === 'clips')
   const models = useEditorialModelOptions(current.default_model, additionalModels, page === 'general')
-  const customCount = layoutOptions.filter((option) => option.value.startsWith('custom:')).length
+  const customCount = layouts.data?.length
   const cache = useQueryClient()
   const notify = useToast()
   const save = useMutation({
@@ -258,7 +259,7 @@ function SettingsForm({ current, page, selectedRuntime, additionalModels }: {
         </SettingRow>
       </SettingsSection>}
 
-      {page === 'general' && <EditorialProviders selectedRuntime={selectedRuntime} />}
+      {page === 'general' && <SectionErrorBoundary what="editorial accounts"><EditorialProviders selectedRuntime={selectedRuntime} /></SectionErrorBoundary>}
 
       {page === 'general' && <SettingsSection id="find-moments" title="Find moments">
         {scanLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={drafts[limit.name] ?? current[limit.name]}
@@ -266,6 +267,7 @@ function SettingsForm({ current, page, selectedRuntime, additionalModels }: {
       </SettingsSection>}
 
       {page === 'clips' && <SettingsSection id="clip-layout" title="Clip layout" description="How upcoming clips are arranged on the vertical frame.">
+          <ReadNotice query={layouts} what="custom layouts" />
           <SettingRow wide label={<span className="settings-label">Default clip layout</span>} state={states.default_clip_layout}
             hint={current.default_clip_layout === undefined ? 'Restart ClipFarm with the updated backend to enable this setting.'
               : `Used for upcoming renders unless the recording has its own layout. ${layoutFallbackHint}`}>
@@ -274,7 +276,7 @@ function SettingsForm({ current, page, selectedRuntime, additionalModels }: {
               onChange={(value) => flush('default_clip_layout', value)} className="mt-0" />
           </SettingRow>
           <SettingRow label={<span className="settings-label">Custom layouts</span>}
-            hint={`Put the camera anywhere, add the minimap or chat, choose a title band. ${customCount ? `${customCount} saved.` : 'None saved yet.'}`}>
+            hint={`Put the camera anywhere, add the minimap or chat, choose a title band.${customCount === undefined ? '' : customCount ? ` ${customCount} saved.` : ' None saved yet.'}`}>
             <Button asChild variant="outline"><Link to="/layouts">Manage layouts</Link></Button>
           </SettingRow>
       </SettingsSection>}

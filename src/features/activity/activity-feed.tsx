@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Loading, SkeletonRows } from '../../shared/skeleton'
 import { Link } from 'react-router'
-import { QueryError } from '../../shared/feedback'
+import { QueryError, ReadNotice } from '../../shared/feedback'
 import { dateLabel } from '../../shared/presentation'
 import { activityQuery } from './api'
 import { categoryChip, categoryOf } from './categories'
@@ -11,7 +11,7 @@ import { useActivityOwners } from './use-activity-owners'
 const shownCount = 15
 export function ActivityFeed() {
   const query = useQuery(activityQuery)
-  const ownersOf = useActivityOwners()
+  const { ownersOf, failedContext } = useActivityOwners()
   const events = (query.data ?? []).filter((event) => !routineKinds.has(event.kind)).slice(0, shownCount)
   return (
     <section className="activity-feed" aria-labelledby="activity-heading">
@@ -21,6 +21,7 @@ export function ActivityFeed() {
       </div>
       {query.isPending && <Loading label="Loading activity…"><SkeletonRows count={3} className="rounded-lg border border-line bg-panel" /></Loading>}
       <QueryError query={query} what="recent activity" />
+      {failedContext && events.length > 0 && <ReadNotice query={failedContext} what="some activity context" />}
       {query.isSuccess && events.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Nothing has happened yet.</p>}
       {events.length > 0 && <ol className="mt-3 border-l border-line pl-3">
         {events.map((event) => {

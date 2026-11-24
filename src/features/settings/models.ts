@@ -20,7 +20,7 @@ export function useEditorialModelOptions(
   configured: string, additionalModels: readonly { id: string; label: string }[] = [], enabled = true,
 ) {
   const query = useQuery({ ...editorialProvidersQuery, enabled })
-  const providers = query.isError ? [] : query.data?.providers ?? []
+  const providers = query.data?.providers ?? []
   const usable = (provider: EditorialProvider) => provider.signed_in === true && provider.version_matches && provider.runtimes.length > 0
   const signedIn = (id: EditorialProvider['provider']) =>
     providers.some(provider => provider.provider === id && usable(provider))
@@ -43,7 +43,7 @@ export function useEditorialModelOptions(
       : options.length ? 'Choose a model' : 'Sign in to choose'
 
   return {
-    options, available, placeholder,
+    options, available, placeholder, status: query,
     preferredModel: available(configured) ? configured : options[0]?.value ?? '',
   }
 }
