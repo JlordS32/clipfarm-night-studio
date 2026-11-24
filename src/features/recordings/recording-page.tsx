@@ -12,6 +12,7 @@ import { externalUrl, label, offset, sentence } from '../../shared/presentation'
 import { activeScanStates, cancelScan, maximumNameLength, rescanScan, maximumPicks, pickCandidates, renameScan, scanQuery, setRecordingLayout, type Candidate, type PickResult, type ScanDetail } from './api'
 import { setRecordingStreamer, streamersQuery } from '../streamers'
 import { MomentTimeline } from './moment-timeline'
+import { RescanDialog } from './rescan-dialog'
 import { MomentPlayer } from './player'
 import { WebcamBoxPanel } from './webcam-box'
 import { isRanking, orderMoments, production, recordingTitle, scanStatusLabel, signalsAgree, type Tone } from './presentation'
@@ -165,7 +166,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
     onSettled: update,
   })
   const rescan = useMutation({
-    mutationFn: () => rescanScan(scanId),
+    mutationFn: (model?: string) => rescanScan(scanId, model),
     onSuccess: () => notify({ text: 'Rescan queued. Picked moments and their clips are kept.', tone: 'info' }),
     onSettled: update,
   })
@@ -214,10 +215,8 @@ function RecordingDetail({ scanId }: { scanId: string }) {
               {ranking ? 'Skip ranking' : 'Stop scan'}
             </Button>}
             {!scanning && <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" size="sm" type="button" disabled={pending} onClick={() => rescan.mutate()}
-                title="Scans again and re-ranks the moments. Audio already scanned is reused when possible; picked moments and their clips are kept.">
-                {rescan.isPending ? 'Queuing…' : 'Rescan'}
-              </Button>
+              <RescanDialog model={scan.model} disabled={pending} pending={rescan.isPending} error={rescan.error}
+                onOpen={rescan.reset} onRescan={rescan.mutateAsync} />
               <DeleteButton kind="recording" id={scanId} name={recordingTitle(scan)} menuLabel="More recording actions"
                 consequence="Removes this recording, its moments and the clip jobs made only from it. Clips shared with other work stay."
                 onDeleted={() => void navigate('/recordings')} />
@@ -255,7 +254,6 @@ function RecordingDetail({ scanId }: { scanId: string }) {
           </ul>}
         </section>}
         <CommandError error={cancel.error} />
-        <CommandError error={rescan.error} />
         <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(24rem,2fr)] lg:items-start">
           <div className="contents lg:grid lg:min-w-0 lg:gap-5">
             <div id={playerId} className="order-1 min-w-0 scroll-mt-4"><MomentPlayer recordingUrl={scan.url} moment={active} /></div>

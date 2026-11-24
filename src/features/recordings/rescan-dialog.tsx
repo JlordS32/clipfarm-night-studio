@@ -1,0 +1,61 @@
+import { useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { RotateCw } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { CommandError } from '../../shared/feedback'
+import { Select } from '../../shared/select'
+import { settingsQuery, useEditorialModelOptions } from '../settings'
+
+export function RescanDialog({ model, disabled, pending, error, onOpen, onRescan }: {
+  model: string; disabled: boolean; pending: boolean; error: Error | null
+  onOpen: () => void; onRescan: (model?: string) => Promise<unknown>
+}) {
+  const [open, setOpen] = useState(false)
+  const [selection, setSelection] = useState<string | null>(null)
+  const { data: settings } = useQuery({ ...settingsQuery, enabled: open })
+  const models = useEditorialModelOptions(model, settings?.editorial_models, open)
+  const requestedModel = selection ?? model
+  const selectedModel = models.available(requestedModel) ? requestedModel : ''
+  const canSubmit = !disabled && !pending && (selection === null || !!selectedModel)
+  const placeholder = selection === null ? 'Keep current model' : models.placeholder
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!canSubmit) return
+    void onRescan(selectedModel && selectedModel !== model ? selectedModel : undefined)
+      .then(() => setOpen(false), () => { /* The mutation error is shown in the dialog. */ })
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => {
+      if (pending) return
+      if (next) {
+        setSelection(null)
+        onOpen()
+      }
+      setOpen(next)
+    }}>
+      <DialogTrigger asChild>
+        <Button size="sm" type="button" disabled={disabled}><RotateCw aria-hidden="true" />Rescan</Button>
+      </DialogTrigger>
+      <DialogContent className="border-line-hover bg-popover sm:max-w-md" showCloseButton={!pending}>
+        <form className="grid gap-4" onSubmit={submit}>
+          <DialogHeader>
+            <DialogTitle className="font-medium">Rescan recording</DialogTitle>
+            <DialogDescription>Rank this recording again and choose the editorial model for clips from new picks.</DialogDescription>
+          </DialogHeader>
+          <label className="grid gap-1 text-sm">Editorial model
+            <Select value={selectedModel} onChange={setSelection} options={models.options}
+              disabled={pending || !models.options.length} placeholder={placeholder} className="mt-0" />
+          </label>
+          <CommandError error={error} />
+          <DialogFooter>
+            <DialogClose asChild><Button variant="outline" type="button" disabled={pending}>Cancel</Button></DialogClose>
+            <Button type="submit" disabled={!canSubmit}>{pending ? 'Queuing…' : 'Queue rescan'}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

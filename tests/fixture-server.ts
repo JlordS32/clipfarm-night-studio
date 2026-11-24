@@ -365,9 +365,11 @@ async function writes(path: string, request: IncomingMessage, response: ServerRe
       if (!request.headers['idempotency-key']) return json(response, {}, 422)
       createdScan = true
       scan.name = input.name ?? null
+      scan.model = input.model
       return json(response, { id: scan.id }, 202)
     case '/v1/scans/recording-one/rescan':
       if (input.mode !== 'auto') return json(response, {}, 422)
+      if (typeof input.model === 'string') scan.model = input.model
       return json(response, { id: scan.id }, 202)
     case '/v1/scans/recording-one/name':
       if (typeof input.name === 'string' && input.name.length > 120) return json(response, {}, 422)
