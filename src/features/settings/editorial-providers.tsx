@@ -1,0 +1,134 @@
+import { useState } from 'react'
+import { RefreshCw } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Button } from '@/components/ui/button'
+import { CommandError, QueryError } from '../../shared/feedback'
+import { dateLabel } from '../../shared/presentation'
+import { accountQuery } from '../runs'
+import { AccountProfileDialog, LoginCommand } from './account-profile-dialog'
+import { CodexUsage } from './codex-usage'
+import codexMark from './brand/codex.png'
+import claudeMark from './brand/claude.png'
+import { checkEditorialProvider, editorialProvidersQuery, switchEditorialProfile,
+  type CredentialMode, type EditorialProvider } from './editorial-api'
+
+const providerBrands = {
+  codex: { name: 'Codex', mark: codexMark },
+  claude: { name: 'Claude Code', mark: claudeMark },
+} as const
+const planNames = new Map([
+  ['chatgpt', 'ChatGPT'], ['free', 'Claude Free'], ['pro', 'Claude Pro'],
+  ['max', 'Claude Max'], ['team', 'Claude Team'], ['enterprise', 'Claude Enterprise'],
+])
+const queueLabels = new Map([
+  ['waiting_quota', 'Clip jobs are waiting for quota.'],
+  ['auth_required', 'The queue needs a sign-in.'], ['blocked', 'The editorial queue is blocked.'],
+])
+const checkHints = new Map([
+  ['invalid_credential_config', 'Check this provider’s credential folder in ClipFarm’s .env.'],
+  ['probe_timeout', 'The CLI took too long to respond. Check status again.'],
+])
+
+function loginStatus(provider: EditorialProvider) {
+  if (provider.error_code === 'cli_unavailable') return { label: 'CLI unavailable', tone: 'alert' }
+  if (provider.signed_in === null) return { label: 'Status unavailable', tone: 'wait' }
+  if (!provider.signed_in) return { label: 'Signed out', tone: 'wait' }
+  const plan = provider.plan_type ? planNames.get(provider.plan_type) : undefined
+  return { label: plan ? `Signed in to ${plan}` : 'Signed in', tone: 'live' }
+}
+
+function ProviderRow({ provider, selectedRuntime, accountState, editorialEnabled }: {
+  provider: EditorialProvider; selectedRuntime: string; accountState?: string; editorialEnabled?: boolean
+}) {
+  const cache = useQueryClient()
+  const [switchTarget, setSwitchTarget] = useState<CredentialMode | null>(null)
+  const update = useMutation({
+    mutationFn: (action: 'check' | CredentialMode) => action === 'check'
+      ? checkEditorialProvider(provider.provider) : switchEditorialProfile(provider.provider, action),
+    onMutate: () => cache.cancelQueries({ queryKey: editorialProvidersQuery.queryKey }),
+    onSuccess: (updated, action) => {
+      cache.setQueryData(editorialProvidersQuery.queryKey, current =>
+        current && { providers: current.providers.map(item => item.provider === updated.provider ? updated : item) })
+      if (action !== 'check') {
+        setSwitchTarget(null)
+        void cache.invalidateQueries({ queryKey: ['codex-usage'], refetchType: 'none' })
+      }
+    },
+  })
+  const { name, mark } = providerBrands[provider.provider]
+  const login = loginStatus(provider)
+  const profile = provider.credential_mode === 'dedicated' ? 'Separate ClipFarm account' : 'Shared terminal account'
+  const isDefault = provider.runtimes.includes(selectedRuntime)
+  const editor = isDefault ? 'Default editor'
+    : provider.runtimes.length === 0 ? 'Editing unavailable' : null
+  const queue = isDefault && editorialEnabled ? undefined : queueLabels.get(accountState ?? provider.admission?.state ?? '')
+  const hint = provider.error_code && checkHints.get(provider.error_code)
+  const checking = update.isPending && update.variables === 'check'
+  const switching = update.isPending && update.variables !== 'check'
+  return (
+    <li className="settings-row editorial-account-row">
+      <div className="min-w-0">
+        <div className="flex items-center gap-3">
+          <div className="editorial-account-mark">
+            <img src={mark} alt="" width="24" height="24" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h3 className="settings-label">{name}</h3>
+              {editor && <span className="text-xs text-muted-foreground">{editor}</span>}
+            </div>
+            <div className="mt-1 text-sm text-muted-foreground">{profile}</div>
+          </div>
+        </div>
+        {provider.cli_version && !provider.version_matches && <p>ClipFarm expects CLI {provider.pinned_cli_version}.</p>}
+        {queue && <p>{queue}</p>}
+        {hint && <p>{hint}</p>}
+        {provider.signed_in === false && <details className="mt-2 text-sm text-muted-foreground">
+          <summary className="w-fit cursor-pointer text-foreground">Sign-in instructions</summary>
+          <p>Run from the ClipFarm backend folder.</p>
+          <LoginCommand provider={provider.provider} mode={provider.credential_mode} />
+        </details>}
+      </div>
+      <div className="settings-control flex-wrap">
+        <div role="status" className="inline-flex items-center gap-2 text-sm"
+          title={`Checked ${dateLabel(provider.checked_at)}${provider.cli_version ? ` · CLI ${provider.cli_version}` : ''}`}>
+          <span className="status-dot" data-tone={login.tone} aria-hidden="true" />{checking ? 'Checking…' : login.label}
+        </div>
+        {provider.provider === 'codex' && provider.signed_in && provider.version_matches && <CodexUsage key={provider.credential_mode} mode={provider.credential_mode} />}
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={`Check status for ${name}`} title="Check status"
+          disabled={update.isPending} onClick={() => update.mutate('check')}>
+          <RefreshCw aria-hidden="true" />
+        </Button>
+        <AccountProfileDialog provider={provider} name={name} target={switchTarget} pending={switching} checking={checking}
+          error={update.variables !== 'check' ? update.error : null}
+          onOpenChange={(open) => {
+            if (update.isPending) return
+            update.reset()
+            setSwitchTarget(open ? (provider.credential_mode === 'shared' ? 'dedicated' : 'shared') : null)
+          }}
+          onSwitch={(mode) => update.mutate(mode)} />
+      </div>
+      {update.isError && update.variables === 'check' && <div className="col-span-full"><CommandError error={update.error} /></div>}
+    </li>
+  )
+}
+
+export function EditorialProviders({ selectedRuntime }: { selectedRuntime: string }) {
+  const query = useQuery(editorialProvidersQuery)
+  const accounts = useQuery(accountQuery)
+  return (
+    <section className="settings-section" aria-labelledby="settings-editorial-accounts">
+      <header>
+        <h2 id="settings-editorial-accounts">Editorial accounts</h2>
+      </header>
+      {query.isPending && <p role="status" className="text-sm text-muted-foreground">Checking editorial accounts…</p>}
+      <QueryError query={query} what="editorial accounts" />
+      {query.data?.providers.length === 0 && <p className="text-sm text-muted-foreground">No editorial providers are configured.</p>}
+      {query.data && query.data.providers.length > 0 && <ul className="settings-rows">
+        {query.data.providers.map(provider => <ProviderRow key={provider.provider} provider={provider}
+          selectedRuntime={selectedRuntime} editorialEnabled={accounts.data?.editorial_enabled}
+          accountState={accounts.data?.providers?.find(account => account.provider === provider.provider)?.state} />)}
+      </ul>}
+    </section>
+  )
+}

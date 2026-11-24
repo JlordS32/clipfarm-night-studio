@@ -1,0 +1,48 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { QueryError } from '../../shared/feedback'
+import { dateLabel } from '../../shared/presentation'
+import { codexUsageQuery, type CredentialMode, type UsageWindow } from './editorial-api'
+
+const minutesPerHour = 60
+const minutesPerDay = 24 * minutesPerHour
+const fullPercent = 100
+
+function windowLabel(window: UsageWindow) {
+  const minutes = window.window_minutes
+  if (minutes === null) return window.window === 'primary' ? 'Primary limit' : 'Secondary limit'
+  if (minutes % minutesPerDay === 0) return `${minutes / minutesPerDay}-day limit`
+  if (minutes % minutesPerHour === 0) return `${minutes / minutesPerHour}-hour limit`
+  return `${minutes}-minute limit`
+}
+
+export function CodexUsage({ mode }: { mode: CredentialMode }) {
+  const [open, setOpen] = useState(false)
+  const query = useQuery({ ...codexUsageQuery(mode), enabled: open })
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild><Button type="button" variant="ghost" size="sm">Usage</Button></DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Codex usage</DialogTitle>
+          <DialogDescription>{mode === 'dedicated' ? 'Separate ClipFarm account' : 'Shared terminal account'}</DialogDescription>
+        </DialogHeader>
+        {query.isPending && <p role="status" className="text-sm text-muted-foreground">Reading subscription limits…</p>}
+        <QueryError query={query} what="Codex usage" />
+        {query.data && (!query.data.windows?.length ? <p className="text-sm text-muted-foreground">Codex did not report usage limits for this login.</p>
+          : <ul className="grid gap-4">{query.data.windows.map(window => {
+            const label = windowLabel(window)
+            return <li key={window.window} className="grid gap-2">
+              <div className="flex items-baseline justify-between gap-4 text-sm">
+                <span>{label}</span><span className="tabular-nums">{Math.round(window.used_percent)}% used</span>
+              </div>
+              <progress className="h-2 w-full accent-primary" aria-label={label} value={window.used_percent} max={fullPercent} />
+              {window.resets_at && <p className="text-xs text-muted-foreground">Resets {dateLabel(window.resets_at)}</p>}
+            </li>
+          })}</ul>)}
+      </DialogContent>
+    </Dialog>
+  )
+}

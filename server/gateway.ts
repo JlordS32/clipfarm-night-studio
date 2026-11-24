@@ -6,7 +6,11 @@ export const backendOrigin = `http://${localHost}:8000`
 const minimumTokenLength = 32
 const identifier = '[a-zA-Z0-9_-]+'
 const route = (path: string) => new RegExp(`^${path}$`)
+const editorialProvidersPath = '/v1/editorial/providers'
+const codexUsagePath = `${editorialProvidersPath}/codex/usage`
 const reads = [
+  route(editorialProvidersPath),
+  route(codexUsagePath),
   route('/v1/(?:clips|jobs|events|events/stream|scans|watches|streamers|settings|processes|storage|quality|analytics/overview|layouts|agent/status|live/status)'),
   route(`/v1/(?:clips|jobs|scans|streamers|layouts)/${identifier}`),
   route(`/v1/clips/${identifier}/edits`),
@@ -14,6 +18,7 @@ const reads = [
   route('/health/(?:live|ready)'),
 ]
 const commands = [
+  route(`${editorialProvidersPath}/(?:codex|claude)/(?:check|profile)`),
   route('/v1/(?:imports|scans|watches|settings|layouts|layouts/preview|operations/resume-account)'),
   route(`/v1/layouts/${identifier}`),
   route('/v1/streamers/merge'),
@@ -33,6 +38,7 @@ const returnedHeaders = ['content-type', 'content-length', 'content-range', 'acc
 // Idle socket limit; the change stream stays inside it with a heartbeat about every 15 seconds.
 const upstreamTimeoutMs = 30_000
 const channelLookupTimeoutMs = 105_000
+const providerLookupTimeoutMs = 40_000
 const channelLookupPath = route(`/v1/streamers/${identifier}/channels`)
 
 export function gateway({
@@ -88,7 +94,8 @@ export function gateway({
     const upstreamRequest = connect(new URL(rawPath, upstream), {
       method: request.method,
       headers,
-      timeout: channelLookupPath.test(path) ? channelLookupTimeoutMs : upstreamTimeoutMs,
+      timeout: channelLookupPath.test(path) ? channelLookupTimeoutMs
+        : path === editorialProvidersPath || path === codexUsagePath ? providerLookupTimeoutMs : upstreamTimeoutMs,
     }, (upstreamResponse) => {
       for (const name of returnedHeaders) {
         const value = upstreamResponse.headers[name]

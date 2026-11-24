@@ -17,7 +17,7 @@ export const operationalFields = z.object({
   max_running_media: slots,
 })
 const settings = z.object({
-  operational: operationalFields,
+  operational: operationalFields.extend({ editorial_runtime: z.string().optional() }),
   environment: z.object({
     database: z.string(),
     api_token_configured: z.boolean(),

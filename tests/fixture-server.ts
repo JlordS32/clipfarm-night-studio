@@ -39,6 +39,8 @@ const scan = {
 }
 let picked = false
 let accountState = 'waiting_quota'
+let claudeSignedIn = false
+const credentialModes = { codex: 'dedicated', claude: 'shared' }
 const editRequests: { id: number; base_revision_id: number; changes: Record<string, unknown>; created_at: string; revision: number; state: string; attempts: number; published_revision_id: number | null }[] = []
 const streamHeartbeatMs = 10_000
 const streamLifetimeMs = 50_000
@@ -65,6 +67,7 @@ const streamerChannels = [{
 let extraWatch: typeof watch | undefined
 let operational = {
   default_clip_layout: 'auto',
+  editorial_runtime: 'codex-tool-free-v1',
   editorial_enabled: true, default_model: 'gpt-5.6-sol', manual_max_clips: 20, max_running_scans: 1,
   max_running_prepare: 1, max_running_render: 1, max_running_media: 2,
 }
@@ -72,6 +75,18 @@ const environment = {
   database: '127.0.0.1:5432/clipfarm', api_token_configured: true, twitch_credentials_configured: false,
   storage_limit_bytes: 5368709120, upload_limit_bytes: 134217728, editorial_runtime: 'codex-tool-free-v1',
   detector_id: 'heuristic-v1', ranker_id: 'source-relative-v1',
+}
+
+function editorialProvider(provider: 'codex' | 'claude') {
+  const isCodex = provider === 'codex'
+  const version = isCodex ? '0.154.0' : '2.1.331'
+  return {
+    provider, credential_mode: credentialModes[provider], cli_version: version,
+    pinned_cli_version: version, version_matches: true, signed_in: isCodex || claudeSignedIn,
+    plan_type: isCodex ? 'chatgpt' : claudeSignedIn ? 'pro' : null, checked_at: timestamp,
+    error_code: null, runtimes: isCodex ? [operational.editorial_runtime] : [],
+    admission: isCodex ? { state: accountState } : null,
+  }
 }
 
 function json(response: ServerResponse, body: unknown, status = 200) {
@@ -162,6 +177,11 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
     ])
     case '/v1/jobs/sample-run': return json(response, run)
     case '/v1/agent/status': return json(response, { state: accountState, reason: accountState === 'ready' ? null : 'usage_limit', active_invocations: 0, editorial_enabled: true })
+    case '/v1/editorial/providers': return json(response, { providers: [editorialProvider('codex'), editorialProvider('claude')] })
+    case '/v1/editorial/providers/codex/usage': return json(response, { credential_mode: credentialModes.codex, windows: [
+      { window: 'primary', used_percent: 17, window_minutes: 300, resets_at: timestamp },
+      { window: 'secondary', used_percent: 24, window_minutes: 10080, resets_at: null },
+    ] })
     case '/v1/events': return json(response, [
       { id: 3, run_id: null, kind: 'scan_finished', created_at: timestamp, data: { scan_id: 'recording-one', name: scan.name ?? scan.creator, state: 'partial', moments: 2 } },
       { id: 2, run_id: runId, kind: 'claimed', created_at: timestamp, data: { stage: 'prepare' } },
@@ -308,6 +328,14 @@ async function writes(path: string, request: IncomingMessage, response: ServerRe
       if (typeof input.manual_max_clips === 'number' && input.manual_max_clips > 200) return json(response, {}, 422)
       operational = { ...operational, ...input }
       return json(response, { operational, environment })
+    case '/v1/editorial/providers/codex/check': return json(response, editorialProvider('codex'))
+    case '/v1/editorial/providers/claude/check':
+      claudeSignedIn = true
+      return json(response, editorialProvider('claude'))
+    case '/v1/editorial/providers/claude/profile':
+      if (input.credential_mode !== 'shared' && input.credential_mode !== 'dedicated') return json(response, {}, 422)
+      credentialModes.claude = input.credential_mode
+      return json(response, editorialProvider('claude'))
     case '/v1/scans':
       if (!request.headers['idempotency-key']) return json(response, {}, 422)
       createdScan = true

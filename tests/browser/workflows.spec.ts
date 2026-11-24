@@ -323,6 +323,52 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   expect(crossOrigin.status()).toBe(403)
 })
 
+test('owner sees and checks editorial accounts in Settings', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 390, height: 844 } })
+  try {
+    const page = await context.newPage()
+    await page.goto('/settings/general')
+    const accounts = page.getByRole('region', { name: 'Editorial accounts' })
+    const codex = accounts.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Codex', exact: true }) })
+    const claude = accounts.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Claude Code', exact: true }) })
+    await expect(codex).toContainText('Separate ClipFarm account')
+    await expect(codex).toContainText('Default editor')
+    await expect(codex.getByRole('status')).toContainText('Signed in to ChatGPT')
+    await expect(claude).toContainText('Shared terminal account')
+    await expect(claude).toContainText('Editing unavailable')
+    await expect(claude.getByRole('status')).toContainText('Signed out')
+    await claude.getByText('Sign-in instructions', { exact: true }).click()
+    await expect(claude.getByText('clipfarm editorial-auth claude login --profile shared')).toBeVisible()
+    const checked = page.waitForResponse(response => response.request().method() === 'POST'
+      && new URL(response.url()).pathname === '/v1/editorial/providers/claude/check')
+    await claude.getByRole('button', { name: 'Check status for Claude Code' }).click()
+    expect((await checked).ok()).toBe(true)
+    await expect(claude.getByRole('status')).toContainText('Signed in to Claude Pro')
+    await expect(claude).toContainText('Editing unavailable')
+    await expect(codex.getByRole('status')).toContainText('Signed in to ChatGPT')
+    await claude.getByRole('button', { name: 'Switch account for Claude Code' }).click()
+    const switchDialog = page.getByRole('dialog', { name: 'Switch Claude Code account' })
+    await expect(switchDialog).toContainText('clipfarm editorial-auth claude login --profile dedicated')
+    await switchDialog.getByRole('button', { name: 'Use separate account' }).click()
+    await expect(switchDialog).not.toBeVisible()
+    await expect(claude).toContainText('Separate ClipFarm account')
+    await claude.getByRole('button', { name: 'Switch account for Claude Code' }).click()
+    await switchDialog.getByRole('button', { name: 'Use terminal account' }).click()
+    await expect(claude).toContainText('Shared terminal account')
+    await codex.getByRole('button', { name: 'Usage' }).click()
+    const usage = page.getByRole('dialog', { name: 'Codex usage' })
+    await expect(usage.getByRole('progressbar', { name: '5-hour limit' })).toHaveAttribute('value', '17')
+    await expect(usage.getByRole('progressbar', { name: '7-day limit' })).toHaveAttribute('value', '24')
+    await page.keyboard.press('Escape')
+    await expect(usage).not.toBeVisible()
+    expect(await accounts.locator('img').evaluateAll(images => images.every(image =>
+      image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0))).toBe(true)
+    expect(await accounts.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  } finally {
+    await context.close()
+  }
+})
+
 test('owner edits streamer channels and changes the icon shown in the list', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 390, height: 844 } })
   try {

@@ -36,6 +36,7 @@ const runDetail = run.extend({
 })
 const account = z.object({
   state: z.string(), reason: maybeText, reset_at: maybeText, active_invocations: z.number(), editorial_enabled: z.boolean(),
+  providers: z.array(z.object({ provider: id, state: z.string() })).optional(),
 })
 const jobUrl = (runId: string) => `${jobsPath}/${encodeURIComponent(runId)}`
 

@@ -8,6 +8,7 @@ import { layoutFallbackHint } from '../../shared/clip-layout'
 import { useLayoutOptions } from '../layouts'
 import { useToast } from '../../shared/use-toast'
 import { operationalFields, saveSettings, settingsQuery, type OperationalSettings, type Settings } from './api'
+import { EditorialProviders } from './editorial-providers'
 import { modelOptions } from './models'
 import { Select } from '../../shared/select'
 import { Button } from '@/components/ui/button'
@@ -25,7 +26,7 @@ const maximumSlots = 64
 // machine they run on.
 const pageNames = { general: 'General', clips: 'Clips', system: 'System' } as const
 const pageDescriptions = {
-  general: 'The editorial model and how recordings are scanned.',
+  general: 'Editorial accounts, models and recording scans.',
   clips: 'How clips are laid out and how many are made at once.',
   system: 'Storage and the backend this workspace runs on.',
 } as const
@@ -48,9 +49,9 @@ function isPage(path: string | undefined): path is PageId {
 // Numeric limits, grouped by section. Adding a limit is one entry here plus its field in the API schema.
 const scanLimits: Limit[] = [
   { name: 'manual_max_clips', label: 'Moments kept per recording', unit: 'moments', max: 200,
-    hint: 'The strongest moments are kept, so this is also the most clips one recording can produce.' },
+    hint: 'Caps how many clips a recording can produce.' },
   { name: 'max_running_scans', label: 'Recordings scanned at once', unit: 'scans', max: 8,
-    hint: 'Scans beyond this wait and start when one finishes.' },
+    hint: 'Extra scans wait in the queue.' },
 ]
 const productionLimits: Limit[] = [
   { name: 'max_running_prepare', label: 'Preparing at once', unit: 'jobs', max: maximumSlots,
@@ -61,9 +62,9 @@ const productionLimits: Limit[] = [
     hint: 'Combined cap for preparing and rendering together.' },
 ]
 
-function SettingsSection({ id, title, description, children }: { id: string; title: string; description: string; children: ReactNode }) {
+function SettingsSection({ id, title, description, children }: { id: string; title: string; description?: string; children: ReactNode }) {
   return <section className="settings-section" aria-labelledby={`settings-${id}`}>
-    <header><h2 id={`settings-${id}`}>{title}</h2><p>{description}</p></header>
+    <header><h2 id={`settings-${id}`}>{title}</h2>{description && <p>{description}</p>}</header>
     <div className="settings-rows">{children}</div>
   </section>
 }
@@ -90,10 +91,10 @@ function SaveStamp({ state }: { state?: SaveState }) {
 }
 
 // One setting: its name and hint on the left, its control and save state on the right.
-function SettingRow({ label, hint, state, wide = false, children }: {
-  label: ReactNode; hint: string; state?: SaveState; wide?: boolean; children: ReactNode
+function SettingRow({ label, hint, state, wide = false, compact = false, children }: {
+  label: ReactNode; hint: string; state?: SaveState; wide?: boolean; compact?: boolean; children: ReactNode
 }) {
-  return <div className="settings-row">
+  return <div className={compact ? 'settings-row settings-row-compact' : 'settings-row'}>
     <div>{label}<p>{hint}</p></div>
     <div className={wide ? 'settings-control wide' : 'settings-control'}><SaveStamp state={state} />{children}</div>
   </div>
@@ -131,14 +132,15 @@ export function SettingsPage() {
     <section className="settings-page">
       <div>
         <h1 className="text-3xl font-medium">Settings</h1>
-        <p className="mt-1 text-muted-foreground">{pageDescriptions[path]} Changes save as you make them.</p>
+        <p className="mt-1 text-muted-foreground">{pageDescriptions[path]}</p>
       </div>
       {query.isPending && <p role="status" className="text-muted-foreground">Loading settings…</p>}
       <QueryError query={query} what="settings" />
       <div className="settings-layout">
         <SettingsNavigation />
         {query.data && <div className="settings-content">
-          <SettingsForm current={query.data.operational} page={path} />
+          <SettingsForm current={query.data.operational} page={path}
+            selectedRuntime={query.data.operational.editorial_runtime ?? query.data.environment.editorial_runtime} />
           {path === 'system' && <>
             <SettingsSection id="storage" title="Storage" description="Space used by rendered clips and their sources. Delete clips, clip jobs or recordings to free it.">
               <div className="px-5 py-4"><StorageMeter /></div>
@@ -158,7 +160,7 @@ const fieldNames: Record<FieldName, string> = {
   max_running_render: 'Rendering at once', max_running_media: 'Media jobs in total',
 }
 
-function SettingsForm({ current, page }: { current: OperationalSettings; page: PageId }) {
+function SettingsForm({ current, page, selectedRuntime }: { current: OperationalSettings; page: PageId; selectedRuntime: string }) {
   const layoutOptions = useLayoutOptions()
   const customCount = layoutOptions.filter((option) => option.value.startsWith('custom:')).length
   const cache = useQueryClient()
@@ -224,21 +226,23 @@ function SettingsForm({ current, page }: { current: OperationalSettings; page: P
 
   return (
     <form className="settings-form" onSubmit={(event) => event.preventDefault()}>
-      {page === 'general' && <SettingsSection id="editorial" title="Editorial" description="The model that reviews picked moments and decides the cut and captions.">
-        <SettingRow label={<label htmlFor="editorial_enabled">Use the editorial model</label>} state={states.editorial_enabled}
-          hint="When off, picked moments stop before the editor and no model calls are made.">
+      {page === 'general' && <SettingsSection id="editorial" title="Editorial">
+        <SettingRow compact label={<label htmlFor="editorial_enabled">Use the editorial model</label>} state={states.editorial_enabled}
+          hint="Pause model calls for picked moments when off.">
           <Switch id="editorial_enabled" name="editorial_enabled"
             checked={current.editorial_enabled} disabled={states.editorial_enabled === 'saving'}
             onCheckedChange={(checked) => flush('editorial_enabled', checked)} />
         </SettingRow>
         <SettingRow wide label={<span className="settings-label">Default model</span>} state={states.default_model}
-          hint="Preselected when you find moments. It must be available on your ChatGPT plan.">
+          hint="Preselected for new scans.">
           <Select name="default_model" aria-label="Default model" value={current.default_model} disabled={states.default_model === 'saving'}
             options={modelOptions(current.default_model)} onChange={(value) => flush('default_model', value)} className="mt-0" />
         </SettingRow>
       </SettingsSection>}
 
-      {page === 'general' && <SettingsSection id="find-moments" title="Find moments" description="How much of each recording is kept, and how many recordings are scanned in parallel.">
+      {page === 'general' && <EditorialProviders selectedRuntime={selectedRuntime} />}
+
+      {page === 'general' && <SettingsSection id="find-moments" title="Find moments">
         {scanLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={drafts[limit.name] ?? current[limit.name]}
           state={states[limit.name]} schedule={schedule} flush={flush} />)}
       </SettingsSection>}
