@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { Skeleton } from '../../shared/skeleton'
 import { Link, useSearchParams } from 'react-router'
 import { ArrowUpRight } from 'lucide-react'
 import { apiErrorMessage } from '../../shared/api'
@@ -107,10 +108,10 @@ export function JobsPage() {
           {groups.map(group => <TabsTrigger key={group.id} value={group.id}>{group.label}{query.data && <span className="ml-1.5 text-muted-foreground tabular-nums">{counts[group.id]}</span>}</TabsTrigger>)}
         </TabsList>
       </Tabs>
-      {query.isPending && <p role="status" className="text-muted-foreground">Loading clip jobs…</p>}
+      {(query.isPending || query.isFetchingNextPage) && <p role="status" className="sr-only">Loading clip jobs…</p>}
       <QueryError query={query} what="clip jobs" />
-      {query.isSuccess && visible.length === 0 && <p className="rounded-lg border border-dashed border-line p-5 text-muted-foreground">{selected.empty}</p>}
-      {visible.length > 0 && <div className="min-w-0 rounded-lg border border-line bg-panel">
+      {query.isSuccess && !query.isFetchingNextPage && visible.length === 0 && <p className="rounded-lg border border-dashed border-line p-5 text-muted-foreground">{selected.empty}</p>}
+      {(visible.length > 0 || query.isPending || query.isFetchingNextPage) && <div className="min-w-0 rounded-lg border border-line bg-panel" aria-busy={query.isPending || query.isFetchingNextPage}>
         <Table>
           <TableHeader><TableRow>
             <TableHead className="px-3">Source</TableHead><TableHead>Status</TableHead><TableHead className="hidden sm:table-cell">Created</TableHead><TableHead className="text-right">Actions</TableHead>
@@ -118,7 +119,15 @@ export function JobsPage() {
           <TableBody>{visible.map(run => {
             const scanId = run.source_metadata.origin?.scan_id
             return <JobRow key={run.id} run={run} scan={scanId ? recordings.get(scanId) : undefined} />
-          })}</TableBody>
+          })}
+            {(query.isPending || query.isFetchingNextPage) && Array.from({ length: query.isPending ? 5 : 2 }, (_, index) =>
+              <TableRow key={index} aria-hidden="true">
+                <TableCell className="px-3"><Skeleton className="my-2 h-4 w-3/4" /></TableCell>
+                <TableCell><Skeleton className="h-3 w-14" /></TableCell>
+                <TableCell className="hidden sm:table-cell"><Skeleton className="h-3 w-20" /></TableCell>
+                <TableCell><Skeleton className="ml-auto h-7 w-12" /></TableCell>
+              </TableRow>)}
+          </TableBody>
         </Table>
       </div>}
       {query.hasNextPage && <Button variant="outline" className="justify-self-start" type="button" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>

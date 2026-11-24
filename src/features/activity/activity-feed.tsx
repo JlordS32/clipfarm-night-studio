@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { Loading, SkeletonRows } from '../../shared/skeleton'
 import { Link } from 'react-router'
 import { QueryError } from '../../shared/feedback'
 import { dateLabel } from '../../shared/presentation'
@@ -18,7 +19,7 @@ export function ActivityFeed() {
         <h2 id="activity-heading" className="font-medium">Activity</h2>
         <Link className="text-sm text-muted-foreground hover:text-ink" to="/activity">View all activity →</Link>
       </div>
-      {query.isPending && <p role="status" className="mt-2 text-sm text-muted-foreground">Loading activity…</p>}
+      {query.isPending && <Loading label="Loading activity…"><SkeletonRows count={3} className="rounded-lg border border-line bg-panel" /></Loading>}
       <QueryError query={query} what="recent activity" />
       {query.isSuccess && events.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Nothing has happened yet.</p>}
       {events.length > 0 && <ol className="mt-3 border-l border-line pl-3">

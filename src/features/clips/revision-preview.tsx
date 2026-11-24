@@ -1,4 +1,5 @@
 import { useState, type Ref } from 'react'
+import { Skeleton } from '../../shared/skeleton'
 import type { MediaPlayerInstance } from '@vidstack/react'
 import { ChevronDown } from 'lucide-react'
 import { label, sentence } from '../../shared/presentation'
@@ -53,16 +54,20 @@ export function ClipVideo({ id, title = 'Opened clip render', onReady, playerRef
 }) {
   const [format, setFormat] = useState<'video' | 'image' | 'unavailable'>('video')
   const [attempt, setAttempt] = useState(0)
+  const [mediaReady, setMediaReady] = useState(false)
   return (
-    <figure className="clip-video">
+    <figure className="clip-video relative">
       {format === 'video' && <VideoPlayer key={attempt} className="clip-video-player" playerRef={playerRef} aspectRatio="9/16" source={{ file: artifactUrl(id) }}
-        title={title} onReady={() => onReady?.(true)} onFailed={() => { setFormat('image'); onReady?.(false) }} />}
+        title={title} onReady={() => { setMediaReady(true); onReady?.(true) }}
+        onFailed={() => { setMediaReady(false); setFormat('image'); onReady?.(false) }} />}
       {format === 'image' && <img className="clip-video-still" src={artifactUrl(id)} alt="Opened still frame"
-        onError={() => setFormat('unavailable')} />}
+        onLoad={() => setMediaReady(true)} onError={() => setFormat('unavailable')} />}
+      {format !== 'unavailable' && !mediaReady && <Skeleton className="clip-video-player pointer-events-none absolute z-10 aspect-[9/16] max-h-full" />}
       {format === 'unavailable' && <figcaption className="mt-3 text-center text-sm" role="alert">
         <p>The render could not be played. It may no longer be in storage.</p>
         <Button className="mt-2" variant="outline" size="sm" type="button" onClick={() => {
           setFormat('video')
+          setMediaReady(false)
           setAttempt((value) => value + 1)
         }}>Retry playback</Button>
       </figcaption>}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Skeleton } from '../../shared/skeleton'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { artifactUrl, clipCardRevision, type Clip } from './api'
@@ -74,17 +75,21 @@ export function ClipPosters({ clips }: { clips: Clip[] }) {
 function Thumbnail({ media, duration, pending, bare = false }: { media?: string | null; duration?: number; pending: boolean; bare?: boolean }) {
   const [kind, setKind] = useState<'video' | 'image' | 'unavailable'>('video')
   const [decoded, setDecoded] = useState(false)
+  const [metadataReady, setMetadataReady] = useState(false)
   const [seconds, setSeconds] = useState<number>()
   const secondsFromMetadata = duration === undefined ? undefined : duration / 1_000
   const url = media ? artifactUrl(media) : undefined
   const clipSeconds = seconds ?? secondsFromMetadata
   const frameClass = 'absolute inset-0 size-full object-contain'
   const badge = 'absolute right-2 bottom-2 inline-flex items-center gap-1 rounded border border-white/15 bg-black/80 px-1.5 py-0.5 font-mono text-[0.6875rem] text-white'
+  const loading = url ? (kind === 'video' && !metadataReady) || (kind === 'image' && !decoded) : pending
   return (
     <>
+      {loading && <div className="pointer-events-none absolute inset-0 z-10"><Skeleton className="size-full" /></div>}
       {url && kind === 'video' && (
         <video className={frameClass} src={url + previewStart} preload="metadata" muted playsInline aria-hidden="true"
           onLoadedMetadata={(event) => {
+            setMetadataReady(true)
             const length = event.currentTarget.duration
             if (Number.isFinite(length) && length > 0) setSeconds(length)
           }}
@@ -94,7 +99,7 @@ function Thumbnail({ media, duration, pending, bare = false }: { media?: string 
       {(!url && !pending || kind === 'unavailable') && (
         <div className="absolute inset-0 grid place-items-center text-xs text-muted-foreground">{bare ? '-' : 'Preview unavailable'}</div>
       )}
-      {!bare && url && kind === 'video' && <span className={badge}><span aria-hidden="true">▶</span>{clipSeconds !== undefined ? durationLabel(clipSeconds) : 'Video'}</span>}
+      {!bare && url && kind === 'video' && metadataReady && <span className={badge}><span aria-hidden="true">▶</span>{clipSeconds !== undefined ? durationLabel(clipSeconds) : 'Video'}</span>}
       {!bare && kind === 'image' && decoded && <span className={badge}>
         <span aria-hidden="true" className="relative inline-block h-2.5 w-3 overflow-hidden rounded-[2px] border border-current after:absolute after:bottom-[-4px] after:left-[2px] after:size-2 after:rotate-45 after:border after:border-current" />Still
       </span>}

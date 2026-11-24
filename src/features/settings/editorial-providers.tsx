@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Loading, SkeletonRows } from '../../shared/skeleton'
 import { RefreshCw } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
@@ -122,7 +123,7 @@ export function EditorialProviders({ selectedRuntime }: { selectedRuntime: strin
       <header>
         <h2 id="settings-editorial-accounts">Editorial accounts</h2>
       </header>
-      {query.isPending && <p role="status" className="text-sm text-muted-foreground">Checking editorial accounts…</p>}
+      {query.isPending && <Loading label="Checking editorial accounts…"><SkeletonRows count={2} className="settings-rows" /></Loading>}
       <QueryError query={query} what="editorial accounts" />
       {query.data?.providers.length === 0 && <p className="text-sm text-muted-foreground">No editorial providers are configured.</p>}
       {query.data && query.data.providers.length > 0 && <ul className="settings-rows">

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ClipReviewSkeleton } from './clip-skeletons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { MediaPlayerInstance } from '@vidstack/react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
@@ -68,7 +69,7 @@ type ClipReviewProps = { runId: string; onDeleted?: (runId: string) => void; onD
 export function ClipReview({ runId, onDeleted, onDecided }: ClipReviewProps) {
   const query = useQuery(clipQuery(runId))
   return <>
-    {query.isPending && <p role="status" className="text-muted-foreground">Loading revision…</p>}
+    {query.isPending && <ClipReviewSkeleton />}
     <QueryError query={query} what="this clip" />
     {query.data && <ClipInspector clip={query.data} runId={runId} onDeleted={onDeleted} onDecided={onDecided}
       refresh={async () => (await query.refetch({ throwOnError: true })).data} />}

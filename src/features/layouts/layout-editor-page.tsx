@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { Loading, SkeletonRows } from '../../shared/skeleton'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { CommandError, QueryError } from '../../shared/feedback'
@@ -63,7 +64,7 @@ export function LayoutEditorPage() {
   if (layoutId && !saved.data) {
     return <section className="grid gap-4">
       <Link className="text-sm text-muted-foreground hover:text-ink" to="/layouts">← Layouts</Link>
-      {saved.isPending && <p role="status" className="text-muted-foreground">Loading layout…</p>}
+      {saved.isPending && <Loading label="Loading layout…"><SkeletonRows count={4} className="rounded-lg border border-line bg-panel" /></Loading>}
       <QueryError query={saved} what="this layout" />
     </section>
   }

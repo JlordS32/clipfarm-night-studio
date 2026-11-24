@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
+import { Loading, SkeletonRows } from '../../shared/skeleton'
 import { Link, useSearchParams } from 'react-router'
 import { ChevronDown } from 'lucide-react'
 import { QueryError } from '../../shared/feedback'
@@ -148,7 +149,7 @@ export function ActivityPage() {
           {only.size > 0 && <Button size="sm" variant="ghost" type="button" onClick={() => update('only', '')}>Show all</Button>}
         </div>
       </div>
-      {query.isPending && <p role="status" className="text-muted-foreground">Loading activity…</p>}
+      {query.isPending && <Loading label="Loading activity…"><SkeletonRows count={5} className="rounded-lg border border-line bg-panel" /></Loading>}
       <QueryError query={query} what="the activity history" />
       {query.isSuccess && visible.length === 0 && <p className="rounded-lg border border-dashed border-line p-5 text-muted-foreground">No matching events in the loaded history.</p>}
       {view === 'grouped' && groups.length > 0 && <div className="grid gap-3" aria-label="Activity by recording">
@@ -157,6 +158,7 @@ export function ActivityPage() {
       {view === 'timeline' && visible.length > 0 && <ol className="divide-y divide-line rounded-lg border border-line bg-panel px-5 py-1" aria-label="Activity history">
         {visible.map(event => <EventRow key={event.id} event={event} />)}
       </ol>}
+      {query.isFetchingNextPage && <Loading label="Loading more activity…"><SkeletonRows count={2} className="rounded-lg border border-line bg-panel" /></Loading>}
       {query.hasNextPage && <Button variant="outline" className="justify-self-start" type="button" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>
         {query.isFetchingNextPage ? 'Loading…' : 'Load older events'}
       </Button>}

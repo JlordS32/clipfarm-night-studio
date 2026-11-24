@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { Loading, Skeleton } from '../../shared/skeleton'
 import { Link } from 'react-router'
 import { QueryError } from '../../shared/feedback'
 import { dateLabel } from '../../shared/presentation'
@@ -32,7 +33,14 @@ export function LayoutsPage() {
         </div>
         <Button asChild><Link to="/layouts/new">New layout</Link></Button>
       </div>
-      {query.isPending && <p role="status" className="text-muted-foreground">Loading layouts…</p>}
+      {query.isPending && <Loading label="Loading layouts…">
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2].map(index => <li key={index} className="layout-card">
+            <div className="shrink-0" style={{ height: thumbnailHeight }}><Skeleton className="h-full aspect-[9/16]" /></div>
+            <div className="grid flex-1 gap-2"><Skeleton className="h-4 w-3/4" /><Skeleton className="h-3 w-1/2" /></div>
+          </li>)}
+        </ul>
+      </Loading>}
       <QueryError query={query} what="layouts" />
       {query.isSuccess && layouts.length === 0 && <p className="rounded-lg border border-dashed border-line p-5 text-muted-foreground">
         No custom layouts yet. Start from one of the built-in arrangements and move things where you want them.

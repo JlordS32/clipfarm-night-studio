@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { Loading, Skeleton, SkeletonRows } from '../../shared/skeleton'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useParams, useNavigate } from 'react-router'
@@ -194,7 +195,16 @@ function RecordingDetail({ scanId }: { scanId: string }) {
   return (
     <section className="grid gap-5">
       <Link className="text-sm text-muted-foreground hover:text-ink" to={{ pathname: '/recordings', search }}>{search ? '← Back to recordings' : '← All recordings'}</Link>
-      {query.isPending && <p role="status" className="text-muted-foreground">Loading recording…</p>}
+      {query.isPending && <Loading label="Loading recording…">
+        <div className="grid gap-5">
+          <div className="grid gap-3"><Skeleton className="h-8 w-1/2" /><Skeleton className="h-4 w-2/5" /></div>
+          <Skeleton className="h-14 w-2/3" />
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(24rem,2fr)] lg:items-start">
+            <div className="grid gap-4"><Skeleton className="aspect-video" /><Skeleton className="h-16" /></div>
+            <SkeletonRows count={5} className="panel" />
+          </div>
+        </div>
+      </Loading>}
       <QueryError query={query} what="this recording" />
       {scan && <>
         <header className="grid gap-4">

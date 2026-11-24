@@ -7,11 +7,32 @@ let ownerSession: BrowserContextOptions['storageState']
 test('owner finds moments in a recording, picks them and reviews the resulting clip', async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   expect((await request.get('/v1/clips')).status()).toBe(401)
+  const galleryPath = '**/v1/clips/gallery**'
+  const { promise: waitForGallery, resolve: releaseGallery } = Promise.withResolvers<void>()
+  await page.route(galleryPath, async route => {
+    await waitForGallery
+    await route.continue()
+  })
   await page.goto('/gallery?sort=oldest&group=streamer')
   await expect(page.getByRole('heading', { name: 'ClipFarm Night Studio' })).toBeVisible()
   await page.getByLabel('Sign-in code').fill('clipfarmTestCode0123456789abcdef')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page).toHaveURL(/\/gallery\?sort=oldest&group=streamer$/)
+  try {
+    const loading = page.getByRole('status').filter({ hasText: 'Loading clips…' })
+    await expect(loading.locator('.clip-frame')).toHaveCount(6)
+    await expect(loading.getByRole('link')).toHaveCount(0)
+    const poster = loading.locator('.clip-frame .skeleton').first()
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect.poll(() => poster.evaluate(element => getComputedStyle(element, '::after').animationName)).toBe('skeleton-shimmer')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect.poll(() => poster.evaluate(element => getComputedStyle(element, '::after').animationName)).toBe('none')
+    await page.emulateMedia({ reducedMotion: null })
+  } finally {
+    releaseGallery()
+  }
+  await expect(page.getByRole('list', { name: /^Clips for / }).getByRole('link')).toHaveCount(2)
+  await page.unroute(galleryPath)
 
   const navigation = page.getByRole('navigation', { name: 'Workspace' })
   await navigation.getByRole('link', { name: 'Find moments' }).click()

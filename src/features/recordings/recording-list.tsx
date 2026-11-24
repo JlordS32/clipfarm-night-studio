@@ -1,11 +1,12 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { Loading, SkeletonRows } from '../../shared/skeleton'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
 import { QueryError } from '../../shared/feedback'
 import { dateLabel, label } from '../../shared/presentation'
 import { recentScansQuery, recordingLibraryPages, recordingLibraryQuery, type ScanSummary } from './api'
 import { recordingTitle, scanStatusLabel } from './presentation'
-import { RecordingLibrary } from './recording-library'
+import { RecordingLibrary, RecordingLibrarySkeleton } from './recording-library'
 import { streamersQuery } from '../streamers'
 import { Button } from '@/components/ui/button'
 import { readLibraryFilters } from './library-criteria'
@@ -37,10 +38,10 @@ export function RecentRecordings() {
         <h2 id="recent-recordings" className="font-medium">Recent recordings</h2>
         <Link className="text-sm text-muted-foreground hover:text-ink" to="/recordings">View all recordings →</Link>
       </div>
-      {query.isPending && <p role="status" className="text-muted-foreground">Loading recordings…</p>}
+      {query.isPending && <Loading label="Loading recordings…"><SkeletonRows className="border-y border-line" /></Loading>}
       <QueryError query={query} what="recent recordings" />
       {query.isSuccess && query.data.length === 0 && <p className="text-muted-foreground">No recordings yet. Paste a link above to start.</p>}
-      {query.isSuccess && query.data.length > 0 && <RecordingRows scans={query.data} />}
+      {query.data && query.data.length > 0 && <RecordingRows scans={query.data} />}
     </section>
   )
 }
@@ -85,7 +86,7 @@ export function RecordingsListPage() {
           <Button variant="ghost" size="sm" onClick={() => update({ q: '', profile_id: '', unassigned: '', state: '', provider: '', sort: '' })}>Reset filters</Button>
         </div>
       </div>}
-      {library.isPending && <p role="status" className="text-muted-foreground">Loading recordings…</p>}
+      {library.isPending && <RecordingLibrarySkeleton />}
       <QueryError query={library} what="recordings" />
       {library.isSuccess && scans.length === 0 && <div className="recording-library-empty">
         <p>{filtered && !needsBackendRestart ? 'No recordings match these filters.' : 'No recordings have been scanned yet.'}</p>
@@ -93,6 +94,7 @@ export function RecordingsListPage() {
       </div>}
       {scans.length > 0 && <>
         <RecordingLibrary scans={scans} profiles={new Map(profiles.data?.map(profile => [profile.id, profile]))} search={search} />
+        {library.isFetchingNextPage && <RecordingLibrarySkeleton count={2} more />}
         <footer className="recording-library-footer">
           <span role="status">{scans.length} {scans.length === 1 ? 'recording' : 'recordings'} shown</span>
           {library.hasNextPage && <Button variant="outline" size="sm" type="button" disabled={library.isFetching}

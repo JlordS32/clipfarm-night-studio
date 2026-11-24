@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Loading, SkeletonRows } from '../../shared/skeleton'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../../shared/api'
 import { CommandError, QueryError } from '../../shared/feedback'
@@ -47,7 +48,7 @@ function RunDetail({ runId }: { runId: string }) {
     <section className="grid gap-4">
       <Link className="text-sm text-muted-foreground hover:text-ink" to={run?.source_metadata.origin?.scan_id ? `/recordings/${encodeURIComponent(run.source_metadata.origin.scan_id)}` : '/jobs'}>{run?.source_metadata.origin?.scan_id ? '← Back to recording' : '← All clip jobs'}</Link>
       <h1 className="text-3xl font-medium">{credit?.creator ?? 'Clip job'}</h1>
-      {query.isPending && <p role="status">Loading clip job…</p>}
+      {query.isPending && <Loading label="Loading clip job…"><SkeletonRows count={4} className="rounded-lg border border-line bg-panel" /></Loading>}
       <QueryError query={query} what="this clip job" />
       {run && <div className="grid gap-5 lg:grid-cols-2 lg:items-start"><div className="panel grid gap-3">
         <p className="wrap-anywhere font-mono text-xs text-muted-foreground">{run.id}</p>

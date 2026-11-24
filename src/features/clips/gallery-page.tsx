@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { PosterSkeletons } from './clip-skeletons'
 import { Grid2X2, Grid3X3 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -80,7 +81,7 @@ export function GalleryPage() {
       </header>
 
       <GalleryToolbar filters={filters} filtered={filtered} update={update} clear={clear} grouping={grouping} />
-      {query.isPending && !filters.invalidRange && <p role="status" className="gallery-message">Loading clips…</p>}
+      {query.isPending && !filters.invalidRange && <PosterSkeletons gallery density={density} />}
       <QueryError query={query} what="gallery clips" />
       {query.isSuccess && clips.length === 0 && (
         <div className="gallery-message">
@@ -98,6 +99,7 @@ export function GalleryPage() {
           </ul>
         </section>
       ))}
+      {query.isFetchingNextPage && <PosterSkeletons gallery density={density} count={3} />}
       {clips.length > 0 && <footer className="gallery-footer">
         <span ref={count} role="status" tabIndex={-1}>{clips.length} {clips.length === 1 ? 'clip' : 'clips'} shown</span>
         {query.hasNextPage && <Button variant="outline" onClick={() => void loadMore()} disabled={query.isFetching}>

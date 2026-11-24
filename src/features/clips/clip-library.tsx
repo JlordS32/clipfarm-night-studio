@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { ClipQueueSkeleton, ClipReviewSkeleton } from './clip-skeletons'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Search } from 'lucide-react'
@@ -141,9 +142,9 @@ export function ClipsPage() {
         </div>}
       </div>
 
-      {query.isPending && <p role="status" className="text-muted-foreground">Loading clips…</p>}
+      {query.isPending && <div className="clips-grid"><div className="clips-queue"><ClipQueueSkeleton /></div>{wide && <ClipReviewSkeleton />}</div>}
       <QueryError query={query} what="clips" />
-      {query.isSuccess && visible.length === 0 && <p className="rounded-lg border border-dashed border-line p-5 text-muted-foreground">
+      {query.isSuccess && !query.isFetchingNextPage && visible.length === 0 && <p className="rounded-lg border border-dashed border-line p-5 text-muted-foreground">
         {query.hasNextPage ? 'No loaded clips match your filters.' : term ? 'No clips match your search.' : emptyTabs[tab]}
       </p>}
 
@@ -155,6 +156,7 @@ export function ClipsPage() {
               showStatus={tab === 'all'}
               select={() => (wide ? select(clip) : void navigate(clipLink(clip)))} />)}
           </ul>
+          {query.isFetchingNextPage && <ClipQueueSkeleton count={2} />}
           {(showBrowseKeys || loadMore) && <div className="clips-queue-footer">
             {loadMore}
             {showBrowseKeys && <p className="flex flex-wrap gap-x-4 gap-y-2">
@@ -167,6 +169,7 @@ export function ClipsPage() {
           <ClipReview key={active.run_id} runId={active.run_id} onDeleted={removed} onDecided={tab === 'review' ? advanceWithinTab : undefined} />
         </div>}
       </div>}
+      {visible.length === 0 && query.isFetchingNextPage && <ClipQueueSkeleton count={2} />}
       {visible.length === 0 && loadMore}
     </section>
   )

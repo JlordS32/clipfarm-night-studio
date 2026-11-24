@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Loading, SkeletonRows } from '../../shared/skeleton'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { QueryError } from '../../shared/feedback'
 import { galleryClipQuery } from './api'
@@ -22,7 +23,7 @@ export function RecordingClips({ scanId, momentOf }: { scanId: string; momentOf:
         <h2 id="recording-clips" className="font-medium">Clips from this recording {clips.length > 0 && <span className="font-normal text-muted-foreground">{total}</span>}</h2>
         <p className="text-xs text-muted-foreground">Kept when you rescan. New moments stay clear of them.</p>
       </div>
-      {query.isPending && <p role="status" className="text-sm text-muted-foreground">Loading clips…</p>}
+      {query.isPending && <Loading label="Loading clips…"><SkeletonRows count={3} className="rounded-lg border border-line bg-panel" /></Loading>}
       <QueryError query={query} what="this recording's clips" />
       {query.isSuccess && clips.length === 0 && <p className="text-sm text-muted-foreground">No clips yet. Tick moments above and choose Create clips.</p>}
       {shown.length > 0 && <ul className="recording-clips">{shown.map(({ clip, moment }) => <ClipMomentRow key={clip.run_id} clip={clip} moment={moment} />)}</ul>}

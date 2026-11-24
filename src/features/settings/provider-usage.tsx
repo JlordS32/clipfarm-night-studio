@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Loading, Skeleton } from '../../shared/skeleton'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -32,7 +33,11 @@ export function ProviderUsage({ provider, name, mode }: {
           <DialogTitle>{name} usage</DialogTitle>
           <DialogDescription>{mode === 'dedicated' ? 'Separate ClipFarm account' : 'Shared terminal account'}</DialogDescription>
         </DialogHeader>
-        {query.isPending && <p role="status" className="text-sm text-muted-foreground">Reading subscription limits…</p>}
+        {query.isPending && <Loading label="Reading subscription limits…">
+          <div className="grid gap-4">{[0, 1].map(index => <div key={index} className="grid gap-2">
+            <Skeleton className="h-4 w-1/3" /><Skeleton className="h-2 w-full rounded-full" /><Skeleton className="h-3 w-1/2" />
+          </div>)}</div>
+        </Loading>}
         <QueryError query={query} what={`${name} usage`} />
         {query.data && (!query.data.windows?.length ? <p className="text-sm text-muted-foreground">{name} did not report usage limits for this login.</p>
           : <ul className="grid gap-4">{query.data.windows.map(window => {

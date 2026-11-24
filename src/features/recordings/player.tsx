@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Skeleton } from '../../shared/skeleton'
 import { Link } from 'react-router'
 import { externalUrl, offset } from '../../shared/presentation'
 import type { Candidate } from './api'
@@ -29,10 +30,11 @@ function YoutubeMoment({ youtube, moment, title, external }: {
       </div>
     </div>
   }
-  return <div data-testid="moment-player" data-youtube={youtube} data-start={Math.floor(moment.start_ms / millisecondsPerSecond)} data-end={Math.ceil(moment.end_ms / millisecondsPerSecond)}>
+  return <div className="relative" data-testid="moment-player" data-youtube={youtube} data-start={Math.floor(moment.start_ms / millisecondsPerSecond)} data-end={Math.ceil(moment.end_ms / millisecondsPerSecond)}>
     <VideoPlayer className="w-full" source={{ youtube }} title={`Moment ${title}`} autoPlay
       clipStartTime={Math.floor(moment.start_ms / millisecondsPerSecond)} clipEndTime={Math.ceil(moment.end_ms / millisecondsPerSecond)}
       onReady={() => setState('ready')} onFailed={() => setState('blocked')} />
+    {state === 'loading' && <Skeleton className="pointer-events-none absolute inset-0 z-10 rounded-none" />}
   </div>
 }
 

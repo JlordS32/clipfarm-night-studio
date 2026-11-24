@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { Loading, Skeleton, SkeletonRows } from '../../shared/skeleton'
 import { Link } from 'react-router'
 import { Table, TableBody, TableHead, TableHeader, TableRow } from '../../components/ui/table'
 import { ProfileAvatar } from '../streamers'
@@ -184,6 +185,22 @@ function Funnel({ current }: { current: Counts }) {
 }
 
 const stateTones: Record<string, string> = { ready: 'live', scanning: 'active', queued: 'wait', partial: 'wait', failed: 'alert' }
+
+export function DashboardSkeleton() {
+  return <Loading label="Loading analytics…">
+    <div className="grid gap-4">
+      <div className="analytics-metrics">{cards.map(([key, label]) => <div key={key}>
+        <span className="text-xs text-muted-foreground">{label}</span>
+        <Skeleton className="my-2 h-7 w-16" /><Skeleton className="h-3 w-3/4" />
+      </div>)}</div>
+      <div className="analytics-overview">
+        <Panel title="Daily trend"><Skeleton className="analytics-plot" /></Panel>
+        <Panel title="Scan-to-approval funnel"><SkeletonRows count={3} /></Panel>
+      </div>
+      <Panel title="Streamers"><SkeletonRows /></Panel>
+    </div>
+  </Loading>
+}
 
 export function DashboardFigures({ data, profiles }: { data: Overview; profiles: Profile[] }) {
   const { current, previous } = data

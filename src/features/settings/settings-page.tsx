@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Loading, SkeletonRows } from '../../shared/skeleton'
 import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, NavLink, useLocation, useParams } from 'react-router'
@@ -134,10 +135,19 @@ export function SettingsPage() {
         <h1 className="text-3xl font-medium">Settings</h1>
         <p className="mt-1 text-muted-foreground">{pageDescriptions[path]}</p>
       </div>
-      {query.isPending && <p role="status" className="text-muted-foreground">Loading settings…</p>}
       <QueryError query={query} what="settings" />
       <div className="settings-layout">
         <SettingsNavigation />
+        {query.isPending && <Loading label="Loading settings…" className="settings-content">
+          <div className="grid gap-6">
+            {(path === 'general' ? [['Editorial', 2], ['Editorial accounts', 2], ['Find moments', 2]] as const
+              : path === 'clips' ? [['Clip layout', 2], ['Worker limits', 3]] as const
+                : [['Storage', 1], ['Environment', 6]] as const).map(([title, count]) =>
+              <SettingsSection key={title} id={title.toLowerCase().replaceAll(' ', '-')} title={title}>
+                <SkeletonRows count={count} className="settings-rows" />
+              </SettingsSection>)}
+          </div>
+        </Loading>}
         {query.data && <div className="settings-content">
           <SettingsForm current={query.data.operational} page={path}
             additionalModels={query.data.editorial_models}

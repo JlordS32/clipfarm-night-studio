@@ -6,7 +6,7 @@ import { Select } from '../../shared/select'
 import { streamersQuery } from '../streamers'
 import { QueryError } from '../../shared/feedback'
 import { analyticsQuery } from './api'
-import { DashboardFigures } from './figures'
+import { DashboardFigures, DashboardSkeleton } from './figures'
 import { maxRangeDays, presetRange, presets, shiftDate, timezone, validRange } from './filters'
 import './analytics.css'
 
@@ -65,7 +65,7 @@ export function AnalyticsPage() {
         {profiles.isError && <QueryError query={profiles} what="the streamer list" />}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       </form>
-      {query.isPending && <p role="status">Loading analytics…</p>}
+      {query.isPending && <DashboardSkeleton />}
       {query.isError && <QueryError query={query} what="analytics" />}
       {query.data && <DashboardFigures data={query.data} profiles={profiles.data ?? []} />}
     </section>

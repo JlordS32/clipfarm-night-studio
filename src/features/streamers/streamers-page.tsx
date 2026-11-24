@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Loading, Skeleton, SkeletonRows } from '../../shared/skeleton'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ArrowUpRight } from 'lucide-react'
@@ -46,7 +47,7 @@ export function StreamersPage() {
         <h1 className="text-3xl font-medium tracking-tight">Streamers</h1>
         <p className="mt-1 text-muted-foreground">Profiles are created from watches and recordings. Filter recordings, clips and clip jobs by the one you are working on.</p>
       </div>
-      {query.isPending && <p role="status" className="text-muted-foreground">Loading streamers…</p>}
+      {query.isPending && <Loading label="Loading streamers…"><SkeletonRows count={4} className="rounded-lg border border-line bg-panel" /></Loading>}
       <QueryError query={query} what="streamers" />
       {query.isSuccess && streamers.length === 0 && <p className="text-muted-foreground">No streamers yet. Watch a channel or scan a recording to create one.</p>}
       {streamers.length > 0 && <ul className="divide-y divide-line rounded-lg border border-line bg-panel" aria-label="Streamers">
@@ -161,7 +162,13 @@ function StreamerDetail({ profileId }: { profileId: string }) {
   return (
     <section className="grid gap-6">
       <Link className="text-sm text-muted-foreground hover:text-ink" to="/streamers">← All streamers</Link>
-      {query.isPending && <p role="status" className="text-muted-foreground">Loading streamer…</p>}
+      {query.isPending && <Loading label="Loading streamer…">
+        <div className="grid gap-4">
+          <div className="flex items-center gap-4"><Skeleton className="size-16 rounded-full" /><Skeleton className="h-8 w-48" /></div>
+          <Skeleton className="h-14 w-2/3" />
+          <SkeletonRows className="panel" />
+        </div>
+      </Loading>}
       <QueryError query={query} what="this streamer" />
       {profile && <>
         <header className="streamer-hero" data-platform={profile.provider ?? undefined}>

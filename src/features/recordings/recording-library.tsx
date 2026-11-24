@@ -6,6 +6,7 @@ import { RecordingThumbnail } from '../../shared/recording-thumbnail'
 import type { ScanSummary } from './api'
 import { isRanking, recordingTitle, scanStatusLabel } from './presentation'
 import { Button } from '@/components/ui/button'
+import { Loading, Skeleton } from '../../shared/skeleton'
 import { ProfileAvatar } from '../streamers'
 
 const scanTones: Record<string, string> = { queued: 'wait', scanning: 'active', ready: 'live', partial: 'wait', failed: 'alert' }
@@ -69,4 +70,22 @@ export function RecordingLibrary({ scans, profiles, search }: { scans: ScanSumma
       {scans.map(scan => <RecordingLibraryRow key={scan.id} scan={scan} profile={scan.profile_id ? profiles.get(scan.profile_id) : undefined} search={search} />)}
     </ul>
   </div>
+}
+
+export function RecordingLibrarySkeleton({ count = 5, more = false }: { count?: number; more?: boolean }) {
+  return <Loading label={more ? 'Loading more recordings…' : 'Loading recordings…'}>
+    <div className="recording-library">
+      {!more && <div className="recording-library-columns"><span>Recording</span><span>Streamer</span><span>Scan</span></div>}
+      <ul className="divide-y divide-line">
+        {Array.from({ length: count }, (_, index) => <li key={index} className="recording-library-row">
+          <div className="recording-library-item">
+            <Skeleton className="aspect-video" />
+            <div className="grid gap-2"><Skeleton className="h-3 w-3/4" /><Skeleton className="h-2.5 w-1/2" /></div>
+          </div>
+          <Skeleton className="h-3 w-4/5 max-w-24" /><Skeleton className="h-3 w-4/5 max-w-24" />
+          <Skeleton className="size-6 justify-self-end" />
+        </li>)}
+      </ul>
+    </div>
+  </Loading>
 }
