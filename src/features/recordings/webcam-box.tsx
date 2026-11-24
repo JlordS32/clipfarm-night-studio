@@ -1,18 +1,42 @@
-import { useRef, useState } from 'react'
-import type { PointerEvent } from 'react'
+import { useId, useRef, useState } from 'react'
+import type { KeyboardEvent, PointerEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CommandError } from '../../shared/feedback'
 import { useToast } from '../../shared/use-toast'
 import { artifactUrl } from '../../shared/artifact-url'
 import { setWebcamBox, type ScanDetail, type WebcamBox } from './api'
+import { adjustWebcamBox, clamp, drawWebcamBox, smallestWebcamSide, type Corner, type Point } from './webcam-box-geometry'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
-// Matches the backend's smallest accepted side, as a share of the frame.
-const smallestSide = 0.03
 const percent = (value: number) => `${value * 100}%`
-const clamp = (value: number) => Math.min(1, Math.max(0, value))
+const corners = [
+  { name: 'top left', x: -1, y: -1, cursor: 'cursor-nwse-resize' },
+  { name: 'top right', x: 1, y: -1, cursor: 'cursor-nesw-resize' },
+  { name: 'bottom left', x: -1, y: 1, cursor: 'cursor-nesw-resize' },
+  { name: 'bottom right', x: 1, y: 1, cursor: 'cursor-nwse-resize' },
+] as const
+const keyboardStep = 0.01
+const centeredBox: WebcamBox = { x: 0.35, y: 0.35, width: 0.3, height: 0.3 }
+const arrows = new Map<string, Point>([
+  ['ArrowLeft', { x: -keyboardStep, y: 0 }],
+  ['ArrowRight', { x: keyboardStep, y: 0 }],
+  ['ArrowUp', { x: 0, y: -keyboardStep }],
+  ['ArrowDown', { x: 0, y: keyboardStep }],
+])
+
+type Gesture = {
+  pointerId: number
+  from: Point
+  original: WebcamBox | null
+  adjustment: { box: WebcamBox; corner?: Corner } | null
+}
+
+function cornerAt(target: Element): Corner | undefined {
+  const name = target.closest('[data-webcam-corner]')?.getAttribute('data-webcam-corner')
+  return corners.find(corner => corner.name === name)
+}
 
 const originText = {
   owner: 'Set by you. Every clip of this recording uses it.',
@@ -51,8 +75,8 @@ export function WebcamBoxPanel({ scan, embedded = false }: { scan: ScanDetail; e
         </Button>}
       </div>
       {!drawing && <CommandError error={save.error} />}
-      {preview && <Dialog open={drawing} onOpenChange={setDrawing}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto border-line-hover bg-popover sm:max-w-3xl">
+      {preview && <Dialog open={drawing} onOpenChange={(open) => { if (!save.isPending) setDrawing(open) }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto border-line-hover bg-popover sm:max-w-3xl" showCloseButton={!save.isPending}>
           <DialogHeader>
             <DialogTitle className="font-medium">Draw the webcam box</DialogTitle>
             <DialogDescription>Drag over the streamer's camera. Move the slider to a frame where it is easy to see. Every clip of this recording uses this box.</DialogDescription>
@@ -71,29 +95,65 @@ function BoxDrawer({ source, initial, pending, onSave, onCancel }: {
   onSave: (box: WebcamBox) => void; onCancel: () => void;
 }) {
   const video = useRef<HTMLVideoElement>(null)
-  const anchor = useRef<{ x: number; y: number } | null>(null)
+  const gesture = useRef<Gesture | null>(null)
+  const keyboardHelp = useId()
   const [box, setBox] = useState<WebcamBox | null>(initial)
   const [aspect, setAspect] = useState('16 / 9')
   const [duration, setDuration] = useState(0)
   const [time, setTime] = useState(0)
-  const usable = box !== null && box.width >= smallestSide && box.height >= smallestSide
+  const usable = box !== null && box.width >= smallestWebcamSide && box.height >= smallestWebcamSide
 
   function point(event: PointerEvent<HTMLDivElement>) {
     const area = event.currentTarget.getBoundingClientRect()
-    return { x: clamp((event.clientX - area.left) / area.width), y: clamp((event.clientY - area.top) / area.height) }
+    return { x: (event.clientX - area.left) / area.width, y: (event.clientY - area.top) / area.height }
   }
 
   function start(event: PointerEvent<HTMLDivElement>) {
+    if (pending || gesture.current || event.button !== 0 || !(event.target instanceof Element)) return
     event.currentTarget.setPointerCapture(event.pointerId)
-    anchor.current = point(event)
-    setBox(null)
+    gesture.current = {
+      pointerId: event.pointerId,
+      from: point(event),
+      original: box,
+      adjustment: box && event.target.closest('[data-webcam-selection]') ? { box, corner: cornerAt(event.target) } : null,
+    }
   }
 
   function drag(event: PointerEvent<HTMLDivElement>) {
-    const from = anchor.current
-    if (!from) return
+    const current = gesture.current
+    if (pending || current?.pointerId !== event.pointerId) return
     const to = point(event)
-    setBox({ x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), width: Math.abs(to.x - from.x), height: Math.abs(to.y - from.y) })
+    const delta = { x: to.x - current.from.x, y: to.y - current.from.y }
+    const { adjustment } = current
+    if (adjustment) setBox(adjustWebcamBox(adjustment.box, delta, adjustment.corner))
+    else if (delta.x || delta.y) setBox(drawWebcamBox(current.from, { x: clamp(to.x), y: clamp(to.y) }))
+    else setBox(current.original)
+  }
+
+  function finish(event: PointerEvent<HTMLDivElement>) {
+    if (gesture.current?.pointerId !== event.pointerId) return
+    drag(event)
+    gesture.current = null
+  }
+
+  function cancel(event: PointerEvent<HTMLDivElement>) {
+    if (gesture.current?.pointerId !== event.pointerId) return
+    setBox(gesture.current.original)
+    gesture.current = null
+  }
+
+  function nudge(event: KeyboardEvent<HTMLDivElement>) {
+    if (pending || gesture.current || !(event.target instanceof Element)) return
+    if (!box && event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault()
+      setBox(centeredBox)
+      return
+    }
+    const delta = arrows.get(event.key)
+    if (!box || !delta || (event.target !== event.currentTarget && !event.target.closest('[data-webcam-selection]'))) return
+    event.preventDefault()
+    const corner = cornerAt(event.target)
+    setBox(current => current && adjustWebcamBox(current, delta, corner))
   }
 
   function seek(seconds: number) {
@@ -103,9 +163,10 @@ function BoxDrawer({ source, initial, pending, onSave, onCancel }: {
 
   return (
     <div className="grid gap-3">
-      <div className="relative w-full cursor-crosshair touch-none select-none overflow-hidden rounded-lg border border-line bg-black"
-        style={{ aspectRatio: aspect }} onPointerDown={start} onPointerMove={drag} onPointerUp={() => { anchor.current = null }}
-        role="application" aria-label="Webcam box drawing area">
+      <div className="relative w-full cursor-crosshair touch-none select-none overflow-hidden rounded-lg bg-black outline-none ring-1 ring-line focus-visible:ring-2 focus-visible:ring-primary"
+        style={{ aspectRatio: aspect }} onPointerDown={start} onPointerMove={drag} onPointerUp={finish}
+        onPointerCancel={cancel} onLostPointerCapture={cancel} onKeyDown={nudge}
+        role="application" aria-label="Webcam box drawing area" aria-describedby={keyboardHelp} tabIndex={pending || box ? -1 : 0}>
         <video ref={video} className="pointer-events-none size-full" src={source} muted playsInline preload="auto"
           onLoadedMetadata={(event) => {
             const element = event.currentTarget
@@ -113,13 +174,22 @@ function BoxDrawer({ source, initial, pending, onSave, onCancel }: {
             setDuration(element.duration)
             seek(Math.min(1, element.duration / 2))
           }} />
-        {box && <div className="pointer-events-none absolute border-2 border-primary bg-primary/15"
-          style={{ left: percent(box.x), top: percent(box.y), width: percent(box.width), height: percent(box.height) }} />}
+        {box && <div className="absolute cursor-move border-2 border-primary bg-primary/15 outline-none focus-visible:ring-2 focus-visible:ring-white"
+          data-webcam-selection role="group" aria-label="Webcam selection" tabIndex={pending ? -1 : 0}
+          style={{ left: percent(box.x), top: percent(box.y), width: percent(box.width), height: percent(box.height) }}>
+          {corners.map(corner => <button key={corner.name} type="button" aria-label={`Resize ${corner.name}`}
+            data-webcam-corner={corner.name} disabled={pending}
+            className={`absolute grid h-[min(1.5rem,60%)] w-[min(1.5rem,60%)] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-white ${corner.cursor}`}
+            style={{ left: percent((corner.x + 1) / 2), top: percent((corner.y + 1) / 2) }}>
+            <span className="pointer-events-none size-2.5 rounded-xs border border-background bg-primary" aria-hidden="true" />
+          </button>)}
+        </div>}
       </div>
+      <span id={keyboardHelp} className="sr-only">Press Enter to start with a centered box. Use the arrow keys to move the box or adjust a focused corner.</span>
       {duration > 0 && <Slider min={0} max={duration} step={0.1} value={[time]} thumbLabels={['Frame']}
         onValueChange={([seconds]) => { if (seconds !== undefined) seek(seconds) }} />}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">{box && !usable ? 'Too small. Drag over the whole camera.' : 'Include the camera border, not just the face.'}</p>
+        <p className="text-sm text-muted-foreground">Drag the box to move it or a corner to resize it.</p>
         <div className="flex gap-2">
           <Button variant="outline" type="button" disabled={pending} onClick={onCancel}>Cancel</Button>
           <Button type="button" disabled={pending || !usable} onClick={() => { if (box) onSave(box) }}>{pending ? 'Saving…' : 'Save webcam box'}</Button>
