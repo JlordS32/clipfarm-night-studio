@@ -91,7 +91,10 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await page.keyboard.press('Escape')
   await expect(page.getByRole('listbox')).toHaveCount(0)
   await page.getByLabel('Name (optional)').fill('Day 3 heist')
+  const submittedScan = page.waitForRequest(request => request.method() === 'POST' &&
+    new URL(request.url()).pathname === '/v1/scans')
   await page.getByRole('button', { name: 'Find moments' }).click()
+  expect((await submittedScan).postDataJSON()).toMatchObject({ model: 'gpt-5.2' })
   await expect(page).toHaveURL(/\/recordings\/recording-one$/)
   await expect(page.getByRole('heading', { name: 'Day 3 heist' })).toBeVisible()
   await page.getByRole('button', { name: 'Rename' }).click()
@@ -183,7 +186,7 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await page.getByRole('link', { name: 'Back to recording' }).click()
   await expect(page).toHaveURL(/\/recordings\/recording-one$/)
   await navigation.getByRole('link', { name: 'Find moments' }).click()
-  await expect(page.getByRole('combobox', { name: 'Editorial model' })).toHaveText('GPT-5.2')
+  await expect(page.getByRole('combobox', { name: 'Editorial model' })).toHaveText('GPT-5.6 Sol')
   await expect(page.getByRole('region', { name: 'Recent recordings' }).getByRole('link', { name: /Rodeo night/ })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Recent clips' }).getByText('Fixture clip', { exact: false }).first()).toBeVisible()
   const activity = page.getByRole('region', { name: 'Activity' })
@@ -312,7 +315,7 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
     releaseSave()
     await page.unroute('**/v1/settings')
   }
-  await page.evaluate(() => localStorage.removeItem('clipfarm.model'))
+  await page.evaluate(() => localStorage.setItem('clipfarm.model', 'gpt-5.2'))
   await navigation.getByRole('link', { name: 'Find moments' }).click()
   await expect(page.getByRole('combobox', { name: 'Editorial model' })).toHaveText('GPT-5.5')
 
@@ -423,7 +426,6 @@ test('all editorial pickers hide models from signed-out accounts', async ({ brow
     await expect(options.getByRole('option', { name: /GPT/ })).toHaveCount(0)
     await page.keyboard.press('Escape')
 
-    await page.evaluate(() => localStorage.setItem('clipfarm.model', 'gpt-5.2'))
     await page.goto('/')
     const scanModel = page.getByRole('combobox', { name: 'Editorial model' })
     await expect(scanModel).toHaveText('Claude Sonnet 5.5')
