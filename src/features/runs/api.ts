@@ -34,13 +34,19 @@ const runDetail = run.extend({
   invocations: z.array(z.object({ id: z.number(), state: z.string() })),
   editorial: editorialVerdict.nullish(),
 })
-const account = z.object({
-  state: z.string(), reason: maybeText, reset_at: maybeText, active_invocations: z.number(), editorial_enabled: z.boolean(),
-  providers: z.array(z.object({ provider: id, state: z.string() })).optional(),
+const accountState = z.object({
+  state: z.string(), reason: maybeText, reset_at: maybeText, active_invocations: z.number(),
+})
+const providerAccount = accountState.extend({ provider: id })
+const account = accountState.extend({
+  default_provider: id.optional(),
+  editorial_enabled: z.boolean(),
+  providers: z.array(providerAccount).optional(),
 })
 const jobUrl = (runId: string) => `${jobsPath}/${encodeURIComponent(runId)}`
 
 export type Run = z.infer<typeof run>
+export type ProviderAccountState = z.infer<typeof accountState> & { provider?: string }
 export const busyStates = new Set(['queued', 'running'])
 export const retryStates = new Set(['failed', 'blocked', 'waiting_quota', 'auth_required'])
 export const resumableStates = new Set(['waiting_quota', 'auth_required', 'blocked'])
@@ -82,12 +88,16 @@ export const accountQuery = queryOptions({
   refetchInterval: statusRefreshMs,
 })
 
+export function accountStates(data: z.infer<typeof account>): ProviderAccountState[] {
+  return data.providers?.length ? data.providers : [{ ...data, provider: data.default_provider }]
+}
+
 export function changeRun(runId: string, action: 'retry' | 'cancel') {
   return postJson(`${jobUrl(runId)}/${action}`, z.object({ id }))
 }
 
-export function resumeAccount() {
-  return postJson(resumePath, z.unknown())
+export function resumeAccount(provider?: string) {
+  return postJson(provider ? `${resumePath}?provider=${encodeURIComponent(provider)}` : resumePath, z.unknown())
 }
 
 const importsPath = '/v1/imports'

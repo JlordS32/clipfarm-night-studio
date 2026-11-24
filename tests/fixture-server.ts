@@ -76,6 +76,12 @@ const environment = {
   storage_limit_bytes: 5368709120, upload_limit_bytes: 134217728, editorial_runtime: 'codex-tool-free-v1',
   detector_id: 'heuristic-v1', ranker_id: 'source-relative-v1',
 }
+const claudeRuntime = 'claude-tool-free-v1'
+const editorialModels = [
+  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
+  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
+  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' },
+]
 
 function editorialProvider(provider: 'codex' | 'claude') {
   const isCodex = provider === 'codex'
@@ -84,8 +90,8 @@ function editorialProvider(provider: 'codex' | 'claude') {
     provider, credential_mode: credentialModes[provider], cli_version: version,
     pinned_cli_version: version, version_matches: true, signed_in: isCodex || claudeSignedIn,
     plan_type: isCodex ? 'chatgpt' : claudeSignedIn ? 'pro' : null, checked_at: timestamp,
-    error_code: null, runtimes: isCodex ? [operational.editorial_runtime] : [],
-    admission: isCodex ? { state: accountState } : null,
+    error_code: null, runtimes: [isCodex ? environment.editorial_runtime : claudeRuntime],
+    admission: { state: isCodex ? accountState : 'ready' },
   }
 }
 
@@ -182,6 +188,10 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
       { window: 'primary', used_percent: 17, window_minutes: 300, resets_at: timestamp },
       { window: 'secondary', used_percent: 24, window_minutes: 10080, resets_at: null },
     ] })
+    case '/v1/editorial/providers/claude/usage': return json(response, { credential_mode: credentialModes.claude, windows: [
+      { window: 'claude-0', label: 'Current session', used_percent: 18, window_minutes: null, resets_at: timestamp },
+      { window: 'claude-1', label: 'Weekly limit · Sonnet', used_percent: 32, window_minutes: null, resets_at: null },
+    ] })
     case '/v1/events': return json(response, [
       { id: 3, run_id: null, kind: 'scan_finished', created_at: timestamp, data: { scan_id: 'recording-one', name: scan.name ?? scan.creator, state: 'partial', moments: 2 } },
       { id: 2, run_id: runId, kind: 'claimed', created_at: timestamp, data: { stage: 'prepare' } },
@@ -219,7 +229,7 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
       watches: [{ id: watch.id, provider: watch.provider, channel_id: watch.channel_id, enabled: watch.enabled, candidate_enabled: watch.candidate_enabled }],
       recordings: [{ id: scan.id, url: scan.url, name: scan.name, creator: scan.creator, state: scan.state, created_at: scan.created_at }],
     })
-    case '/v1/settings': return json(response, { operational, environment })
+    case '/v1/settings': return json(response, { operational, environment, editorial_models: editorialModels })
     case '/v1/storage': return json(response, { used_bytes: 1288490189, limit_bytes: 5368709120, available_bytes: 4080218931 })
     case '/v1/analytics/overview': {
       const params = new URL(request.url ?? '/', 'http://localhost').searchParams
@@ -327,7 +337,9 @@ async function writes(path: string, request: IncomingMessage, response: ServerRe
     case '/v1/settings':
       if (typeof input.manual_max_clips === 'number' && input.manual_max_clips > 200) return json(response, {}, 422)
       operational = { ...operational, ...input }
-      return json(response, { operational, environment })
+      if (input.default_model) operational.editorial_runtime = editorialModels.some(model => model.id === input.default_model)
+        ? claudeRuntime : environment.editorial_runtime
+      return json(response, { operational, environment, editorial_models: editorialModels })
     case '/v1/editorial/providers/codex/check': return json(response, editorialProvider('codex'))
     case '/v1/editorial/providers/claude/check':
       claudeSignedIn = true

@@ -5,12 +5,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Progress } from '@/components/ui/progress'
 import { QueryError } from '../../shared/feedback'
 import { dateLabel } from '../../shared/presentation'
-import { codexUsageQuery, type CredentialMode, type UsageWindow } from './editorial-api'
+import { providerUsageQuery, type EditorialProvider, type UsageWindow } from './editorial-api'
 
 const minutesPerHour = 60
 const minutesPerDay = 24 * minutesPerHour
 
 function windowLabel(window: UsageWindow) {
+  if (window.label) return window.label
   const minutes = window.window_minutes
   if (minutes === null) return window.window === 'primary' ? 'Primary limit' : 'Secondary limit'
   if (minutes % minutesPerDay === 0) return `${minutes / minutesPerDay}-day limit`
@@ -18,20 +19,22 @@ function windowLabel(window: UsageWindow) {
   return `${minutes}-minute limit`
 }
 
-export function CodexUsage({ mode }: { mode: CredentialMode }) {
+export function ProviderUsage({ provider, name, mode }: {
+  provider: EditorialProvider['provider']; name: string; mode: EditorialProvider['credential_mode']
+}) {
   const [open, setOpen] = useState(false)
-  const query = useQuery({ ...codexUsageQuery(mode), enabled: open })
+  const query = useQuery({ ...providerUsageQuery(provider, mode), enabled: open })
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild><Button type="button" variant="ghost" size="sm">Usage</Button></DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Codex usage</DialogTitle>
+          <DialogTitle>{name} usage</DialogTitle>
           <DialogDescription>{mode === 'dedicated' ? 'Separate ClipFarm account' : 'Shared terminal account'}</DialogDescription>
         </DialogHeader>
         {query.isPending && <p role="status" className="text-sm text-muted-foreground">Reading subscription limits…</p>}
-        <QueryError query={query} what="Codex usage" />
-        {query.data && (!query.data.windows?.length ? <p className="text-sm text-muted-foreground">Codex did not report usage limits for this login.</p>
+        <QueryError query={query} what={`${name} usage`} />
+        {query.data && (!query.data.windows?.length ? <p className="text-sm text-muted-foreground">{name} did not report usage limits for this login.</p>
           : <ul className="grid gap-4">{query.data.windows.map(window => {
             const label = windowLabel(window)
             return <li key={window.window} className="grid gap-2">

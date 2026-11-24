@@ -13,7 +13,7 @@ function affectedKeys(kind: string): string[] {
   if (kind === 'scan_updated' || kind === 'scan_candidate_updated') return ['scans', 'job-recordings', 'quality', 'analytics']
   if (kind === 'settings_updated') return ['settings', 'activity']
   if (kind === 'editorial_provider_checked') return ['editorial-providers', 'activity']
-  if (kind === 'editorial_credential_mode_changed') return ['editorial-providers', 'codex-usage', 'account', 'activity']
+  if (kind === 'editorial_credential_mode_changed') return ['editorial-providers', 'editorial-usage', 'account', 'activity']
   if (kind.startsWith('account')) return ['account', 'runs', 'activity']
   return ['activity', 'runs', 'clips', 'clip-edits', 'clip-card', 'scans', 'storage', 'quality', 'streamers', 'analytics']
 }

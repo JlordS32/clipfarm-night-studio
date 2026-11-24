@@ -36,7 +36,8 @@ function ImportForm({ done }: { done: () => void }) {
   const cache = useQueryClient()
   const notify = useToast()
   const identity = useCommandIdentity('import')
-  const configuredModel = useQuery(settingsQuery).data?.operational.default_model ?? defaultEditorialModel
+  const settings = useQuery(settingsQuery).data
+  const configuredModel = settings?.operational.default_model ?? defaultEditorialModel
   const [validation, setValidation] = useState('')
   const submission = useMutation({
     mutationFn: async (payload: Parameters<typeof importRecording>[0]) => importRecording(payload, await identity.keyFor(payload)),
@@ -74,7 +75,7 @@ function ImportForm({ done }: { done: () => void }) {
         <label className="grid gap-1 text-sm">Start (seconds)<Input name="start" type="number" min="0" step="0.001" placeholder="0" /></label>
         <label className="grid gap-1 text-sm">End (seconds)<Input name="end" type="number" min="0" step="0.001" placeholder="Automatic" /></label>
       </div>
-      <label className="grid gap-1 text-sm">Editorial model<Select key={configuredModel} name="model" defaultValue={configuredModel} options={modelOptions(configuredModel)} className="mt-0" /></label>
+      <label className="grid gap-1 text-sm">Editorial model<Select key={configuredModel} name="model" defaultValue={configuredModel} options={modelOptions(configuredModel, settings?.editorial_models)} className="mt-0" /></label>
       <p className="text-sm text-muted-foreground">A blank end uses up to 120 seconds from the start.</p>
       <FieldError message={validation} />
       <CommandError error={submission.error} />

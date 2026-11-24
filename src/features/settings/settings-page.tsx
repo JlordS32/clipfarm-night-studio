@@ -140,6 +140,7 @@ export function SettingsPage() {
         <SettingsNavigation />
         {query.data && <div className="settings-content">
           <SettingsForm current={query.data.operational} page={path}
+            additionalModels={query.data.editorial_models}
             selectedRuntime={query.data.operational.editorial_runtime ?? query.data.environment.editorial_runtime} />
           {path === 'system' && <>
             <SettingsSection id="storage" title="Storage" description="Space used by rendered clips and their sources. Delete clips, clip jobs or recordings to free it.">
@@ -160,7 +161,9 @@ const fieldNames: Record<FieldName, string> = {
   max_running_render: 'Rendering at once', max_running_media: 'Media jobs in total',
 }
 
-function SettingsForm({ current, page, selectedRuntime }: { current: OperationalSettings; page: PageId; selectedRuntime: string }) {
+function SettingsForm({ current, page, selectedRuntime, additionalModels }: {
+  current: OperationalSettings; page: PageId; selectedRuntime: string; additionalModels: Settings['editorial_models']
+}) {
   const layoutOptions = useLayoutOptions()
   const customCount = layoutOptions.filter((option) => option.value.startsWith('custom:')).length
   const cache = useQueryClient()
@@ -236,7 +239,7 @@ function SettingsForm({ current, page, selectedRuntime }: { current: Operational
         <SettingRow wide label={<span className="settings-label">Default model</span>} state={states.default_model}
           hint="Preselected for new scans.">
           <Select name="default_model" aria-label="Default model" value={current.default_model} disabled={states.default_model === 'saving'}
-            options={modelOptions(current.default_model)} onChange={(value) => flush('default_model', value)} className="mt-0" />
+            options={modelOptions(current.default_model, additionalModels)} onChange={(value) => flush('default_model', value)} className="mt-0" />
         </SettingRow>
       </SettingsSection>}
 

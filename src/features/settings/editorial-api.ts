@@ -24,7 +24,8 @@ const providerList = z.object({ providers: z.array(providerStatus) })
 const usage = z.object({
   credential_mode: credentialMode,
   windows: z.array(z.object({
-    window: z.enum(['primary', 'secondary']),
+    window: z.string(),
+    label: z.string().optional(),
     used_percent: z.number().min(0).max(100),
     window_minutes: z.number().int().positive().nullable(),
     resets_at: z.iso.datetime({ offset: true }).nullable(),
@@ -47,10 +48,10 @@ export function switchEditorialProfile(provider: EditorialProvider['provider'], 
   return postJson(`${providersPath}/${provider}/profile`, providerStatus, { credential_mode: mode })
 }
 
-export const codexUsageQuery = (mode: CredentialMode) => queryOptions({
-  queryKey: ['codex-usage', mode],
+export const providerUsageQuery = (provider: EditorialProvider['provider'], mode: CredentialMode) => queryOptions({
+  queryKey: ['editorial-usage', provider, mode],
   queryFn: ({ signal }) => readJson(
-    `${providersPath}/codex/usage?credential_mode=${mode}`, usage.extend({ credential_mode: z.literal(mode) }), signal,
+    `${providersPath}/${provider}/usage?credential_mode=${mode}`, usage.extend({ credential_mode: z.literal(mode) }), signal,
   ),
   refetchOnWindowFocus: false,
 })

@@ -11,8 +11,8 @@ export const editorialModels = [
 export const defaultEditorialModel = editorialModels[0].id
 
 // Options for model dropdowns; an unknown configured model stays selectable instead of vanishing.
-export function modelOptions(configured: string) {
-  const known = editorialModels.map((model) => {
+export function modelOptions(configured: string, additionalModels: readonly { id: string; label: string }[] = []) {
+  const known = [...editorialModels, ...additionalModels].map((model) => {
     const [name, hint] = model.label.replace(/\)$/, '').split(' (')
     return { value: model.id, label: name, hint }
   })

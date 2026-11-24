@@ -335,8 +335,8 @@ test('owner sees and checks editorial accounts in Settings', async ({ browser, b
     await expect(codex).toContainText('Default editor')
     await expect(codex.getByRole('status')).toContainText('Signed in to ChatGPT')
     await expect(claude).toContainText('Shared terminal account')
-    await expect(claude).toContainText('Editing unavailable')
     await expect(claude.getByRole('status')).toContainText('Signed out')
+    await expect(claude.getByRole('button', { name: 'Usage' })).toHaveCount(0)
     await claude.getByText('Sign-in instructions', { exact: true }).click()
     await expect(claude.getByText('clipfarm editorial-auth claude login --profile shared')).toBeVisible()
     const checked = page.waitForResponse(response => response.request().method() === 'POST'
@@ -344,7 +344,20 @@ test('owner sees and checks editorial accounts in Settings', async ({ browser, b
     await claude.getByRole('button', { name: 'Check status for Claude Code' }).click()
     expect((await checked).ok()).toBe(true)
     await expect(claude.getByRole('status')).toContainText('Signed in to Claude Pro')
-    await expect(claude).toContainText('Editing unavailable')
+    const defaultModel = page.getByRole('combobox', { name: 'Default model' })
+    await defaultModel.click()
+    await page.getByRole('option', { name: 'Claude Sonnet 5.5', exact: true }).click()
+    await expect(claude).toContainText('Default editor')
+    await page.goto('/')
+    const scanModel = page.getByRole('combobox', { name: 'Editorial model' })
+    await expect(scanModel).toHaveText('Claude Sonnet 5.5')
+    await scanModel.click()
+    await page.getByRole('option', { name: 'Claude Haiku 5.5', exact: true }).click()
+    await expect(scanModel).toHaveText('Claude Haiku 5.5')
+    await page.goto('/settings/general')
+    await defaultModel.click()
+    await page.getByRole('option', { name: 'GPT-5.5', exact: true }).click()
+    await expect(codex).toContainText('Default editor')
     await expect(codex.getByRole('status')).toContainText('Signed in to ChatGPT')
     await claude.getByRole('button', { name: 'Switch account for Claude Code' }).click()
     const switchDialog = page.getByRole('dialog', { name: 'Switch Claude Code account' })
@@ -352,6 +365,13 @@ test('owner sees and checks editorial accounts in Settings', async ({ browser, b
     await switchDialog.getByRole('button', { name: 'Use separate account' }).click()
     await expect(switchDialog).not.toBeVisible()
     await expect(claude).toContainText('Separate ClipFarm account')
+    const claudeQuota = page.waitForRequest(request => new URL(request.url()).pathname === '/v1/editorial/providers/claude/usage')
+    await claude.getByRole('button', { name: 'Usage' }).click()
+    expect(new URL((await claudeQuota).url()).searchParams.get('credential_mode')).toBe('dedicated')
+    const claudeUsage = page.getByRole('dialog', { name: 'Claude Code usage' })
+    await expect(claudeUsage.getByRole('progressbar', { name: 'Current session' })).toHaveAttribute('aria-valuenow', '18')
+    await expect(claudeUsage.getByRole('progressbar', { name: 'Weekly limit · Sonnet' })).toHaveAttribute('aria-valuenow', '32')
+    await page.keyboard.press('Escape')
     await claude.getByRole('button', { name: 'Switch account for Claude Code' }).click()
     await switchDialog.getByRole('button', { name: 'Use terminal account' }).click()
     await expect(claude).toContainText('Shared terminal account')
@@ -532,6 +552,27 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   await expect(page.getByText('Editorial account resumed', { exact: false })).toBeVisible()
   await expect(account).toHaveCount(0)
 
+  // A Claude sign-in wait can be resumed while the workspace default is Codex.
+  let claudeWaiting = true
+  await page.route('**/v1/agent/status', route => route.fulfill({ json: {
+    state: 'ready', active_invocations: 0, editorial_enabled: true, default_provider: 'codex',
+    providers: [
+      { provider: 'codex', state: 'ready', active_invocations: 0 },
+      { provider: 'claude', state: claudeWaiting ? 'auth_required' : 'ready', active_invocations: 0 },
+    ],
+  } }))
+  await page.route('**/v1/operations/resume-account?provider=claude', route => {
+    claudeWaiting = false
+    return route.fulfill({ json: { provider: 'claude', state: 'ready' } })
+  })
+  await page.reload()
+  const claudeAccount = page.getByRole('alert', { name: 'Claude Code editorial account' })
+  await expect(claudeAccount).toContainText('Claude Code needs you to sign in again.')
+  await claudeAccount.getByRole('button', { name: 'Resume' }).click()
+  await expect(claudeAccount).toHaveCount(0)
+  await page.unroute('**/v1/agent/status')
+  await page.unroute('**/v1/operations/resume-account?provider=claude')
+
   // Clip jobs: cancel a running job, retry a failed one.
   await navigation.getByRole('link', { name: 'Clip jobs' }).click()
   await expect(page.getByRole('heading', { name: 'Clip jobs' })).toBeVisible()
@@ -556,10 +597,10 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   await range.getByLabel('Start (seconds)').fill('5')
   await range.getByLabel('End (seconds)').fill('20')
   await range.getByRole('combobox', { name: 'Editorial model' }).click()
-  await page.getByRole('option', { name: 'GPT-5.2', exact: true }).click()
+  await page.getByRole('option', { name: 'Claude Opus 5.5', exact: true }).click()
   const imported = page.waitForRequest(request => request.method() === 'POST' && new URL(request.url()).pathname === '/v1/imports')
   await range.getByRole('button', { name: 'Queue clip' }).click()
-  expect((await imported).postDataJSON()).toMatchObject({ model: 'gpt-5.2' })
+  expect((await imported).postDataJSON()).toMatchObject({ model: 'claude-opus-5-5' })
   await expect(range.getByRole('alert')).toBeVisible()
   await range.getByRole('button', { name: 'Queue clip' }).click()
   await expect(page).toHaveURL(/\/runs\/sample-run$/)

@@ -18,6 +18,7 @@ export const operationalFields = z.object({
 })
 const settings = z.object({
   operational: operationalFields.extend({ editorial_runtime: z.string().optional() }),
+  editorial_models: z.array(z.object({ id: z.string(), label: z.string() })).optional(),
   environment: z.object({
     database: z.string(),
     api_token_configured: z.boolean(),

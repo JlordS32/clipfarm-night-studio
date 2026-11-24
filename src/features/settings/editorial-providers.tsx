@@ -6,7 +6,7 @@ import { CommandError, QueryError } from '../../shared/feedback'
 import { dateLabel } from '../../shared/presentation'
 import { accountQuery } from '../runs'
 import { AccountProfileDialog, LoginCommand } from './account-profile-dialog'
-import { CodexUsage } from './codex-usage'
+import { ProviderUsage } from './provider-usage'
 import codexMark from './brand/codex.png'
 import claudeMark from './brand/claude.png'
 import { checkEditorialProvider, editorialProvidersQuery, switchEditorialProfile,
@@ -51,7 +51,7 @@ function ProviderRow({ provider, selectedRuntime, accountState, editorialEnabled
         current && { providers: current.providers.map(item => item.provider === updated.provider ? updated : item) })
       if (action !== 'check') {
         setSwitchTarget(null)
-        void cache.invalidateQueries({ queryKey: ['codex-usage'], refetchType: 'none' })
+        void cache.resetQueries({ queryKey: ['editorial-usage', updated.provider] })
       }
     },
   })
@@ -94,7 +94,8 @@ function ProviderRow({ provider, selectedRuntime, accountState, editorialEnabled
           title={`Checked ${dateLabel(provider.checked_at)}${provider.cli_version ? ` · CLI ${provider.cli_version}` : ''}`}>
           <span className="status-dot" data-tone={login.tone} aria-hidden="true" />{checking ? 'Checking…' : login.label}
         </div>
-        {provider.provider === 'codex' && provider.signed_in && provider.version_matches && <CodexUsage key={provider.credential_mode} mode={provider.credential_mode} />}
+        {provider.signed_in && provider.version_matches && (provider.provider === 'codex' || provider.runtimes.length > 0) &&
+          <ProviderUsage key={provider.credential_mode} provider={provider.provider} name={name} mode={provider.credential_mode} />}
         <Button type="button" variant="ghost" size="icon-sm" aria-label={`Check status for ${name}`} title="Check status"
           disabled={update.isPending} onClick={() => update.mutate('check')}>
           <RefreshCw aria-hidden="true" />

@@ -24,7 +24,9 @@ Open **Gallery** to browse rendered clips as posters. Filter by title, streamer,
 
 In **Recordings**, search by title, source, or streamer name and filter by streamer, platform, or scan state. Each row links to its assigned streamer profile when one exists. The Recordings library uses `/v1/scans/library`.
 
-In **Settings → General → Editorial accounts**, use **Switch account** to choose the terminal account or a separate ClipFarm login. The dialog gives you the sign-in command to run from the ClipFarm backend folder. After sign-in, select **Check status**. **Usage** shows the rate-limit windows Codex reports for the selected account. Claude Code shows login status while its editorial runtime is pending.
+In **Settings → General → Editorial accounts**, use **Switch account** to choose the terminal account or a separate ClipFarm login. The dialog gives you the sign-in command to run from the ClipFarm backend folder. After sign-in, select **Check status**. Open **Usage** to see the rate limits Codex or Claude Code reports for the selected subscription.
+
+Choose a Codex or Claude model in **Default model**, **Find moments** or **Clip a time range**. The model determines which account runs the job. If a provider needs sign-in or hits its quota, resume that provider from the account banner when it is ready.
 
 | Step | Required backend processes |
 | --- | --- |

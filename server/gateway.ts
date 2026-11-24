@@ -7,10 +7,10 @@ const minimumTokenLength = 32
 const identifier = '[a-zA-Z0-9_-]+'
 const route = (path: string) => new RegExp(`^${path}$`)
 const editorialProvidersPath = '/v1/editorial/providers'
-const codexUsagePath = `${editorialProvidersPath}/codex/usage`
+const providerUsagePath = route(`${editorialProvidersPath}/(?:codex|claude)/usage`)
 const reads = [
   route(editorialProvidersPath),
-  route(codexUsagePath),
+  providerUsagePath,
   route('/v1/(?:clips|jobs|events|events/stream|scans|watches|streamers|settings|processes|storage|quality|analytics/overview|layouts|agent/status|live/status)'),
   route(`/v1/(?:clips|jobs|scans|streamers|layouts)/${identifier}`),
   route(`/v1/clips/${identifier}/edits`),
@@ -95,7 +95,7 @@ export function gateway({
       method: request.method,
       headers,
       timeout: channelLookupPath.test(path) ? channelLookupTimeoutMs
-        : path === editorialProvidersPath || path === codexUsagePath ? providerLookupTimeoutMs : upstreamTimeoutMs,
+        : path === editorialProvidersPath || providerUsagePath.test(path) ? providerLookupTimeoutMs : upstreamTimeoutMs,
     }, (upstreamResponse) => {
       for (const name of returnedHeaders) {
         const value = upstreamResponse.headers[name]
