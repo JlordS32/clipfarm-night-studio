@@ -78,6 +78,12 @@ export function deleteJson<T>(url: string, schema: ZodType<T>) {
 
 export type ErrorExplanation = { summary: string; hint: string; technical?: string }
 
+export const connectionErrorSummary = 'The ClipFarm backend is not responding.'
+
+export function isConnectionError(error: unknown) {
+  return error instanceof ApiError && (error.status === unreachable || error.status === 502 || error.status === 504)
+}
+
 // What went wrong in owner terms, what to do about it, and the request for anyone debugging.
 export function explainError(error: unknown): ErrorExplanation {
   const technical = error instanceof ApiError
@@ -93,8 +99,8 @@ export function explainError(error: unknown): ErrorExplanation {
   }
   if (!(error instanceof ApiError)) return { summary: 'Something went wrong in the app.', hint: 'Reload the page and try again.', technical: error instanceof Error ? error.message : undefined }
   switch (true) {
-    case error.status === unreachable || error.status === 502 || error.status === 504: return {
-      summary: 'The ClipFarm backend is not responding.', hint: 'Check that clipfarm start is running, then retry.', technical }
+    case isConnectionError(error): return {
+      summary: connectionErrorSummary, hint: 'Check that clipfarm start is running, then retry.', technical }
     case error.status === 401: return {
       summary: 'The backend refused the Night Studio token.', hint: 'Check CLIPFARM_API_TOKEN in .env.local, then restart Night Studio.', technical }
     case error.status === 404: return {
@@ -105,8 +111,6 @@ export function explainError(error: unknown): ErrorExplanation {
       summary: 'The backend refused this in its current state.', hint: withDetail('Refresh to see its latest state, then try again.'), technical }
     case error.status === 422: return {
       summary: 'The backend rejected some of the input.', hint: withDetail('Check the fields and try again.'), technical }
-    case error.status === 503: return {
-      summary: 'The backend is not ready.', hint: withDetail('Run clipfarm migrate, then restart clipfarm start.'), technical }
     case error.status >= 500: return {
       summary: 'The backend hit an error.', hint: 'Check the clipfarm start terminal for details, then retry.', technical }
     default: return { summary: `The backend returned HTTP ${error.status}.`, hint: withDetail('Retry, or check the backend terminal.'), technical }

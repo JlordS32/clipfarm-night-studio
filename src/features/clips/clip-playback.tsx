@@ -214,9 +214,11 @@ function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipRevie
         </div>
 
         <div className="clip-inspector">
-          <ReadNotice query={run} what="source details" />
-          <ReadNotice query={edits} what="edit history" />
           <div className="clip-inspector-section grid gap-3">
+            <div className="grid gap-1 empty:hidden">
+              <ReadNotice query={run} what="source details" />
+              <ReadNotice query={edits} what="edit history" />
+            </div>
             <label className="text-sm font-medium">Opened revision<Select value={String(opened)} disabled={decision.isPending}
               options={clip.revisions.map((item) => ({
                 value: String(item.id),

@@ -1,12 +1,27 @@
-import { useQuery } from '@tanstack/react-query'
-import { ApiError } from '../../shared/api'
+import { useEffect, useRef } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { isConnectionError } from '../../shared/api'
+import { isBackendNotReady, isBackendOffline } from '../../shared/backend-status'
+import { dismissConnectionError } from '../../shared/query-client'
 import { readinessQuery } from './api'
 
-const notReady = 503
-
 // One explanation for a backend that is down or not ready, so pages do not each fail with their own message.
-export function useBackendDown() {
-  const { error } = useQuery(readinessQuery)
-  if (!error) return undefined
-  return error instanceof ApiError && error.status === notReady ? 'not-ready' : 'unreachable'
+export function useBackendStatus() {
+  const { error, isSuccess, isFetching, refetch } = useQuery(readinessQuery)
+  const cache = useQueryClient()
+  const wasDown = useRef(false)
+  const state = !error ? undefined : isBackendNotReady(error) ? 'not-ready'
+    : isConnectionError(error) ? 'unreachable' : 'check-failed'
+  const offline = isBackendOffline(error)
+  useEffect(() => {
+    if (offline) {
+      wasDown.current = true
+      dismissConnectionError()
+    }
+    else if (isSuccess && wasDown.current) {
+      wasDown.current = false
+      void cache.invalidateQueries({ predicate: query => isConnectionError(query.state.error) })
+    }
+  }, [cache, isSuccess, offline])
+  return { state, offline, checking: isFetching, retry: refetch }
 }

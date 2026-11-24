@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { Skeleton } from '../../shared/skeleton'
+import { BackendUnavailableContext } from '../../shared/backend-status'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
+import { Film } from 'lucide-react'
 import { artifactUrl, clipCardRevision, type Clip } from './api'
 import { clipLink, clipStatus, clipTitle, layoutNames, revisionNumber } from './presentation'
 
@@ -36,7 +38,7 @@ export function ClipCard({ clip, select, selected = false, poster = false, showS
 
   const frame = <div className="clip-frame">
     <Thumbnail key={media} media={nearViewport ? media : undefined} duration={clip.technical?.duration_ms}
-      pending={!nearViewport || detail.isPending} />
+      pending={!nearViewport || detail.isPending} poster={poster} />
   </div>
   const state = <span className="clip-status"><i className="status-dot" data-tone={status.tone} />{status.text}</span>
   if (poster) {
@@ -73,7 +75,10 @@ export function ClipPosters({ clips }: { clips: Clip[] }) {
   return <ul className="clip-posters">{clips.map(clip => <ClipCard key={clip.run_id} clip={clip} poster />)}</ul>
 }
 
-function Thumbnail({ media, duration, pending, bare = false }: { media?: string | null; duration?: number; pending: boolean; bare?: boolean }) {
+function Thumbnail({ media, duration, pending, bare = false, poster = false }: {
+  media?: string | null; duration?: number; pending: boolean; bare?: boolean; poster?: boolean
+}) {
+  const backendUnavailable = useContext(BackendUnavailableContext)
   const [kind, setKind] = useState<'video' | 'image' | 'unavailable'>('video')
   const [decoded, setDecoded] = useState(false)
   const [seconds, setSeconds] = useState<number>()
@@ -101,7 +106,10 @@ function Thumbnail({ media, duration, pending, bare = false }: { media?: string 
       )}
       {url && kind === 'image' && <img className={frameClass} src={url} alt="" onLoad={() => setDecoded(true)} onError={() => setKind('unavailable')} />}
       {(!url && !pending || kind === 'unavailable') && (
-        <div className="absolute inset-0 grid place-items-center text-xs text-muted-foreground">{bare ? '-' : 'Preview unavailable'}</div>
+        <div className="absolute inset-0 grid content-center justify-items-center gap-2 bg-panel px-1 text-center text-xs text-muted-foreground" title="Preview unavailable">
+          <Film className={bare ? 'size-3.5' : 'size-5'} aria-hidden="true" />
+          <span className={poster && !backendUnavailable ? undefined : 'sr-only'}>Preview unavailable</span>
+        </div>
       )}
       {!bare && url && kind === 'video' && decoded && <span className={badge}><span aria-hidden="true">▶</span>{clipSeconds !== undefined ? durationLabel(clipSeconds) : 'Video'}</span>}
       {!bare && kind === 'image' && decoded && <span className={badge}>

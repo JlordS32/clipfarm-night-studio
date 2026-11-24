@@ -1,6 +1,7 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { explainError } from './api'
+import { connectionErrorSummary, explainError, isConnectionError } from './api'
+import { isBackendOffline, readinessQueryKey } from './backend-status'
 
 // The same failure from a polled query would toast every few seconds; repeat it at most this often.
 const repeatAfterMs = 60_000
@@ -29,14 +30,19 @@ export function reportUnexpectedError(error: unknown) {
   toastError(error)
 }
 
-// Every failed read or command also raises a toast, on top of the in-block error, so failures are noticed from any
-// page. Aborted requests are not failures.
+export function dismissConnectionError() {
+  toast.dismiss(connectionErrorSummary)
+  lastShown.delete(connectionErrorSummary)
+}
+
+// The connection banner and local read states cover transport failures. Commands still report their outcome.
 export function createQueryClient() {
-  return new QueryClient({
+  const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
     queryCache: new QueryCache({
       onError: (error, query) => {
-        if (!query.meta?.silentErrors && !(error instanceof DOMException && error.name === 'AbortError')) toastError(error)
+        const covered = isConnectionError(error) && isBackendOffline(client.getQueryState(readinessQueryKey)?.error)
+        if (!covered && !query.meta?.silentErrors && !(error instanceof DOMException && error.name === 'AbortError')) toastError(error)
       },
     }),
     mutationCache: new MutationCache({
@@ -45,4 +51,5 @@ export function createQueryClient() {
       },
     }),
   })
+  return client
 }

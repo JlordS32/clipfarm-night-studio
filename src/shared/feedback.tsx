@@ -1,46 +1,58 @@
-import { useState } from 'react'
-import { AlertCircle, ChevronDown, RotateCw } from 'lucide-react'
-import { explainError } from './api'
+import { useContext, type ReactNode } from 'react'
+import { AlertCircle, WifiOff } from 'lucide-react'
+import { explainError, isConnectionError } from './api'
+import { BackendUnavailableContext } from './backend-status'
 import { Button } from '@/components/ui/button'
+import './feedback.css'
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
 
 function TechnicalLine({ technical }: { technical?: string }) {
-  const [open, setOpen] = useState(false)
   if (!technical) return null
-  return <span className="text-xs text-muted-foreground">
-    <button type="button" className="inline-flex cursor-pointer items-center gap-0.5 hover:text-ink" aria-expanded={open} onClick={() => setOpen(!open)}>
-      Details<ChevronDown className={`size-3 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
-    </button>
-    {open && <code className="ml-2 font-mono">{technical}</code>}
-  </span>
+  return <details className="feedback-details">
+    <summary>Details</summary>
+    <code>{technical}</code>
+  </details>
 }
 
-// A failed read, shown inside the block that failed: what failed, what to do, and Retry. When a refresh fails over
-// data already on screen, a one-line notice keeps that data visible and says how old it is.
+function Retry({ retry, retrying }: { retry: () => void; retrying?: boolean }) {
+  return <Button className="feedback-retry" variant="ghost" size="sm" type="button" disabled={retrying} onClick={retry}>
+    {retrying ? 'Retrying…' : 'Retry'}
+  </Button>
+}
+
+export function WorkspaceNotice({ label, title, children, action, tone = 'warning' }: {
+  label?: string; title: string; children?: ReactNode; action?: ReactNode; tone?: 'offline' | 'warning' | 'quiet'
+}) {
+  const Icon = tone === 'offline' ? WifiOff : AlertCircle
+  return <div className="workspace-notice" data-tone={tone} role={tone === 'quiet' ? 'status' : 'alert'} aria-label={label}>
+    <Icon aria-hidden="true" />
+    <p><strong>{title}</strong>{children && <span>{children}</span>}</p>
+    {action}
+  </div>
+}
+
 export function ReadError({ error, retry, what = 'this', updatedAt, retrying = false }: {
   error: unknown; retry: () => void; what?: string; updatedAt?: number; retrying?: boolean
 }) {
+  const unavailable = useContext(BackendUnavailableContext) && isConnectionError(error)
+  if (unavailable && updatedAt) return null
   const { summary, hint, technical } = explainError(error)
-  const retryButton = <Button size="sm" variant="outline" type="button" disabled={retrying} onClick={retry}>
-    <RotateCw className={retrying ? 'animate-spin' : undefined} aria-hidden="true" />{retrying ? 'Retrying…' : 'Retry'}
-  </Button>
   if (updatedAt) return (
-    <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-      <AlertCircle className="size-4 text-destructive" aria-hidden="true" />
-      <span>Couldn't refresh {what}. Showing data from {timeFormat.format(updatedAt)}. {summary}</span>
-      <button type="button" className="text-ink underline-offset-4 hover:underline" onClick={retry} disabled={retrying}>Retry</button>
+    <div role="status" className="feedback-inline">
+      <p>Couldn't refresh {what}. <span>Last updated {timeFormat.format(updatedAt)}.</span></p>
+      <Retry retry={retry} retrying={retrying} />
     </div>
   )
   return (
-    <div role="alert" className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-lg border border-line bg-panel p-4">
-      <AlertCircle className="mt-0.5 size-4 text-destructive" aria-hidden="true" />
-      <div className="grid gap-1">
+    <div role="alert" className="feedback-panel">
+      <AlertCircle aria-hidden="true" />
+      <div>
         <p className="font-medium">Couldn't load {what}.</p>
-        <p className="text-sm text-muted-foreground">{summary} {hint}</p>
-        <TechnicalLine technical={technical} />
+        <p className="text-muted-foreground">{unavailable ? 'Waiting for the backend to reconnect.' : `${summary} ${hint}`}</p>
+        {!unavailable && <TechnicalLine technical={technical} />}
       </div>
-      <div className="col-start-2">{retryButton}</div>
+      <Retry retry={retry} retrying={retrying} />
     </div>
   )
 }
@@ -50,10 +62,12 @@ export function CommandError({ error }: { error: unknown }) {
   if (!error) return null
   const { summary, hint, technical } = explainError(error)
   return (
-    <div role="alert" className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-sm">
-      <AlertCircle className="mt-0.5 size-4 text-destructive" aria-hidden="true" />
-      <p><span className="font-medium">{summary}</span> <span className="text-muted-foreground">{hint}</span></p>
-      <span className="col-start-2"><TechnicalLine technical={technical} /></span>
+    <div role="alert" className="feedback-command">
+      <AlertCircle aria-hidden="true" />
+      <div>
+        <p><strong>{summary}</strong> <span className="text-muted-foreground">{hint}</span></p>
+        <TechnicalLine technical={technical} />
+      </div>
     </div>
   )
 }
@@ -62,8 +76,8 @@ export function CommandError({ error }: { error: unknown }) {
 export function FieldError({ message }: { message: string }) {
   if (!message) return null
   return (
-    <p role="alert" className="flex items-start gap-2 text-sm">
-      <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />{message}
+    <p role="alert" className="feedback-command">
+      <AlertCircle aria-hidden="true" />{message}
     </p>
   )
 }
@@ -71,12 +85,11 @@ export function FieldError({ message }: { message: string }) {
 type QueryState = { isError: boolean; error: unknown; data: unknown; dataUpdatedAt: number; isFetching: boolean; refetch: () => unknown }
 
 export function ReadNotice({ query, what }: { query: QueryState; what: string }) {
-  if (!query.isError) return null
-  return <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-    <AlertCircle className="size-3.5 text-destructive" aria-hidden="true" />
-    <span>Couldn't {query.data !== undefined ? 'refresh' : 'load'} {what}.</span>
-    <button type="button" className="text-ink underline-offset-4 hover:underline"
-      disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? 'Retrying…' : 'Retry'}</button>
+  const unavailable = useContext(BackendUnavailableContext)
+  if (!query.isError || (unavailable && isConnectionError(query.error))) return null
+  return <div role="status" className="feedback-inline feedback-inline-compact">
+    <p>Couldn't {query.data !== undefined ? 'refresh' : 'load'} {what}.</p>
+    <Retry retry={() => void query.refetch()} retrying={query.isFetching} />
   </div>
 }
 

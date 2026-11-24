@@ -1,15 +1,18 @@
-import { useBackendDown } from './use-backend-down'
+import { Button } from '@/components/ui/button'
+import { WorkspaceNotice } from '../../shared/feedback'
+import type { useBackendStatus } from './use-backend-down'
 
-export function BackendBanner() {
-  const state = useBackendDown()
+export function BackendBanner({ state, checking, retry }: ReturnType<typeof useBackendStatus>) {
   if (!state) return null
+  const action = <Button variant="outline" size="sm" type="button" disabled={checking} onClick={() => void retry()}>
+    {checking ? 'Checking…' : 'Check connection'}
+  </Button>
+  if (state === 'check-failed') return <WorkspaceNotice label="Backend status" title="Couldn't check backend status" tone="quiet" action={action} />
   return (
-    <div role="alert" aria-label="Backend status" className="border-b border-destructive/40 bg-destructive/10">
-      <p className="px-4 py-2 text-sm sm:px-8">
-        {state === 'not-ready'
-          ? <><span className="font-medium text-destructive">The backend is not ready.</span> Its database schema does not match the running code. Run <code className="font-mono">clipfarm migrate</code>, then restart <code className="font-mono">clipfarm start</code>.</>
-          : <><span className="font-medium text-destructive">The ClipFarm backend is not responding.</span> Start it with <code className="font-mono">clipfarm start</code>; this page refreshes when it is back.</>}
-      </p>
-    </div>
+    <WorkspaceNotice label="Backend status" tone="offline" title={state === 'not-ready' ? 'Backend needs attention' : 'Backend offline'} action={action}>
+      {state === 'not-ready'
+        ? <>Run <code>clipfarm migrate</code>, then restart <code>clipfarm start</code>.</>
+        : <>Showing last loaded data where available. Run <code>clipfarm start</code> to reconnect.</>}
+    </WorkspaceNotice>
   )
 }

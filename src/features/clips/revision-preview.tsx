@@ -1,7 +1,7 @@
 import { useState, type Ref } from 'react'
 import { Skeleton } from '../../shared/skeleton'
 import type { MediaPlayerInstance } from '@vidstack/react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Film } from 'lucide-react'
 import { label, sentence } from '../../shared/presentation'
 import { VideoPlayer } from '../../shared/media-player'
 import { artifactUrl, type ClipDetail } from './api'
@@ -63,9 +63,10 @@ export function ClipVideo({ id, title = 'Opened clip render', onReady, playerRef
       {format === 'image' && <img className="clip-video-still" src={artifactUrl(id)} alt="Opened still frame"
         onLoad={() => setMediaReady(true)} onError={() => setFormat('unavailable')} />}
       {format !== 'unavailable' && !mediaReady && <Skeleton className="clip-video-player pointer-events-none absolute z-10 aspect-[9/16] max-h-full" />}
-      {format === 'unavailable' && <figcaption className="mt-3 text-center text-sm" role="alert">
-        <p>The render could not be played. It may no longer be in storage.</p>
-        <Button className="mt-2" variant="outline" size="sm" type="button" onClick={() => {
+      {format === 'unavailable' && <figcaption className="clip-video-player grid aspect-[9/16] content-center justify-items-center gap-2 rounded-md border border-line bg-panel p-4 text-center text-sm" role="alert">
+        <Film className="size-5 text-muted-foreground" aria-hidden="true" />
+        <p className="font-medium">Preview unavailable</p>
+        <Button variant="ghost" size="sm" type="button" onClick={() => {
           setFormat('video')
           setMediaReady(false)
           setAttempt((value) => value + 1)

@@ -855,7 +855,7 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   await page.goto('/clips/missing-clip')
   const failure = page.getByRole('alert').filter({ hasText: "Couldn't load this clip." })
   await expect(failure).toContainText('Not found.')
-  await failure.getByRole('button', { name: 'Details' }).click()
+  await failure.getByText('Details', { exact: true }).click()
   await expect(failure).toContainText('HTTP 404 · GET /v1/clips/missing-clip')
   await expect(failure.getByRole('button', { name: 'Retry' })).toBeEnabled()
   await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Not found.' })).toBeVisible()
@@ -1052,10 +1052,13 @@ test('failed optional reads and media leave the rest of the workspace usable', a
     let failQuality = true
     let failStream = true
     let failProviders = false
+    let backendOffline = false
+    await page.route('**/health/ready', route => backendOffline ? route.fulfill({ status: 502, json: {} }) : route.continue())
     await page.route('**/v1/quality', route => failQuality ? route.fulfill({ status: 503, json: {} }) : route.continue())
     await page.route('**/v1/events/stream', route => failStream
       ? route.fulfill({ status: 200, contentType: 'text/event-stream', body: '' }) : route.continue())
-    await page.route('**/v1/editorial/providers', route => failProviders ? route.fulfill({ status: 503, json: {} }) : route.continue())
+    await page.route('**/v1/editorial/providers', route => failProviders
+      ? route.fulfill({ status: backendOffline ? 502 : 503, json: {} }) : route.continue())
     await page.goto('/')
     const quality = page.getByRole('region', { name: 'How it is going' })
     await expect(quality.getByRole('alert')).toContainText("Couldn't load the quality figures")
@@ -1072,6 +1075,23 @@ test('failed optional reads and media leave the rest of the workspace usable', a
     await expect(page.getByText('Live updates interrupted. Reconnecting…')).toBeHidden({ timeout: 10_000 })
     await expect(page.getByText("Couldn't refresh available editorial models.")).toBeVisible()
     await expect(findMoments).toBeEnabled()
+
+    backendOffline = true
+    failStream = true
+    const backendStatus = page.getByRole('alert', { name: 'Backend status' })
+    await expect(backendStatus.getByText('Backend offline', { exact: true })).toBeVisible({ timeout: 15_000 })
+    const modelNotice = page.getByRole('status').filter({ hasText: "Couldn't refresh available editorial models." })
+    await expect(modelNotice).toBeVisible()
+    await modelNotice.getByRole('button', { name: 'Retry' }).click()
+    await expect(page.getByText("Couldn't refresh available editorial models.")).toBeHidden()
+    await expect(page.getByText('Live updates interrupted. Reconnecting…')).toBeHidden()
+    await expect(quality.getByText('Pick rate', { exact: true })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Recording link' })).toBeEditable()
+    backendOffline = false
+    failStream = false
+    failProviders = false
+    await backendStatus.getByRole('button', { name: 'Check connection' }).click()
+    await expect(backendStatus).toBeHidden()
 
     await page.route('**/v1/layouts', route => route.fulfill({ status: 503, json: {} }))
     await page.goto('/settings/clips')

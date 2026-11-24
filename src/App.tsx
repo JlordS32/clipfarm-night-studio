@@ -9,7 +9,9 @@ import { AccountBanner, JobsPage, RunDetailPage } from './features/runs'
 import { RecordingPage, RecordingsListPage } from './features/recordings'
 import { AnalyticsPage } from './features/analytics'
 import { Dashboard } from './pages/dashboard'
-import { BackendBanner, ProcessBanner } from './features/processes'
+import { BackendBanner, ProcessBanner, useBackendStatus } from './features/processes'
+import { BackendUnavailableContext } from './shared/backend-status'
+import { WorkspaceNotice } from './shared/feedback'
 import { PageErrorBoundary, SectionErrorBoundary } from './shared/error-boundary'
 import { Button } from '@/components/ui/button'
 import { SettingsPage } from './features/settings'
@@ -23,17 +25,21 @@ import { useChangeStream } from './shared/change-stream'
 const queryClient = createQueryClient()
 function Workspace() {
   const updatesDelayed = useChangeStream()
+  const backend = useBackendStatus()
   const { pathname } = useLocation()
   const pageKey = useMatch('/settings/*') ? '/settings' : pathname
   const main = useRef<HTMLElement>(null)
   useEntrance(main, 'page', pageKey)
   return (
+    <BackendUnavailableContext.Provider value={backend.offline}>
     <WorkspaceShell>
-      <SectionErrorBoundary what="backend status"><BackendBanner /></SectionErrorBoundary>
-      <SectionErrorBoundary what="worker status"><ProcessBanner /></SectionErrorBoundary>
-      <SectionErrorBoundary what="editorial account status"><AccountBanner /></SectionErrorBoundary>
+      <SectionErrorBoundary what="backend status"><BackendBanner {...backend} /></SectionErrorBoundary>
+      {!backend.offline && <>
+          <SectionErrorBoundary what="worker status"><ProcessBanner /></SectionErrorBoundary>
+          <SectionErrorBoundary what="editorial account status"><AccountBanner /></SectionErrorBoundary>
+          {updatesDelayed && <WorkspaceNotice tone="quiet" title="Live updates interrupted. Reconnecting…" />}
+        </>}
       <SectionErrorBoundary what="activity notifications"><EventToasts /></SectionErrorBoundary>
-      {updatesDelayed && <p role="status" className="px-4 py-2 text-sm text-muted-foreground">Live updates interrupted. Reconnecting…</p>}
       <main ref={main} className="workspace-main" data-layout={pathname === '/clips' ? 'clips' : pathname === '/gallery' ? 'gallery' : undefined} key={pageKey}>
         <PageErrorBoundary key={pageKey}>
         <Routes>
@@ -64,6 +70,7 @@ function Workspace() {
         </PageErrorBoundary>
       </main>
     </WorkspaceShell>
+    </BackendUnavailableContext.Provider>
   )
 }
 
