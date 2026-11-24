@@ -14,7 +14,7 @@ import { Select } from '../../shared/select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import { StorageMeter } from '../storage'
+import { ClearClipsDialog, StorageMeter } from '../storage'
 
 type LimitName = 'manual_max_clips' | 'max_running_scans' | 'max_running_prepare' | 'max_running_render' | 'max_running_media'
 type Limit = { name: LimitName; label: string; hint: string; unit: string; max: number }
@@ -144,7 +144,10 @@ export function SettingsPage() {
             selectedRuntime={query.data.operational.editorial_runtime ?? query.data.environment.editorial_runtime} />
           {path === 'system' && <>
             <SettingsSection id="storage" title="Storage" description="Space used by rendered clips and their sources. Delete clips, clip jobs or recordings to free it.">
-              <div className="px-5 py-4"><StorageMeter /></div>
+              <div className="px-5 py-4">
+                <StorageMeter />
+                <div className="mt-3 flex justify-end"><ClearClipsDialog /></div>
+              </div>
             </SettingsSection>
             <EnvironmentSection environment={query.data.environment} />
           </>}

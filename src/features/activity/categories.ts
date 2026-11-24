@@ -18,7 +18,7 @@ const kindCategories: Record<string, Category> = {
   invocation_reserved: 'production', invocation_reconciled: 'production', lease_expired: 'production',
   reviewed: 'review', clip_edit_queued: 'review',
   failed: 'problem', expired: 'problem', cancelled: 'problem',
-  clip_deleted: 'deletion', run_deleted: 'deletion', recording_deleted: 'deletion', storage_cleaned: 'deletion',
+  clip_deleted: 'deletion', clips_cleared: 'deletion', run_deleted: 'deletion', recording_deleted: 'deletion', storage_cleaned: 'deletion',
   settings_updated: 'workspace', account_state: 'workspace', account_resumed: 'workspace',
   streamer_updated: 'workspace', streamer_merged: 'workspace',
 }

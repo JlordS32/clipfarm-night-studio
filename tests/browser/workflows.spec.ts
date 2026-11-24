@@ -902,3 +902,51 @@ test('owner sees why the editor skipped a picked moment and which jobs were dele
     await context.close()
   }
 })
+
+test('owner previews a date range and confirms clearing rendered clips', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ storageState: ownerSession, baseURL, timezoneId: 'Australia/Sydney' })
+  try {
+    const page = await context.newPage()
+    const clearPath = '/v1/storage/clips/clear'
+    const writes: unknown[] = []
+    page.on('request', request => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname === clearPath) writes.push(request.postDataJSON())
+    })
+    await page.goto('/settings/system')
+    const open = page.getByRole('button', { name: 'Clear clips…' })
+    const dialog = page.getByRole('dialog', { name: 'Clear clips' })
+    await open.click()
+    const dateRange = dialog.getByRole('combobox', { name: 'Date range' })
+    await expect(dateRange).toHaveText('Today')
+    await expect(dialog.getByText('1 clip will be removed.', { exact: false })).toBeVisible()
+    await dateRange.click()
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveText([
+      'Today', 'Last 7 days', 'Last 14 days', 'Last 30 days', 'All time',
+    ])
+    const request = page.waitForRequest(req => new URL(req.url()).pathname === clearPath && req.method() === 'GET')
+    await page.getByRole('option', { name: 'Last 7 days' }).click()
+    const start = await page.evaluate(() => {
+      const now = new Date()
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).toISOString()
+    })
+    expect(new URL((await request).url()).searchParams.get('rendered_from')).toBe(start)
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(dialog).toBeHidden()
+    expect(writes).toHaveLength(0)
+
+    await open.click()
+    await dateRange.click()
+    await page.getByRole('option', { name: 'All time' }).click()
+    await expect(dialog.getByText('2 clips will be removed.', { exact: false })).toBeVisible()
+    await expect(dialog.getByText('Skipping 1 clip with work in progress.', { exact: false })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Clear 2 clips' }).click()
+    await expect(dialog).toBeHidden()
+    expect(writes).toEqual([{
+      rendered_from: null, rendered_before: expect.any(String), selection: 'a'.repeat(64),
+    }])
+    await expect(page.getByText('Cleared 2 clips.', { exact: false })).toBeVisible()
+    await expect(page.getByLabel('Clip storage').getByText(/512 MB of/)).toBeVisible()
+  } finally {
+    await context.close()
+  }
+})

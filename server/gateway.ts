@@ -8,9 +8,11 @@ const identifier = '[a-zA-Z0-9_-]+'
 const route = (path: string) => new RegExp(`^${path}$`)
 const editorialProvidersPath = '/v1/editorial/providers'
 const providerUsagePath = route(`${editorialProvidersPath}/(?:codex|claude)/usage`)
+const clipClearPath = route('/v1/storage/clips/clear')
 const reads = [
   route(editorialProvidersPath),
   providerUsagePath,
+  clipClearPath,
   route('/v1/(?:clips|jobs|events|events/stream|scans|watches|streamers|settings|processes|storage|quality|analytics/overview|layouts|agent/status|live/status)'),
   route(`/v1/(?:clips|jobs|scans|streamers|layouts)/${identifier}`),
   route(`/v1/clips/${identifier}/edits`),
@@ -18,6 +20,7 @@ const reads = [
   route('/health/(?:live|ready)'),
 ]
 const commands = [
+  clipClearPath,
   route(`${editorialProvidersPath}/(?:codex|claude)/(?:check|profile)`),
   route('/v1/(?:imports|scans|watches|settings|layouts|layouts/preview|operations/resume-account)'),
   route(`/v1/layouts/${identifier}`),

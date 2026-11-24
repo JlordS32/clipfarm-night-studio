@@ -57,6 +57,7 @@ export function describe(event: ActivityEvent): Entry {
     case 'invocation_reconciled': return { text: 'Model call reconciled', to: run }
     case 'claimed': return { text: `Worker picked up the ${text(data.stage) || 'next'} stage`, to: run }
     case 'clip_deleted': return { text: 'Clip deleted', to: run }
+    case 'clips_cleared': return { text: 'Rendered clips cleared', to: '/settings/system' }
     case 'run_deleted': return { text: 'Clip job deleted' }
     case 'recording_deleted': return { text: 'Recording deleted' }
     case 'storage_cleaned': return { text: 'Unused files cleaned up', to: '/settings' }

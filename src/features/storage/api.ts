@@ -1,8 +1,9 @@
 import { queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
-import { deleteJson, readJson } from '../../shared/api'
+import { deleteJson, postJson, readJson } from '../../shared/api'
 
 const storagePath = '/v1/storage'
+const clipClearPath = `${storagePath}/clips/clear`
 const bytesPerMegabyte = 1024 ** 2
 const bytesPerGigabyte = 1024 ** 3
 
@@ -14,6 +15,16 @@ const deletion = z.object({
   deferred_artifacts: z.number().catch(0),
   run_ids: z.array(z.string()).optional(),
 })
+const clearPreview = z.object({
+  rendered_before: z.iso.datetime({ offset: true }),
+  selection: z.string(),
+  clips: z.number().int().nonnegative(),
+  skipped_clips: z.number().int().nonnegative(),
+})
+const clearResult = deletion.omit({ deleted: true, run_ids: true }).extend({
+  deleted_clips: z.number().int().nonnegative(),
+  skipped_clips: z.number().int().nonnegative(),
+})
 
 export type Deletion = z.infer<typeof deletion>
 export type DeletableKind = 'clip' | 'job' | 'recording'
@@ -24,6 +35,20 @@ export const storageQuery = queryOptions({
   queryKey: ['storage'],
   queryFn: ({ signal }) => readJson(storagePath, storage, signal),
 })
+
+export const clipClearPreviewQuery = (renderedFrom: string | null) => queryOptions({
+  queryKey: ['storage', 'clip-clear', renderedFrom],
+  queryFn: ({ signal }) => readJson(renderedFrom
+    ? `${clipClearPath}?rendered_from=${encodeURIComponent(renderedFrom)}` : clipClearPath, clearPreview, signal),
+  refetchOnWindowFocus: false,
+  meta: { silentErrors: true },
+})
+
+export function clearClips(renderedFrom: string | null, preview: z.infer<typeof clearPreview>) {
+  return postJson(clipClearPath, clearResult, {
+    rendered_from: renderedFrom, rendered_before: preview.rendered_before, selection: preview.selection,
+  })
+}
 
 export function deleteItem(kind: DeletableKind, id: string) {
   return deleteJson(`${deletionPaths[kind]}/${encodeURIComponent(id)}`, deletion)

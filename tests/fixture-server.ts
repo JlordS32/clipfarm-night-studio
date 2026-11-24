@@ -77,6 +77,8 @@ const environment = {
   detector_id: 'heuristic-v1', ranker_id: 'source-relative-v1',
 }
 const claudeRuntime = 'claude-tool-free-v1'
+let bulkCleared = false
+const clearSelection = 'a'.repeat(64)
 const editorialModels = [
   { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
   { id: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
@@ -230,7 +232,14 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
       recordings: [{ id: scan.id, url: scan.url, name: scan.name, creator: scan.creator, state: scan.state, created_at: scan.created_at }],
     })
     case '/v1/settings': return json(response, { operational, environment, editorial_models: editorialModels })
-    case '/v1/storage': return json(response, { used_bytes: 1288490189, limit_bytes: 5368709120, available_bytes: 4080218931 })
+    case '/v1/storage': return json(response, {
+      used_bytes: bulkCleared ? 536870912 : 1288490189,
+      limit_bytes: 5368709120, available_bytes: bulkCleared ? 4831838208 : 4080218931,
+    })
+    case '/v1/storage/clips/clear': return json(response, {
+      rendered_before: timestamp, selection: clearSelection, skipped_clips: 1,
+      clips: bulkCleared ? 0 : new URL(request.url ?? '/', 'http://localhost').searchParams.has('rendered_from') ? 1 : 2,
+    })
     case '/v1/analytics/overview': {
       const params = new URL(request.url ?? '/', 'http://localhost').searchParams
       const start = params.get('start')
@@ -341,6 +350,10 @@ async function writes(path: string, request: IncomingMessage, response: ServerRe
         ? claudeRuntime : environment.editorial_runtime
       return json(response, { operational, environment, editorial_models: editorialModels })
     case '/v1/editorial/providers/codex/check': return json(response, editorialProvider('codex'))
+    case '/v1/storage/clips/clear':
+      if (input.selection !== clearSelection || input.rendered_before !== timestamp) return json(response, {}, 409)
+      bulkCleared = true
+      return json(response, { deleted_clips: 2, skipped_clips: 1, reclaimed_bytes: 751619277, reclaimed_artifacts: 2, deferred_artifacts: 0 })
     case '/v1/editorial/providers/claude/check':
       claudeSignedIn = true
       return json(response, editorialProvider('claude'))

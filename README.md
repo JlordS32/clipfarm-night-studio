@@ -28,6 +28,8 @@ In **Settings → General → Editorial accounts**, use **Switch account** to ch
 
 Choose a model from a signed-in account in **Default model**, **Find moments** or **Clip a time range**. The model determines which account runs the job. If a provider needs sign-in or hits its quota, resume that provider from the account banner when it is ready.
 
+In **Settings → System → Storage**, open **Clear clips** and choose a range from **Today** to **All time**. Review the number of rendered clips before confirming. The date range follows each clip's latest render in your local time zone.
+
 | Step | Required backend processes |
 | --- | --- |
 | Find moments in a recording | API (`clipfarm start`) and scanner (`clipfarm scanner`) |
