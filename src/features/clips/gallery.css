@@ -51,6 +51,13 @@
 .gallery-posters[data-density="compact"] { --poster-min: 116px; gap: 12px 8px; }
 .gallery-posters > li { min-width: 0; }
 .gallery-posters .clip-poster .clip-frame { border-radius: 6px; }
+@media (prefers-reduced-motion: no-preference) {
+  .gallery-posters .clip-frame .skeleton::after {
+    background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--color-foreground) 26%, transparent) 50%, transparent 80%);
+    animation-timing-function: linear;
+    animation-delay: -0.45s;
+  }
+}
 .gallery-posters .clip-caption strong {
   display: -webkit-box;
   overflow: hidden;

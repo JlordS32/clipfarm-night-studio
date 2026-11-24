@@ -35,7 +35,8 @@ export function ClipCard({ clip, select, selected = false, poster = false, showS
   const status = clipStatus(clip)
 
   const frame = <div className="clip-frame">
-    {nearViewport && <Thumbnail key={media} media={media} duration={clip.technical?.duration_ms} pending={detail.isPending} />}
+    <Thumbnail key={media} media={nearViewport ? media : undefined} duration={clip.technical?.duration_ms}
+      pending={!nearViewport || detail.isPending} />
   </div>
   const state = <span className="clip-status"><i className="status-dot" data-tone={status.tone} />{status.text}</span>
   if (poster) {
@@ -75,31 +76,34 @@ export function ClipPosters({ clips }: { clips: Clip[] }) {
 function Thumbnail({ media, duration, pending, bare = false }: { media?: string | null; duration?: number; pending: boolean; bare?: boolean }) {
   const [kind, setKind] = useState<'video' | 'image' | 'unavailable'>('video')
   const [decoded, setDecoded] = useState(false)
-  const [metadataReady, setMetadataReady] = useState(false)
   const [seconds, setSeconds] = useState<number>()
   const secondsFromMetadata = duration === undefined ? undefined : duration / 1_000
   const url = media ? artifactUrl(media) : undefined
   const clipSeconds = seconds ?? secondsFromMetadata
   const frameClass = 'absolute inset-0 size-full object-contain'
   const badge = 'absolute right-2 bottom-2 inline-flex items-center gap-1 rounded border border-white/15 bg-black/80 px-1.5 py-0.5 font-mono text-[0.6875rem] text-white'
-  const loading = url ? (kind === 'video' && !metadataReady) || (kind === 'image' && !decoded) : pending
+  const loading = url ? kind !== 'unavailable' && !decoded : pending
   return (
     <>
       {loading && <div className="pointer-events-none absolute inset-0 z-10"><Skeleton className="size-full" /></div>}
       {url && kind === 'video' && (
-        <video className={frameClass} src={url + previewStart} preload="metadata" muted playsInline aria-hidden="true"
+        <video className={frameClass} src={url + previewStart} preload="auto" muted playsInline aria-hidden="true"
           onLoadedMetadata={(event) => {
-            setMetadataReady(true)
             const length = event.currentTarget.duration
             if (Number.isFinite(length) && length > 0) setSeconds(length)
           }}
-          onError={() => setKind('image')} />
+          onLoadedData={() => setDecoded(true)}
+          onCanPlay={() => setDecoded(true)}
+          onError={() => {
+            setDecoded(false)
+            setKind('image')
+          }} />
       )}
       {url && kind === 'image' && <img className={frameClass} src={url} alt="" onLoad={() => setDecoded(true)} onError={() => setKind('unavailable')} />}
       {(!url && !pending || kind === 'unavailable') && (
         <div className="absolute inset-0 grid place-items-center text-xs text-muted-foreground">{bare ? '-' : 'Preview unavailable'}</div>
       )}
-      {!bare && url && kind === 'video' && metadataReady && <span className={badge}><span aria-hidden="true">▶</span>{clipSeconds !== undefined ? durationLabel(clipSeconds) : 'Video'}</span>}
+      {!bare && url && kind === 'video' && decoded && <span className={badge}><span aria-hidden="true">▶</span>{clipSeconds !== undefined ? durationLabel(clipSeconds) : 'Video'}</span>}
       {!bare && kind === 'image' && decoded && <span className={badge}>
         <span aria-hidden="true" className="relative inline-block h-2.5 w-3 overflow-hidden rounded-[2px] border border-current after:absolute after:bottom-[-4px] after:left-[2px] after:size-2 after:rotate-45 after:border after:border-current" />Still
       </span>}

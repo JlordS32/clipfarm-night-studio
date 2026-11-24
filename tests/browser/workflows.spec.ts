@@ -8,9 +8,15 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await page.setViewportSize({ width: 390, height: 844 })
   expect((await request.get('/v1/clips')).status()).toBe(401)
   const galleryPath = '**/v1/clips/gallery**'
+  const artifactPath = `**/v1/artifacts/${'b'.repeat(64)}`
   const { promise: waitForGallery, resolve: releaseGallery } = Promise.withResolvers<void>()
+  const { promise: waitForPreview, resolve: releasePreview } = Promise.withResolvers<void>()
   await page.route(galleryPath, async route => {
     await waitForGallery
+    await route.continue()
+  })
+  await page.route(artifactPath, async route => {
+    await waitForPreview
     await route.continue()
   })
   await page.goto('/gallery?sort=oldest&group=streamer')
@@ -25,14 +31,34 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
     const poster = loading.locator('.clip-frame .skeleton').first()
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await expect.poll(() => poster.evaluate(element => getComputedStyle(element, '::after').animationName)).toBe('skeleton-shimmer')
+    const start = await poster.evaluate(element => getComputedStyle(element, '::after').transform)
+    await expect.poll(() => poster.evaluate(element => getComputedStyle(element, '::after').transform)).not.toBe(start)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await expect.poll(() => poster.evaluate(element => getComputedStyle(element, '::after').animationName)).toBe('none')
     await page.emulateMedia({ reducedMotion: null })
   } finally {
     releaseGallery()
   }
-  await expect(page.getByRole('list', { name: /^Clips for / }).getByRole('link')).toHaveCount(2)
+  const galleryLinks = page.getByRole('list', { name: /^Clips for / }).getByRole('link')
+  const preview = galleryLinks.filter({ hasText: 'Fixture clip' })
+  const previewSkeleton = preview.locator('.clip-frame .skeleton')
+  const previewVideo = preview.locator('video')
+  try {
+    await expect(galleryLinks).toHaveCount(2)
+    await expect(previewSkeleton).toBeVisible()
+    await previewVideo.dispatchEvent('loadedmetadata')
+    await expect(previewSkeleton).toBeVisible()
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect.poll(() => previewSkeleton.evaluate(element => getComputedStyle(element, '::after').animationName)).toBe('skeleton-shimmer')
+    await page.emulateMedia({ reducedMotion: null })
+  } finally {
+    releasePreview()
+  }
+  await expect(previewSkeleton).toHaveCount(0)
+  await expect.poll(() => previewVideo.evaluate(video => (video as HTMLVideoElement).readyState))
+    .toBeGreaterThanOrEqual(2)
   await page.unroute(galleryPath)
+  await page.unroute(artifactPath)
 
   const navigation = page.getByRole('navigation', { name: 'Workspace' })
   await navigation.getByRole('link', { name: 'Find moments' }).click()
