@@ -5,6 +5,8 @@ export const editorialModels = [
   { id: 'gpt-5.6-terra', label: 'GPT-5.6 Terra (balanced, lighter on usage)' },
   { id: 'gpt-5.6-luna', label: 'GPT-5.6 Luna (fast, for bulk picks)' },
   { id: 'gpt-6-astra', label: 'GPT-6 Astra (most capable, heaviest on usage)' },
+  { id: 'gpt-5.5', label: 'GPT-5.5' },
+  { id: 'gpt-5.2', label: 'GPT-5.2' },
 ] as const
 export const defaultEditorialModel = editorialModels[0].id
 

@@ -84,8 +84,8 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await expect(model).toHaveText('GPT-5.6 Sol')
   await model.click()
   await expect(page.getByRole('option', { name: /GPT-5.6 Sol/ })).toHaveAttribute('aria-selected', 'true')
-  await page.getByRole('option', { name: /GPT-5.6 Terra/ }).click()
-  await expect(model).toHaveText('GPT-5.6 Terra')
+  await page.getByRole('option', { name: 'GPT-5.2', exact: true }).click()
+  await expect(model).toHaveText('GPT-5.2')
   await model.focus()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Escape')
@@ -183,7 +183,7 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await page.getByRole('link', { name: 'Back to recording' }).click()
   await expect(page).toHaveURL(/\/recordings\/recording-one$/)
   await navigation.getByRole('link', { name: 'Find moments' }).click()
-  await expect(page.getByRole('combobox', { name: 'Editorial model' })).toHaveText('GPT-5.6 Terra')
+  await expect(page.getByRole('combobox', { name: 'Editorial model' })).toHaveText('GPT-5.2')
   await expect(page.getByRole('region', { name: 'Recent recordings' }).getByRole('link', { name: /Rodeo night/ })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Recent clips' }).getByText('Fixture clip', { exact: false }).first()).toBeVisible()
   const activity = page.getByRole('region', { name: 'Activity' })
@@ -284,10 +284,10 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await settingsSidebar.getByRole('link', { name: 'General' }).click()
   await expect(page.getByText('Saved: Moments kept per recording')).toBeVisible()
   await page.getByRole('combobox', { name: 'Default model' }).click()
-  await page.getByRole('option', { name: /GPT-5.6 Luna/ }).click()
+  await page.getByRole('option', { name: 'GPT-5.5', exact: true }).click()
   await expect(page.getByText('Saved: Default model')).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('combobox', { name: 'Default model' })).toHaveText('GPT-5.6 Luna')
+  await expect(page.getByRole('combobox', { name: 'Default model' })).toHaveText('GPT-5.5')
   await expect(moments).toHaveValue('35')
 
   // Returning to the saved value while a different save is pending must overwrite that pending value.
@@ -314,7 +314,7 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   }
   await page.evaluate(() => localStorage.removeItem('clipfarm.model'))
   await navigation.getByRole('link', { name: 'Find moments' }).click()
-  await expect(page.getByRole('combobox', { name: 'Editorial model' })).toHaveText('GPT-5.6 Luna')
+  await expect(page.getByRole('combobox', { name: 'Editorial model' })).toHaveText('GPT-5.5')
 
   ownerSession = await page.context().storageState()
   const crossOrigin = await page.context().request.post('/v1/scans/recording-one/picks', {
@@ -555,7 +555,11 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   await range.getByLabel('Recording link').fill('https://www.youtube.com/watch?v=iatsOnNoLiI')
   await range.getByLabel('Start (seconds)').fill('5')
   await range.getByLabel('End (seconds)').fill('20')
+  await range.getByRole('combobox', { name: 'Editorial model' }).click()
+  await page.getByRole('option', { name: 'GPT-5.2', exact: true }).click()
+  const imported = page.waitForRequest(request => request.method() === 'POST' && new URL(request.url()).pathname === '/v1/imports')
   await range.getByRole('button', { name: 'Queue clip' }).click()
+  expect((await imported).postDataJSON()).toMatchObject({ model: 'gpt-5.2' })
   await expect(range.getByRole('alert')).toBeVisible()
   await range.getByRole('button', { name: 'Queue clip' }).click()
   await expect(page).toHaveURL(/\/runs\/sample-run$/)
