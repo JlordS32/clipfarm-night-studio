@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { CommandError, FieldError, ReadNotice } from '../../shared/feedback'
 import { useCommandIdentity } from '../../shared/use-command-identity'
 import { defaultEditorialModel, settingsQuery, useEditorialModelOptions } from '../settings'
@@ -9,6 +9,26 @@ import { maximumNameLength, scanFields, startScan } from './api'
 import { Select } from '../../shared/select'
 import { useToast } from '../../shared/use-toast'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+
+// The warning about scanning with the AI editor off is shown once per browser.
+const editorOffNoticeKey = 'night-studio:editor-off-scan-notice'
+
+function editorOffNoticeSeen() {
+  try {
+    return window.localStorage.getItem(editorOffNoticeKey) === 'seen'
+  } catch {
+    return false
+  }
+}
+
+function rememberEditorOffNotice() {
+  try {
+    window.localStorage.setItem(editorOffNoticeKey, 'seen')
+  } catch {
+    // Without storage the notice simply shows again next time.
+  }
+}
 
 export function ScanForm() {
   const settingsRead = useQuery(settingsQuery)
@@ -26,6 +46,7 @@ export function ScanForm() {
   const navigate = useNavigate()
   const identity = useCommandIdentity('scan')
   const [validation, setValidation] = useState('')
+  const [waitingScan, setWaitingScan] = useState<Parameters<typeof startScan>[0]>()
   const notify = useToast()
   const creation = useMutation({
     mutationFn: async (payload: Parameters<typeof startScan>[0]) => startScan(payload, await identity.keyFor(payload)),
@@ -50,7 +71,17 @@ export function ScanForm() {
       return
     }
     setValidation('')
+    if (editorOff && !editorOffNoticeSeen()) {
+      setWaitingScan(result.data)
+      return
+    }
     creation.mutate(result.data)
+  }
+
+  function continueWithoutEditor() {
+    rememberEditorOffNotice()
+    if (waitingScan) creation.mutate(waitingScan)
+    setWaitingScan(undefined)
   }
 
   return (
@@ -68,6 +99,19 @@ export function ScanForm() {
         <FieldError message={validation} />
       </div>
       <CommandError error={creation.error} />
+      <Dialog open={waitingScan !== undefined} onOpenChange={(open) => { if (!open) setWaitingScan(undefined) }}>
+        <DialogContent className="border-line-hover bg-popover sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-medium">Scan without the AI editor?</DialogTitle>
+            <DialogDescription>The AI editor is off. Moments you pick will render as picked: the whole moment, the recording's name as title and your layout, with no editor choosing the cut or skipping weak moments. You can trim and change each clip afterwards.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button asChild variant="outline"><Link to="/settings/general">Turn on the AI editor</Link></Button>
+            <DialogClose asChild><Button variant="outline" type="button">Cancel</Button></DialogClose>
+            <Button type="button" onClick={continueWithoutEditor}>Find moments</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </form>
   )
 }
