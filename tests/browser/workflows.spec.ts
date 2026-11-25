@@ -1157,6 +1157,12 @@ test('owner switches the AI editor off so picks render as picked', async ({ brow
     await editor.click()
     await expect(editor).not.toBeChecked()
     await expect(page.getByText('Off: moments you pick render as picked', { exact: false })).toBeVisible()
+    await expect(page.getByRole('combobox', { name: 'Default model' })).toBeDisabled()
+    await page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name: 'Find moments' }).click()
+    const model = page.getByRole('combobox', { name: 'Editorial model' })
+    await expect(model).toBeDisabled()
+    await expect(model).toHaveText('AI editor off')
+    await page.goto('/settings/general')
     await editor.click()
     await expect(editor).toBeChecked()
   } finally {

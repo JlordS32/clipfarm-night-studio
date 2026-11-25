@@ -42,7 +42,9 @@ function ImportForm({ done }: { done: () => void }) {
   const models = useEditorialModelOptions(configuredModel, settings?.editorial_models)
   const [selection, setSelection] = useState<string | null>(null)
   const selectedModel = selection === null ? models.preferredModel : models.available(selection) ? selection : ''
-  const submissionModel = selectedModel || (settings?.operational.editorial_enabled === false ? configuredModel : '')
+  // With the AI editor off, the clip renders as picked, so there is no model to choose; the default is still sent.
+  const editorOff = settings?.operational.editorial_enabled === false
+  const submissionModel = selectedModel || (editorOff ? configuredModel : '')
   const [validation, setValidation] = useState('')
   const submission = useMutation({
     mutationFn: async (payload: Parameters<typeof importRecording>[0]) => importRecording(payload, await identity.keyFor(payload)),
@@ -80,8 +82,8 @@ function ImportForm({ done }: { done: () => void }) {
         <label className="grid gap-1 text-sm">Start (seconds)<Input name="start" type="number" min="0" step="0.001" placeholder="0" /></label>
         <label className="grid gap-1 text-sm">End (seconds)<Input name="end" type="number" min="0" step="0.001" placeholder="Automatic" /></label>
       </div>
-      <label className="grid gap-1 text-sm">Editorial model<Select value={selectedModel} onChange={setSelection}
-        disabled={!models.options.length} options={models.options} placeholder={models.placeholder} className="mt-0" /></label>
+      <label className="grid gap-1 text-sm" title={editorOff ? 'Turn the AI editor on in Settings to choose a model' : undefined}>Editorial model<Select value={editorOff ? '' : selectedModel} onChange={setSelection}
+        disabled={editorOff || !models.options.length} options={models.options} placeholder={editorOff ? 'AI editor off' : models.placeholder} className="mt-0" /></label>
       <p className="text-sm text-muted-foreground">A blank end uses up to 120 seconds from the start.</p>
       <FieldError message={validation} />
       <ReadNotice query={settingsRead} what="clip defaults" />

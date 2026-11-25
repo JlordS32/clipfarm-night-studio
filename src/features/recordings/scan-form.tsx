@@ -19,7 +19,9 @@ export function ScanForm() {
   const requestedModel = selection ?? models.preferredModel
   const selectedModel = settings && models.available(requestedModel) ? requestedModel : ''
   const modelPlaceholder = settings ? models.placeholder : loadingSettings ? 'Loading default…' : 'Settings unavailable'
-  const submissionModel = selectedModel || (settings?.operational.editorial_enabled === false ? configuredModel : '')
+  // With the AI editor off, picks render as picked, so there is no model to choose; the default is still sent.
+  const editorOff = settings?.operational.editorial_enabled === false
+  const submissionModel = selectedModel || (editorOff ? configuredModel : '')
   const cache = useQueryClient()
   const navigate = useNavigate()
   const identity = useCommandIdentity('scan')
@@ -57,8 +59,8 @@ export function ScanForm() {
         <label className="grow min-w-0"><span className="sr-only">Recording link</span><input className="w-full" name="url" type="url" required placeholder="Paste a recording link…" /></label>
         <Button disabled={creation.isPending || !submissionModel}>{creation.isPending ? 'Submitting…' : 'Find moments'} <span aria-hidden="true">→</span></Button>
       </div>
-      <div className="composer-options"><label>Editorial model<Select compact value={selectedModel} onChange={setSelection}
-        disabled={!settings || !models.options.length} options={models.options} placeholder={modelPlaceholder} /></label>
+      <div className="composer-options"><label title={editorOff ? 'Turn the AI editor on in Settings to choose a model' : undefined}>Editorial model<Select compact value={editorOff ? '' : selectedModel} onChange={setSelection}
+        disabled={editorOff || !settings || !models.options.length} options={models.options} placeholder={editorOff ? 'AI editor off' : modelPlaceholder} /></label>
       <label>Name (optional)<input name="name" maxLength={maximumNameLength} placeholder="Add name" /></label></div>
       <div className="grid gap-2 px-4 pb-3 empty:hidden">
         <ReadNotice query={settingsRead} what="scan defaults" />

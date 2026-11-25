@@ -254,9 +254,9 @@ function SettingsForm({ current, page, selectedRuntime, additionalModels }: {
             onCheckedChange={(checked) => flush('editorial_enabled', checked)} />
         </SettingRow>
         <SettingRow wide label={<span className="settings-label">Default model</span>} state={states.default_model}
-          hint="Preselected for new scans.">
+          hint={current.editorial_enabled ? 'Preselected for new scans.' : 'Used when the AI editor is on.'}>
           <Select name="default_model" aria-label="Default model" value={current.default_model}
-            disabled={states.default_model === 'saving' || !models.options.length}
+            disabled={!current.editorial_enabled || states.default_model === 'saving' || !models.options.length}
             options={models.options} placeholder={models.placeholder} onChange={(value) => flush('default_model', value)} className="mt-0" />
         </SettingRow>
       </SettingsSection>}

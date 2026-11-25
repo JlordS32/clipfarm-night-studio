@@ -19,7 +19,8 @@ export function RescanDialog({ model, disabled, pending, error, onOpen, onRescan
   const requestedModel = selection ?? model
   const selectedModel = models.available(requestedModel) ? requestedModel : ''
   const canSubmit = !disabled && !pending && (selection === null || !!selectedModel)
-  const placeholder = selection === null ? 'Keep current model' : models.placeholder
+  const editorOff = settings?.operational.editorial_enabled === false
+  const placeholder = editorOff ? 'AI editor off' : selection === null ? 'Keep current model' : models.placeholder
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -44,11 +45,12 @@ export function RescanDialog({ model, disabled, pending, error, onOpen, onRescan
         <form className="grid gap-4" onSubmit={submit}>
           <DialogHeader>
             <DialogTitle className="font-medium">Rescan recording</DialogTitle>
-            <DialogDescription>Rank this recording again and choose the editorial model for clips from new picks.</DialogDescription>
+            <DialogDescription>{editorOff ? 'Rank this recording again. The AI editor is off, so new picks render as picked.'
+              : 'Rank this recording again and choose the editorial model for clips from new picks.'}</DialogDescription>
           </DialogHeader>
-          <label className="grid gap-1 text-sm">Editorial model
-            <Select value={selectedModel} onChange={setSelection} options={models.options}
-              disabled={pending || !models.options.length} placeholder={placeholder} className="mt-0" />
+          <label className="grid gap-1 text-sm" title={editorOff ? 'Turn the AI editor on in Settings to choose a model' : undefined}>Editorial model
+            <Select value={editorOff ? '' : selectedModel} onChange={setSelection} options={models.options}
+              disabled={editorOff || pending || !models.options.length} placeholder={placeholder} className="mt-0" />
           </label>
           <CommandError error={error} />
           <ReadNotice query={settingsRead} what="the editorial model list" />
