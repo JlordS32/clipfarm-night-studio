@@ -114,6 +114,19 @@ function twitchGroup() {
   }
 }
 
+let anthropicKeyLastFour: string | null = null
+const anthropicModels = [{ id: 'api:anthropic/claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (Anthropic API)' }]
+function anthropicGroup() {
+  const saved = anthropicKeyLastFour !== null
+  return {
+    group: 'anthropic', label: 'Anthropic API', configured: saved,
+    fields: [{ name: 'api_key', label: 'API key', secret: true, configured: saved, ...(saved ? { last_four: anthropicKeyLastFour } : {}) }],
+    managed: saved ? [{ name: 'models', expires_at: null }] : [],
+    checked_at: saved ? timestamp : null,
+    check: saved ? { ok: true, message: 'Anthropic accepted this key; 1 models can edit' } : null,
+  }
+}
+
 function json(response: ServerResponse, body: unknown, status = 200) {
   response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body))
 }
@@ -248,8 +261,8 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
       watches: [{ id: watch.id, provider: watch.provider, channel_id: watch.channel_id, enabled: watch.enabled, candidate_enabled: watch.candidate_enabled }],
       recordings: [{ id: scan.id, url: scan.url, name: scan.name, creator: scan.creator, state: scan.state, created_at: scan.created_at }],
     })
-    case '/v1/settings': return json(response, { operational, environment: { ...environment, twitch_credentials_configured: twitchKeys !== null }, editorial_models: editorialModels })
-    case '/v1/secrets': return json(response, { key_state: twitchKeys ? 'ready' : 'uninitialized', key_message: 'Secrets key ready', groups: [twitchGroup()] })
+    case '/v1/settings': return json(response, { operational, environment: { ...environment, twitch_credentials_configured: twitchKeys !== null }, editorial_models: [...editorialModels, ...(anthropicKeyLastFour ? anthropicModels : [])] })
+    case '/v1/secrets': return json(response, { key_state: twitchKeys ? 'ready' : 'uninitialized', key_message: 'Secrets key ready', groups: [twitchGroup(), anthropicGroup()] })
     case '/v1/storage': return json(response, {
       used_bytes: bulkCleared ? 536870912 : 1288490189,
       limit_bytes: 5368709120, available_bytes: bulkCleared ? 4831838208 : 4080218931,
@@ -385,6 +398,12 @@ async function writes(path: string, request: IncomingMessage, response: ServerRe
       return json(response, twitchGroup())
     }
     case '/v1/secrets/twitch/check': return json(response, twitchGroup())
+    case '/v1/secrets/anthropic': {
+      const key = input.values?.api_key ?? ''
+      if (!key.startsWith('sk-ant-')) return json(response, { detail: 'Anthropic refused this API key.' }, 409)
+      anthropicKeyLastFour = key.slice(-4)
+      return json(response, anthropicGroup())
+    }
     case '/v1/storage/clips/clear':
       if (input.selection !== clearSelection || input.rendered_before !== timestamp) return json(response, {}, 409)
       bulkCleared = true

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { modelIdentifier } from './model-identifier'
 
 const youtubeId = /^[A-Za-z0-9_-]{11}$/
 const youtubeHosts = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com'])
@@ -21,5 +22,5 @@ export const recordingFields = z.object({
       (host === 'youtu.be' && youtubeId.test(path.slice(1))) ||
       (twitchHosts.has(host) && twitchVodPath.test(path))
   }, 'Use a public YouTube recording or Twitch VOD URL.'),
-  model: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/, 'Enter a configured model identifier.'),
+  model: z.string().trim().regex(modelIdentifier, 'Enter a configured model identifier.'),
 })

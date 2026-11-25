@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { editorialProvidersQuery, type EditorialProvider } from './editorial-api'
+import { apiModelPrefix } from '../../shared/model-identifier'
 
 const codexModels = [
   { value: 'gpt-5.6-sol', label: 'GPT-5.6 Sol', hint: 'Recommended for clip editing' },
@@ -24,15 +25,20 @@ export function useEditorialModelOptions(
   const usable = (provider: EditorialProvider) => provider.signed_in === true && provider.version_matches && provider.runtimes.length > 0
   const signedIn = (id: EditorialProvider['provider']) =>
     providers.some(provider => provider.provider === id && usable(provider))
-  const claudeModels = additionalModels.map(({ id, label }) => ({
+  const claudeModels = additionalModels.filter(({ id }) => !id.startsWith(apiModelPrefix)).map(({ id, label }) => ({
     value: id, label, hint: claudeHints[id] ?? 'Claude Code editorial model',
+  }))
+  // The backend lists an API model only after its key passed a check, so no sign-in applies.
+  const apiModels = additionalModels.filter(({ id }) => id.startsWith(apiModelPrefix)).map(({ id, label }) => ({
+    value: id, label, hint: 'Billed per token to your API key',
   }))
   const options = [
     ...(signedIn('codex') ? codexModels : []),
     ...(signedIn('claude') ? claudeModels : []),
+    ...apiModels,
   ]
-  // Codex validates custom catalog IDs at runtime. Claude requires an advertised ID.
-  if (signedIn('codex') && !configured.toLowerCase().startsWith('claude-')
+  // Codex validates custom catalog IDs at runtime. Claude and API models require an advertised ID.
+  if (signedIn('codex') && !configured.toLowerCase().startsWith('claude-') && !configured.startsWith(apiModelPrefix)
     && !codexModels.some(option => option.value === configured)) {
     options.unshift({ value: configured, label: configured, hint: 'Saved editorial model' })
   }

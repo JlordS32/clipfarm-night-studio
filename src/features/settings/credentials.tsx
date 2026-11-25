@@ -12,8 +12,15 @@ import {
 } from './credentials-api'
 
 // Where an owner gets each provider's credentials. Groups without an entry simply show no link.
-const providerConsoles: Record<string, { label: string; url: string }> = {
-  twitch: { label: 'Twitch developer console', url: 'https://dev.twitch.tv/console/apps' },
+const providerConsoles: Record<string, { lead: string; label: string; url: string; tail: string }> = {
+  twitch: {
+    lead: 'Create an app in the', label: 'Twitch developer console', url: 'https://dev.twitch.tv/console/apps',
+    tail: 'and paste its client ID and secret.',
+  },
+  anthropic: {
+    lead: 'Create a key in the', label: 'Anthropic Console', url: 'https://console.anthropic.com/settings/keys',
+    tail: 'and paste it here. Edits with Anthropic API models are billed per token to that key.',
+  },
 }
 const keyStateNotes: Partial<Record<Credentials['key_state'], string>> = {
   locked: 'This machine has no copy of the secrets key, so saved keys cannot be read here. Run clipfarm secrets import-key on the backend machine.',
@@ -87,7 +94,7 @@ function CredentialRow({ group }: { group: CredentialGroup }) {
     save.mutate(values)
   }
 
-  return <div className="credential-row">
+  return <div className="credential-row" role="group" aria-label={group.label}>
     <div className="credential-summary">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
@@ -100,11 +107,11 @@ function CredentialRow({ group }: { group: CredentialGroup }) {
             <dd className="font-mono">{field.secret ? `•••• ${field.last_four ?? ''}`.trim() : field.value ?? 'Saved'}</dd>
           </div>)}
           {token?.expires_at && <div><dt>Access token</dt><dd>Renewed automatically, valid until {when(token.expires_at)}</dd></div>}
-          {group.checked_at && <div><dt>Last check</dt><dd>{group.check?.ok === false ? group.check.message : when(group.checked_at)}</dd></div>}
+          {group.checked_at && <div><dt>Last check</dt><dd>{group.check?.ok === false ? group.check.message : [when(group.checked_at), group.check?.message].filter(Boolean).join(' · ')}</dd></div>}
         </dl>
         {!group.configured && providerConsole && <p className="mt-1 text-sm text-muted-foreground">
-          Create an app in the <a className="inline-flex items-center gap-0.5 underline underline-offset-4" href={providerConsole.url} target="_blank" rel="noreferrer">
-            {providerConsole.label}<ArrowUpRight className="size-3.5" aria-hidden="true" /></a> and paste its client ID and secret.
+          {providerConsole.lead} <a className="inline-flex items-center gap-0.5 underline underline-offset-4" href={providerConsole.url} target="_blank" rel="noreferrer">
+            {providerConsole.label}<ArrowUpRight className="size-3.5" aria-hidden="true" /></a> {providerConsole.tail}
         </p>}
       </div>
       {!editing && <div className="flex flex-wrap gap-2">

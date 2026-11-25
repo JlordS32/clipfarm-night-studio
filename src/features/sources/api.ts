@@ -2,6 +2,7 @@ import { queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 import { postJson, readJson } from '../../shared/api'
 import { statusRefreshMs } from '../../shared/presentation'
+import { modelIdentifier } from '../../shared/model-identifier'
 
 const watchesPath = '/v1/watches'
 const statusPath = '/v1/live/status'
@@ -18,7 +19,7 @@ const tuningNumber = (key: keyof typeof watchTuning) => z.number().int().min(wat
 const config = z.object({
   provider, channel_id: z.string().trim(),
   creator: z.string().trim().min(1, 'Enter a creator name.').max(200),
-  model: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/, 'Enter a valid model identifier.'),
+  model: z.string().trim().regex(modelIdentifier, 'Enter a valid model identifier.'),
   enabled: z.boolean(), candidate_enabled: z.boolean(),
   allowed_categories: z.array(z.string().trim().min(1).max(200)).max(20),
   online_poll_seconds: tuningNumber('online_poll_seconds'),
