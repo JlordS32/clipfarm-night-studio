@@ -7,6 +7,7 @@ const minimumTokenLength = 32
 const identifier = '[a-zA-Z0-9_-]+'
 const route = (path: string) => new RegExp(`^${path}$`)
 const editorialProvidersPath = '/v1/editorial/providers'
+const modelProbePath = '/v1/editorial/probe'
 const providerUsagePath = route(`${editorialProvidersPath}/(?:codex|claude)/usage`)
 const clipClearPath = route('/v1/storage/clips/clear')
 const reads = [
@@ -17,6 +18,7 @@ const reads = [
   route(`/v1/(?:clips|jobs|scans|streamers|layouts)/${identifier}`),
   route(`/v1/scans/${identifier}/poster`),
   route('/v1/secrets'),
+  route('/v1/editorial/api-usage'),
   route(`/v1/clips/${identifier}/edits`),
   route('/v1/artifacts/[a-f0-9]{64}'),
   route('/health/(?:live|ready)'),
@@ -29,6 +31,8 @@ const commands = [
   route('/v1/streamers/merge'),
   route(`/v1/secrets/${identifier}`),
   route(`/v1/secrets/${identifier}/check`),
+  route(`/v1/editorial/api-usage/${identifier}/limit`),
+  route(modelProbePath),
   route(`/v1/streamers/${identifier}`),
   route(`/v1/streamers/${identifier}/(?:channels|avatar)`),
   route(`/v1/clips/${identifier}/(?:reviews|edits)`),
@@ -47,6 +51,8 @@ const returnedHeaders = ['content-type', 'content-length', 'content-range', 'acc
 const upstreamTimeoutMs = 30_000
 const channelLookupTimeoutMs = 105_000
 const providerLookupTimeoutMs = 40_000
+// The paid model test waits for one full editorial call, which the backend allows three minutes.
+const modelProbeTimeoutMs = 200_000
 const channelLookupPath = route(`/v1/streamers/${identifier}/channels`)
 const noted = new Map<string, number>()
 const noteAfterMs = 60_000
@@ -116,6 +122,7 @@ export function gateway({
       method: request.method,
       headers,
       timeout: channelLookupPath.test(path) ? channelLookupTimeoutMs
+        : path === modelProbePath ? modelProbeTimeoutMs
         : path === editorialProvidersPath || providerUsagePath.test(path) ? providerLookupTimeoutMs : upstreamTimeoutMs,
     }, (upstreamResponse) => {
       const status = upstreamResponse.statusCode ?? 502

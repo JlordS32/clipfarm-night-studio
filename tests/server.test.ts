@@ -74,8 +74,12 @@ describe('API gateway', () => {
     await call(front.port, '/v1/secrets/twitch', { method: 'POST', headers, body: '{"values":{}}' })
     await call(front.port, '/v1/secrets/twitch/check', { method: 'POST', headers })
     await call(front.port, '/v1/secrets/twitch', { method: 'DELETE', headers })
+    await call(front.port, '/v1/editorial/api-usage')
+    await call(front.port, '/v1/editorial/api-usage/openai/limit', { method: 'POST', headers, body: '{}' })
+    await call(front.port, '/v1/editorial/probe', { method: 'POST', headers, body: '{}' })
     expect(received.map(({ method, url }) => `${method} ${url}`)).toEqual([
       'GET /v1/secrets', 'POST /v1/secrets/twitch', 'POST /v1/secrets/twitch/check', 'DELETE /v1/secrets/twitch',
+      'GET /v1/editorial/api-usage', 'POST /v1/editorial/api-usage/openai/limit', 'POST /v1/editorial/probe',
     ])
   })
 

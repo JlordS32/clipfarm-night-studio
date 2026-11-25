@@ -127,6 +127,34 @@ function anthropicGroup() {
   }
 }
 
+let compatibleBaseUrl: string | null = null
+let compatibleTested = false
+let compatibleLimit: number | null = null
+const compatibleModel = { id: 'api:compatible/llava', label: 'llava (OpenAI-compatible endpoint)' }
+function compatibleGroup() {
+  const saved = compatibleBaseUrl !== null
+  return {
+    group: 'compatible', label: 'OpenAI-compatible endpoint', configured: saved,
+    fields: [
+      { name: 'base_url', label: 'Base URL', secret: false, optional: false, configured: saved, ...(saved ? { value: compatibleBaseUrl, last_four: null } : {}) },
+      { name: 'api_key', label: 'API key', secret: true, optional: true, configured: saved, ...(saved ? { last_four: null, empty: true } : {}) },
+    ],
+    managed: saved ? [
+      { name: 'models', expires_at: null, value: JSON.stringify([compatibleModel]) },
+      ...(compatibleTested ? [{ name: 'probed', expires_at: null, value: JSON.stringify([compatibleModel]) }] : []),
+    ] : [],
+    checked_at: saved ? timestamp : null,
+    check: saved ? { ok: true, message: 'The endpoint accepted this key; 1 models found; test one before using it' } : null,
+  }
+}
+function apiUsage() {
+  return { providers: ['anthropic', 'openai', 'openrouter', 'compatible'].map((group) => ({
+    group, label: group, calls: group === 'compatible' && compatibleTested ? 1 : 0,
+    input_tokens: group === 'compatible' && compatibleTested ? 640 : 0, output_tokens: group === 'compatible' && compatibleTested ? 80 : 0,
+    cost_usd: null, monthly_token_limit: group === 'compatible' ? compatibleLimit : null,
+  })) }
+}
+
 function json(response: ServerResponse, body: unknown, status = 200) {
   response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body))
 }
@@ -261,8 +289,9 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
       watches: [{ id: watch.id, provider: watch.provider, channel_id: watch.channel_id, enabled: watch.enabled, candidate_enabled: watch.candidate_enabled }],
       recordings: [{ id: scan.id, url: scan.url, name: scan.name, creator: scan.creator, state: scan.state, created_at: scan.created_at }],
     })
-    case '/v1/settings': return json(response, { operational, environment: { ...environment, twitch_credentials_configured: twitchKeys !== null }, editorial_models: [...editorialModels, ...(anthropicKeyLastFour ? anthropicModels : [])] })
-    case '/v1/secrets': return json(response, { key_state: twitchKeys ? 'ready' : 'uninitialized', key_message: 'Secrets key ready', groups: [twitchGroup(), anthropicGroup()] })
+    case '/v1/settings': return json(response, { operational, environment: { ...environment, twitch_credentials_configured: twitchKeys !== null }, editorial_models: [...editorialModels, ...(anthropicKeyLastFour ? anthropicModels : []), ...(compatibleTested ? [compatibleModel] : [])] })
+    case '/v1/secrets': return json(response, { key_state: twitchKeys ? 'ready' : 'uninitialized', key_message: 'Secrets key ready', groups: [twitchGroup(), anthropicGroup(), compatibleGroup()] })
+    case '/v1/editorial/api-usage': return json(response, apiUsage())
     case '/v1/storage': return json(response, {
       used_bytes: bulkCleared ? 536870912 : 1288490189,
       limit_bytes: 5368709120, available_bytes: bulkCleared ? 4831838208 : 4080218931,
@@ -398,6 +427,16 @@ async function writes(path: string, request: IncomingMessage, response: ServerRe
       return json(response, twitchGroup())
     }
     case '/v1/secrets/twitch/check': return json(response, twitchGroup())
+    case '/v1/secrets/compatible':
+      compatibleBaseUrl = input.values?.base_url ?? compatibleBaseUrl
+      return json(response, compatibleGroup())
+    case '/v1/editorial/probe':
+      if (input.model !== compatibleModel.id) return json(response, { detail: 'This model is not listed for a saved, checked key.' }, 404)
+      compatibleTested = true
+      return json(response, { ok: true, model: input.model, message: 'Returned a valid editorial decision (keep)', usage: { input_tokens: 640, output_tokens: 80 } })
+    case '/v1/editorial/api-usage/compatible/limit':
+      compatibleLimit = input.monthly_tokens ?? null
+      return json(response, apiUsage())
     case '/v1/secrets/anthropic': {
       const key = input.values?.api_key ?? ''
       if (!key.startsWith('sk-ant-')) return json(response, { detail: 'Anthropic refused this API key.' }, 409)

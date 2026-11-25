@@ -10,12 +10,21 @@ import {
   checkCredentials, credentialsQuery, removeCredentials, saveCredentials,
   type CredentialGroup, type Credentials,
 } from './credentials-api'
+import { ApiEditorControls } from './api-editor-controls'
 
 // Where an owner gets each provider's credentials. Groups without an entry simply show no link.
 const providerConsoles: Record<string, { lead: string; label: string; url: string; tail: string }> = {
   twitch: {
     lead: 'Create an app in the', label: 'Twitch developer console', url: 'https://dev.twitch.tv/console/apps',
     tail: 'and paste its client ID and secret.',
+  },
+  openai: {
+    lead: 'Create a key in the', label: 'OpenAI dashboard', url: 'https://platform.openai.com/api-keys',
+    tail: 'and paste it here. Edits with OpenAI API models are billed per token to that key.',
+  },
+  openrouter: {
+    lead: 'Create a key in', label: 'OpenRouter settings', url: 'https://openrouter.ai/settings/keys',
+    tail: 'and paste it here. Edits are paid from that account’s credits.',
   },
   anthropic: {
     lead: 'Create a key in the', label: 'Anthropic Console', url: 'https://console.anthropic.com/settings/keys',
@@ -27,6 +36,7 @@ const keyStateNotes: Partial<Record<Credentials['key_state'], string>> = {
   mismatched: 'This machine holds a different secrets key from the one the database was sealed with. Import the right key with clipfarm secrets import-key.',
   unavailable: 'The backend cannot reach its secrets key store.',
 }
+const apiEditorGroups = new Set(['anthropic', 'openai', 'openrouter', 'compatible'])
 const timestamp = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 function when(value: string | null | undefined) {
@@ -82,7 +92,8 @@ function CredentialRow({ group }: { group: CredentialGroup }) {
   })
   const shown = status(group)
   const providerConsole = providerConsoles[group.group]
-  const token = group.managed[0]
+  const token = group.managed.find((item) => item.expires_at)
+  const isApiEditor = apiEditorGroups.has(group.group)
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -104,7 +115,7 @@ function CredentialRow({ group }: { group: CredentialGroup }) {
         <dl className="credential-facts">
           {group.fields.filter((field) => field.configured).map((field) => <div key={field.name}>
             <dt>{field.label}</dt>
-            <dd className="font-mono">{field.secret ? `•••• ${field.last_four ?? ''}`.trim() : field.value ?? 'Saved'}</dd>
+            <dd className="font-mono">{field.empty ? 'None' : field.secret ? `•••• ${field.last_four ?? ''}`.trim() : field.value ?? 'Saved'}</dd>
           </div>)}
           {token?.expires_at && <div><dt>Access token</dt><dd>Renewed automatically, valid until {when(token.expires_at)}</dd></div>}
           {group.checked_at && <div><dt>Last check</dt><dd>{group.check?.ok === false ? group.check.message : [when(group.checked_at), group.check?.message].filter(Boolean).join(' · ')}</dd></div>}
@@ -126,13 +137,17 @@ function CredentialRow({ group }: { group: CredentialGroup }) {
           : <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmRemove(true)}>Remove</Button>)}
       </div>}
     </div>
+    {isApiEditor && group.configured && <ApiEditorControls group={group} />}
+    {group.group === 'compatible' && !group.configured && <p className="mt-1 text-sm text-muted-foreground">
+      Point ClipFarm at a local model server such as Ollama (http://localhost:11434/v1) or LM Studio, or any OpenAI-compatible host. Leave the key blank if the server needs none.
+    </p>}
     <CommandError error={check.error} />
     <CommandError error={remove.error} />
     {editing && <form className="credential-form" aria-label={`${group.label} keys`} onSubmit={submit} autoComplete="off">
       {group.fields.map((field) => <label key={field.name} className="grid gap-1 text-sm">
-        <span className="text-muted-foreground">{field.label}</span>
+        <span className="text-muted-foreground">{field.label}{field.optional ? ' (optional)' : ''}</span>
         <Input name={field.name} type={field.secret ? 'password' : 'text'} autoComplete="off" spellCheck={false}
-          maxLength={512} required={!field.configured} defaultValue={field.secret ? undefined : field.value}
+          maxLength={512} required={!field.configured && !field.optional} defaultValue={field.secret ? undefined : field.value}
           placeholder={field.configured && field.secret ? 'Leave blank to keep the saved one' : undefined} />
       </label>)}
       <p className="text-sm text-muted-foreground">ClipFarm checks these with {group.label} before saving. A secret is never shown again.</p>
