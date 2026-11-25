@@ -15,9 +15,13 @@ const assetTypes: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.ttf': 'font/ttf',
+  '.woff2': 'font/woff2',
   '.webp': 'image/webp',
   '.png': 'image/png',
 }
+
+// Vite names built assets by content hash, so a file under /assets/ never changes and can be cached for good.
+const hashedAssetCache = 'public, max-age=31536000, immutable'
 
 type ReleaseOptions = { port: number; token: string | undefined; code: string; upstream?: string }
 
@@ -59,7 +63,7 @@ function serveStatic(request: IncomingMessage, response: ServerResponse) {
     response.writeHead(200, {
       'Content-Type': type,
       'Content-Length': info.size,
-      'Cache-Control': 'no-cache',
+      'Cache-Control': url.startsWith('/assets/') ? hashedAssetCache : 'no-cache',
     })
     if (request.method === 'HEAD') response.end()
     else createReadStream(file).on('error', () => response.destroy()).pipe(response)

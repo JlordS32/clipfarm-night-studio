@@ -1,5 +1,5 @@
-@font-face {font-family:"DM Sans";src:url("../../assets/fonts/sans-regular.ttf") format("truetype");font-weight:400 550;font-display:swap}
-@font-face {font-family:"DM Sans";src:url("../../assets/fonts/sans.ttf") format("truetype");font-weight:600 900;font-display:swap}
+@font-face {font-family:"DM Sans";src:url("../../assets/fonts/sans-regular.woff2") format("woff2");font-weight:400 550;font-display:swap}
+@font-face {font-family:"DM Sans";src:url("../../assets/fonts/sans.woff2") format("woff2");font-weight:600 900;font-display:swap}
 
 :root {color-scheme:dark;--workspace-bar:#101012;--workspace-inset:#141416;--workspace-selected:#242428;--workspace-primary-tint:color-mix(in srgb,var(--color-primary) 10%,transparent)}
 .workspace-shell {display:grid;grid-template-columns:200px minmax(0,1fr);min-height:100dvh}
