@@ -317,3 +317,6 @@
   border-radius: 50%;
   background: currentColor;
 }
+
+/* A recording can list hundreds of moments; rows off screen skip layout and paint until scrolled to. */
+.moment-row {content-visibility:auto;contain-intrinsic-size:auto 96px}

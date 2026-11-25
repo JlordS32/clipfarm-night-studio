@@ -354,7 +354,7 @@ function MomentRow({ scan, item, score, result, checked, active, disabled, toggl
   const pickProblem = result && item.state === 'available' ? pickLabels[result.status] : undefined
 
   return (
-    <li className={`grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 border-l-2 px-3 py-3 text-sm ${active
+    <li className={`moment-row grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 border-l-2 px-3 py-3 text-sm ${active
       ? 'border-l-primary bg-white/[0.06]' : `${signalsAgree(item) ? 'border-l-primary/35' : 'border-l-transparent'} hover:bg-white/[0.03]`}`}>
       <div className="pt-0.5">
         {item.state === 'available'

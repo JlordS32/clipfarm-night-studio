@@ -1,28 +1,71 @@
-import { useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef, type ComponentType } from 'react'
 import { useEntrance } from './shared/motion'
 import { WorkspaceShell } from './features/workspace'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createQueryClient, reportUnexpectedError } from './shared/query-client'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useMatch } from 'react-router'
-import { ClipPlayback, ClipsPage, GalleryPage } from './features/clips'
-import { AccountBanner, JobsPage, RunDetailPage } from './features/runs'
-import { RecordingPage, RecordingsListPage } from './features/recordings'
-import { AnalyticsPage } from './features/analytics'
-import { Dashboard } from './pages/dashboard'
+import { AccountBanner } from './features/runs'
 import { BackendBanner, ProcessBanner, useBackendStatus } from './features/processes'
 import { BackendUnavailableContext } from './shared/backend-status'
 import { WorkspaceNotice } from './shared/feedback'
 import { PageErrorBoundary, SectionErrorBoundary } from './shared/error-boundary'
 import { Button } from '@/components/ui/button'
-import { SettingsPage } from './features/settings'
-import { LayoutEditorPage, LayoutsPage } from './features/layouts'
-import { StreamerPage, StreamersPage } from './features/streamers'
-import { ActivityPage, EventToasts } from './features/activity'
+import { EventToasts } from './features/activity'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useChangeStream } from './shared/change-stream'
 
 const queryClient = createQueryClient()
+
+// Each page loads with its route, so the first screen does not download every feature. Once a page's code has
+// arrived it renders without suspending, so a navigation never shows the previous page while code loads.
+type PageModule = Record<string, unknown>
+const pageLoaders = {
+  dashboard: () => import('./pages/dashboard'),
+  analytics: () => import('./features/analytics/pages'),
+  recordings: () => import('./features/recordings/pages'),
+  clips: () => import('./features/clips/pages'),
+  runs: () => import('./features/runs/pages'),
+  activity: () => import('./features/activity/pages'),
+  streamers: () => import('./features/streamers/pages'),
+  settings: () => import('./features/settings/pages'),
+  layouts: () => import('./features/layouts/pages'),
+} satisfies Record<string, () => Promise<PageModule>>
+const loadedPages = new Map<keyof typeof pageLoaders, PageModule>()
+
+function preloadPages(group: keyof typeof pageLoaders) {
+  return pageLoaders[group]().then((module) => {
+    loadedPages.set(group, module)
+    return module
+  })
+}
+
+function routePage(group: keyof typeof pageLoaders, name: string) {
+  const page = (module: PageModule) => ({ default: module[name] as ComponentType })
+  return lazy(() => {
+    const loaded = loadedPages.get(group)
+    // A thenable that resolves synchronously lets React render a loaded page without suspending.
+    if (loaded) return { then: (resolve: (value: { default: ComponentType }) => void) => resolve(page(loaded)) } as Promise<{ default: ComponentType }>
+    return preloadPages(group).then(page)
+  })
+}
+
+const Dashboard = routePage('dashboard', 'Dashboard')
+const AnalyticsPage = routePage('analytics', 'AnalyticsPage')
+const RecordingsListPage = routePage('recordings', 'RecordingsListPage')
+const RecordingPage = routePage('recordings', 'RecordingPage')
+const ClipsPage = routePage('clips', 'ClipsPage')
+const GalleryPage = routePage('clips', 'GalleryPage')
+const ClipPlayback = routePage('clips', 'ClipPlayback')
+const JobsPage = routePage('runs', 'JobsPage')
+const RunDetailPage = routePage('runs', 'RunDetailPage')
+const ActivityPage = routePage('activity', 'ActivityPage')
+const StreamersPage = routePage('streamers', 'StreamersPage')
+const StreamerPage = routePage('streamers', 'StreamerPage')
+const SettingsPage = routePage('settings', 'SettingsPage')
+const LayoutsPage = routePage('layouts', 'LayoutsPage')
+const LayoutEditorPage = routePage('layouts', 'LayoutEditorPage')
+const pageLoading = <p role="status" className="text-sm text-muted-foreground">Loading…</p>
 function Workspace() {
   const updatesDelayed = useChangeStream()
   const backend = useBackendStatus()
@@ -42,6 +85,7 @@ function Workspace() {
       <SectionErrorBoundary what="activity notifications"><EventToasts /></SectionErrorBoundary>
       <main ref={main} className="workspace-main" data-layout={pathname === '/clips' ? 'clips' : pathname === '/gallery' ? 'gallery' : undefined} key={pageKey}>
         <PageErrorBoundary key={pageKey}>
+        <Suspense fallback={pageLoading}>
         <Routes>
           <Route index element={<Dashboard />} />
           <Route path="dashboard" element={<AnalyticsPage />} />
@@ -67,6 +111,7 @@ function Workspace() {
             <Button asChild className="justify-self-start"><Link to="/">Back to Find moments</Link></Button>
           </section>} />
         </Routes>
+        </Suspense>
         </PageErrorBoundary>
       </main>
     </WorkspaceShell>
@@ -75,6 +120,16 @@ function Workspace() {
 }
 
 export default function App() {
+  // The rest of the workspace's code downloads while the browser is idle after the first screen.
+  useEffect(() => {
+    const preloadAll = () => { for (const group of Object.keys(pageLoaders) as (keyof typeof pageLoaders)[]) void preloadPages(group) }
+    if ('requestIdleCallback' in window) {
+      const handle = window.requestIdleCallback(preloadAll, { timeout: 3000 })
+      return () => window.cancelIdleCallback(handle)
+    }
+    const timer = setTimeout(preloadAll, 1500)
+    return () => clearTimeout(timer)
+  }, [])
   useEffect(() => {
     const failed = (event: ErrorEvent) => { if (event.error) reportUnexpectedError(event.error) }
     const rejected = (event: PromiseRejectionEvent) => reportUnexpectedError(event.reason)
