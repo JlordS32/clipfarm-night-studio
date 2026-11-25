@@ -186,6 +186,13 @@ async function layouts(method: string, path: string, request: IncomingMessage, r
     if (path === '/v1/layouts/preview') await body(request)
     return response.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end(frameImage)
   }
+  if (path === '/v1/layouts/fonts') {
+    return json(response, { default: 'archivo-black', fonts: [
+      { id: 'archivo-black', name: 'Archivo Black' }, { id: 'anton', name: 'Anton' }, { id: 'bebas-neue', name: 'Bebas Neue' },
+    ] })
+  }
+  // The fixture has no font files; the editor falls back to its default face.
+  if (path.startsWith('/v1/layouts/fonts/')) return json(response, {}, 404)
   if (path === '/v1/layouts') {
     if (method === 'GET') return json(response, savedLayouts)
     const input = await body(request)

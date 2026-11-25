@@ -934,7 +934,15 @@ test('owner designs a custom layout and makes it the workspace default', async (
     await expect(page.getByLabel('Caption across')).not.toHaveValue('540')
     await page.getByRole('button', { name: 'Centre across' }).click()
     await expect(page.getByLabel('Caption across')).toHaveValue('540')
+    // Fonts and sizes for the title and captions are saved with the layout.
+    await page.getByRole('combobox', { name: 'Title font' }).click()
+    await page.getByRole('option', { name: 'Anton' }).click()
+    await page.getByLabel('Captions size').fill('100')
+    const saving = page.waitForRequest((request) => request.method() === 'POST' && new URL(request.url()).pathname === '/v1/layouts')
     await page.getByRole('button', { name: 'Save layout' }).click()
+    expect((await saving).postDataJSON().spec.typography).toEqual({
+      title: { font: 'anton', size: 58 }, captions: { font: 'archivo-black', size: 100 },
+    })
     await expect(page).toHaveURL(/\/layouts\/11111111-1111-4111-8111-000000000001$/)
 
     await page.getByRole('button', { name: 'Render exact preview' }).click()

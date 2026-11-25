@@ -16,6 +16,7 @@ const reads = [
   clipClearPath,
   route('/v1/(?:clips|jobs|events|events/stream|scans|watches|streamers|settings|processes|storage|quality|analytics/overview|layouts|agent/status|live/status)'),
   route(`/v1/(?:clips|jobs|scans|streamers|layouts)/${identifier}`),
+  route(`/v1/layouts/fonts/${identifier}`),
   route(`/v1/scans/${identifier}/poster`),
   route('/v1/secrets'),
   route('/v1/editorial/api-usage'),

@@ -36,6 +36,11 @@ export const layoutSpec = z.object({
   panels: z.array(panel).min(1).max(maximumPanels),
   band: z.object({ y: pixel, height: pixel, color: colour }).nullish(),
   captions: z.object({ centre_y: pixel, centre_x: pixel.optional() }),
+  // Layouts saved before fonts existed have no typography; the backend fills in its defaults.
+  typography: z.object({
+    title: z.object({ font: z.string(), size: z.number().int() }),
+    captions: z.object({ font: z.string(), size: z.number().int() }),
+  }).optional(),
 })
 const savedLayout = z.object({ id: identifier, name: z.string(), spec: layoutSpec, created_at: z.string(), updated_at: z.string() })
 

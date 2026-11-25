@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { canvasHeight, canvasWidth, type LayoutPanel, type LayoutSpec, type NormalizedRectangle } from './api'
+import { defaultCaptionSize, defaultTitleSize, fontFamily } from './fonts'
 import { captionCentre, clamp, clampFrame, even, panelPicture, panelSource, placeCaptions, type Frame, type Size } from './geometry'
 
 const nudge = 2
@@ -131,7 +132,8 @@ export function LayoutCanvas({ spec, frameUrl, webcam, selected, onSelect, onCha
           const offset = arrowOffset(event)
           if (offset && spec.band) onChange({ ...spec, band: { ...spec.band, y: clamp(even(spec.band.y + offset[1]), 0, canvasHeight - spec.band.height) } })
         }}>
-        <span style={{ color: isDark(spec.band.color) ? '#ffffff' : '#000000', fontSize: 58 * scale }}>{sampleTitle}</span>
+        <span style={{ color: isDark(spec.band.color) ? '#ffffff' : '#000000', fontSize: (spec.typography?.title.size ?? defaultTitleSize) * scale,
+          fontFamily: fontFamily(spec.typography?.title.font) }}>{sampleTitle}</span>
       </div>}
 
       <div className="layout-captions" role="button" tabIndex={0} aria-label="Captions" aria-pressed={selected === 'captions'}
@@ -144,7 +146,8 @@ export function LayoutCanvas({ spec, frameUrl, webcam, selected, onSelect, onCha
           const offset = arrowOffset(event)
           if (offset) onChange(placeCaptions(spec, caption.x + offset[0], caption.y + offset[1]))
         }}>
-        <span style={{ fontSize: 84 * scale }}>{sampleCaption}</span>
+        <span style={{ fontSize: (spec.typography?.captions.size ?? defaultCaptionSize) * scale,
+          fontFamily: fontFamily(spec.typography?.captions.font) }}>{sampleCaption}</span>
       </div>
     </div>
   )

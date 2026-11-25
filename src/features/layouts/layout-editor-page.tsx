@@ -15,6 +15,10 @@ import {
   previewWebcamQuery, renderPreview, sourceFrameUrl, updateLayout, type LayoutPanel, type LayoutSpec,
 } from './api'
 import { captionCentre, clampFrame, even, layoutProblems, placeCaptions } from './geometry'
+import {
+  defaultCaptionSize, defaultFont, defaultTitleSize, fontFamily, maximumCaptionSize, maximumTitleSize,
+  minimumCaptionSize, minimumTitleSize, useClipFonts,
+} from './fonts'
 import { LayoutCanvas, type Selection } from './layout-canvas'
 import { layoutPresets } from './presets'
 import { RegionPicker } from './region-picker'
@@ -57,6 +61,42 @@ function ColourField({ label, value, onChange }: { label: string; value: string;
       onChange={(event) => onChange(event.target.value)} />
     <span className="text-muted-foreground">{label}</span>
   </label>
+}
+
+type Typography = NonNullable<LayoutSpec['typography']>
+const defaultTypography: Typography = {
+  title: { font: defaultFont, size: defaultTitleSize },
+  captions: { font: defaultFont, size: defaultCaptionSize },
+}
+const textRows = [
+  { key: 'title', label: 'Title', min: minimumTitleSize, max: maximumTitleSize, sample: 'Your clip title' },
+  { key: 'captions', label: 'Captions', min: minimumCaptionSize, max: maximumCaptionSize, sample: 'WHAT A LANDING' },
+] as const
+
+// Fonts and sizes for the clip title and spoken captions, each shown in its own face.
+function TextSection({ spec, onChange }: { spec: LayoutSpec; onChange: (spec: LayoutSpec) => void }) {
+  const { fonts } = useClipFonts()
+  const typography = spec.typography ?? defaultTypography
+  const options = fonts.map((font) => ({ value: font.id, label: font.name }))
+  function change(key: keyof Typography, style: Partial<Typography[keyof Typography]>) {
+    onChange({ ...spec, typography: { ...typography, [key]: { ...typography[key], ...style } } })
+  }
+  return <section className="panel grid gap-3" aria-labelledby="layout-text">
+    <h2 id="layout-text" className="font-medium">Text</h2>
+    <p className="text-sm text-muted-foreground">Bundled fonts, so every machine renders clips the same. A title too long for its band shrinks to fit.</p>
+    {textRows.map((row) => <div key={row.key} className="grid gap-2">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="grid min-w-44 gap-1 text-sm"><span className="text-muted-foreground">{row.label} font</span>
+          <Select aria-label={`${row.label} font`} className="mt-0" value={typography[row.key].font}
+            options={options.length ? options : [{ value: typography[row.key].font, label: 'Loading fonts…' }]}
+            onChange={(font) => change(row.key, { font })} />
+        </label>
+        <NumberField label={`${row.label} size`} value={typography[row.key].size} min={row.min} max={row.max}
+          onChange={(size) => change(row.key, { size: Math.min(row.max, Math.max(row.min, Math.round(size))) })} />
+      </div>
+      <p className="layout-font-sample" style={{ fontFamily: fontFamily(typography[row.key].font) }}>{row.sample}</p>
+    </div>)}
+  </section>
 }
 
 export function LayoutEditorPage() {
@@ -314,6 +354,8 @@ function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: strin
               </label>
             </div>
           </section>
+
+          <TextSection spec={spec} onChange={setSpec} />
         </div>
       </div>
 
@@ -333,7 +375,7 @@ function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: strin
         <DialogContent className="max-h-[92dvh] overflow-y-auto border-line-hover bg-popover sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-medium">Exact preview</DialogTitle>
-            <DialogDescription>Rendered by ClipFarm the way clips will be, without captions.</DialogDescription>
+            <DialogDescription>Rendered by ClipFarm the way clips will be, with a sample title and caption.</DialogDescription>
           </DialogHeader>
           {preview && (failedPreview === preview ? <p role="alert">Couldn't display the rendered preview. Close this window and render it again.</p>
             : <img className="mx-auto max-h-[72dvh] rounded-md border border-line" src={preview} alt="Rendered layout preview" onError={() => setFailedPreview(preview)} />)}
