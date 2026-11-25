@@ -103,7 +103,7 @@ export function ScanForm() {
         <DialogContent className="border-line-hover bg-popover sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-medium">Scan without the AI editor?</DialogTitle>
-            <DialogDescription>The AI editor is off. Moments you pick will render as picked: the whole moment, the recording's name as title and your layout, with no editor choosing the cut or skipping weak moments. You can trim and change each clip afterwards.</DialogDescription>
+            <DialogDescription>The AI editor is off, so picked moments become clips as they are.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button asChild variant="outline"><Link to="/settings/general">Turn on the AI editor</Link></Button>
