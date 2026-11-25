@@ -1,7 +1,7 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
+import { liveRefreshMs } from '../../shared/change-stream'
 import { readJson } from '../../shared/api'
-import { statusRefreshMs } from '../../shared/presentation'
 
 const eventsPath = '/v1/events'
 // Fetch extra because routine events (claims, reservations) are hidden from the feed.
@@ -20,7 +20,7 @@ export type ActivityEvent = z.infer<typeof event>
 export const activityQuery = queryOptions({
   queryKey: ['activity', 'feed'],
   queryFn: ({ signal }) => readJson(`${eventsPath}?limit=${fetchLimit}`, z.array(event), signal),
-  refetchInterval: statusRefreshMs,
+  refetchInterval: liveRefreshMs,
 })
 
 const pageSize = 50
@@ -35,5 +35,5 @@ export const activityPages = infiniteQueryOptions({
     return readJson(`${eventsPath}?${params}`, z.array(event), signal)
   },
   getNextPageParam: (page) => page.length === pageSize ? page.at(-1)?.id : undefined,
-  refetchInterval: statusRefreshMs,
+  refetchInterval: liveRefreshMs,
 })

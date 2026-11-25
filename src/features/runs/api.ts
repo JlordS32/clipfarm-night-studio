@@ -1,5 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
+import { liveRefreshMs } from '../../shared/change-stream'
 import { postJson, readJson } from '../../shared/api'
 import { statusRefreshMs } from '../../shared/presentation'
 import { recordingFields } from '../../shared/recording-fields'
@@ -66,7 +67,7 @@ export function runListQuery(profileId?: string | null) {
       return readJson(`${jobsPath}?${params}`, z.array(run), signal)
     },
     getNextPageParam: (page) => page.length === pageSize ? page.at(-1)?.created_at : undefined,
-    refetchInterval: statusRefreshMs,
+    refetchInterval: liveRefreshMs,
   })
 }
 
@@ -85,7 +86,7 @@ export function runQuery(runId: string) {
 export const accountQuery = queryOptions({
   queryKey: ['account'],
   queryFn: ({ signal }) => readJson(accountPath, account, signal),
-  refetchInterval: statusRefreshMs,
+  refetchInterval: liveRefreshMs,
 })
 
 export function accountStates(data: z.infer<typeof account>): ProviderAccountState[] {

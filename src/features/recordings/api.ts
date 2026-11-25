@@ -1,5 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
+import { liveRefreshMs } from '../../shared/change-stream'
 import { ApiError, postJson, readJson } from '../../shared/api'
 import { clipLayoutPreference, type ClipLayoutPreference } from '../../shared/clip-layout'
 import { editorialVerdict } from '../../shared/editorial'
@@ -99,7 +100,7 @@ function listScans(limit: number, before: string | null, signal: AbortSignal, pr
 export const recentScansQuery = queryOptions({
   queryKey: ['scans', 'recent'],
   queryFn: ({ signal }) => listScans(recentCount, null, signal),
-  refetchInterval: statusRefreshMs,
+  refetchInterval: liveRefreshMs,
 })
 
 export function scanListQuery(profileId?: string | null) {
@@ -108,7 +109,7 @@ export function scanListQuery(profileId?: string | null) {
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) => listScans(pageSize, pageParam, signal, profileId),
     getNextPageParam: (page) => page.length === pageSize ? page.at(-1)?.created_at : undefined,
-    refetchInterval: statusRefreshMs,
+    refetchInterval: liveRefreshMs,
   })
 }
 
@@ -144,7 +145,7 @@ export function recordingLibraryQuery(filters?: URLSearchParams) {
       const last = page.scans.at(-1)
       if (last && page.scans.length === pageSize) return { at: last.created_at, id: last.id }
     },
-    refetchInterval: statusRefreshMs,
+    refetchInterval: liveRefreshMs,
   })
 }
 

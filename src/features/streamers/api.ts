@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
+import { liveRefreshMs } from '../../shared/change-stream'
 import { deleteJson, postJson, readJson } from '../../shared/api'
-import { statusRefreshMs } from '../../shared/presentation'
 
 const streamersPath = '/v1/streamers'
 const identifier = z.string().min(1)
@@ -68,14 +68,14 @@ function profileUrl(id: string) {
 export const streamersQuery = queryOptions({
   queryKey: ['streamers', 'list'],
   queryFn: ({ signal }) => readJson(streamersPath, z.array(profileSummary), signal),
-  refetchInterval: statusRefreshMs,
+  refetchInterval: liveRefreshMs,
 })
 
 export function streamerQuery(id: string) {
   return queryOptions({
     queryKey: ['streamers', 'detail', id],
     queryFn: ({ signal }) => readJson(profileUrl(id), profileDetail, signal),
-    refetchInterval: statusRefreshMs,
+    refetchInterval: liveRefreshMs,
   })
 }
 

@@ -43,6 +43,7 @@ let claudeSignedIn = false
 const credentialModes = { codex: 'dedicated', claude: 'shared' }
 const editRequests: { id: number; base_revision_id: number; changes: Record<string, unknown>; created_at: string; revision: number; state: string; attempts: number; published_revision_id: number | null }[] = []
 const streamHeartbeatMs = 10_000
+const fixtureChangeMs = 2_000
 const streamLifetimeMs = 50_000
 const jobStates: Record<string, string> = { 'fixture-running': 'running', 'fixture-failed': 'failed' }
 let servedWaiting = false
@@ -269,8 +270,12 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
       response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' })
       response.write('retry: 1000\nid: 7\nevent: ready\ndata: {"cursor":7}\n\n')
       const heartbeat = setInterval(() => response.write(': heartbeat\n\n'), streamHeartbeatMs)
+      // Fixture state moves on its own (waiting picks, renders), so announce a change the way the backend does
+      // for each committed event; the app then refreshes instead of waiting for its slow safety-net poll.
+      let cursor = 7
+      const changes = setInterval(() => response.write(`id: ${++cursor}\nevent: change\ndata: {"kind":"job_updated"}\n\n`), fixtureChangeMs)
       const rotate = setTimeout(() => response.end(), streamLifetimeMs)
-      response.on('close', () => { clearInterval(heartbeat); clearTimeout(rotate) })
+      response.on('close', () => { clearInterval(heartbeat); clearInterval(changes); clearTimeout(rotate) })
       return
     }
     case '/v1/processes': return json(response, { processes: [], scanners_online: 1, workers_online: createdScan ? 0 : 1 })

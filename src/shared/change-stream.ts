@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { statusRefreshMs } from './presentation'
 
 const streamPath = '/v1/events/stream'
 const batchMs = 250
@@ -7,10 +8,26 @@ const retryMs = [1_000, 2_000, 5_000, 15_000]
 
 type Frame = { id?: string; event?: string; data?: string }
 
+// While the stream is connected it refreshes changed views itself, so polling is only a safety net.
+const connectedRefreshMs = 60_000
+let streamConnected = false
+
+// A refetch interval for views the change stream keeps current: slow while it is connected, quick while it is down.
+export function liveRefreshMs() {
+  return streamConnected ? connectedRefreshMs : statusRefreshMs
+}
+
+function setConnected(cache: QueryClient, connected: boolean) {
+  if (streamConnected === connected) return
+  streamConnected = connected
+  // Intervals are re-read after each fetch, so refetching on-screen views applies the new pace at once.
+  if (!connected) void cache.refetchQueries({ type: 'active' })
+}
+
 // Which cached views a change touches. Scan frames carry scan progress and candidate picks; every other kind is a
 // committed activity event (job stage, review, edit, settings, account or deletion).
 function affectedKeys(kind: string): string[] {
-  if (kind === 'scan_updated' || kind === 'scan_candidate_updated') return ['scans', 'job-recordings', 'quality', 'analytics']
+  if (kind === 'scan_updated' || kind === 'scan_candidate_updated') return ['scans', 'job-recordings', 'quality', 'analytics', 'streamers']
   if (kind === 'settings_updated') return ['settings', 'activity']
   if (kind === 'editorial_provider_checked') return ['editorial-providers', 'activity']
   if (kind === 'editorial_credential_mode_changed') return ['editorial-providers', 'editorial-usage', 'account', 'activity']
@@ -74,6 +91,7 @@ async function follow(cache: QueryClient, signal: AbortSignal, setDelayed: (dela
           buffer = buffer.slice(end + 2)
           if (frame.event === 'ready') {
             ready = true
+            setConnected(cache, true)
             const reconnecting = failures > 0
             failures = 0
             setDelayed(false)
@@ -91,6 +109,7 @@ async function follow(cache: QueryClient, signal: AbortSignal, setDelayed: (dela
     } catch {
       if (signal.aborted) return
       failures += 1
+      setConnected(cache, false)
       setDelayed(true)
     }
     await new Promise(resolve => window.setTimeout(resolve, retryMs[Math.min(failures, retryMs.length - 1)]))
@@ -104,7 +123,10 @@ export function useChangeStream() {
   useEffect(() => {
     const controller = new AbortController()
     void follow(cache, controller.signal, setDelayed)
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      streamConnected = false
+    }
   }, [cache])
   return delayed
 }

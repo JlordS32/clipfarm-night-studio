@@ -1,6 +1,7 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 import { postJson, readJson } from '../../shared/api'
+import { liveRefreshMs } from '../../shared/change-stream'
 
 const clipsPath = '/v1/clips'
 export { artifactUrl } from '../../shared/artifact-url'
@@ -69,7 +70,7 @@ export function clipListQuery(profileId?: string | null) {
     getNextPageParam: (lastPage) => lastPage.length === pageSize
       ? lastPage.at(-1)?.current_revision_id
       : undefined,
-    refetchInterval: activeRefreshMs,
+    refetchInterval: liveRefreshMs,
   })
 }
 
@@ -103,7 +104,7 @@ export function clipQuery(runId: string) {
   return queryOptions({
     queryKey: ['clips', 'detail', runId],
     queryFn: ({ signal }) => readJson(`${clipsPath}/${encodeURIComponent(runId)}`, clipDetail, signal),
-    refetchInterval: activeRefreshMs,
+    refetchInterval: liveRefreshMs,
   })
 }
 
