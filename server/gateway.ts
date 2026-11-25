@@ -16,6 +16,7 @@ const reads = [
   route('/v1/(?:clips|jobs|events|events/stream|scans|watches|streamers|settings|processes|storage|quality|analytics/overview|layouts|agent/status|live/status)'),
   route(`/v1/(?:clips|jobs|scans|streamers|layouts)/${identifier}`),
   route(`/v1/scans/${identifier}/poster`),
+  route('/v1/secrets'),
   route(`/v1/clips/${identifier}/edits`),
   route('/v1/artifacts/[a-f0-9]{64}'),
   route('/health/(?:live|ready)'),
@@ -26,6 +27,8 @@ const commands = [
   route('/v1/(?:imports|scans|watches|settings|layouts|layouts/preview|operations/resume-account)'),
   route(`/v1/layouts/${identifier}`),
   route('/v1/streamers/merge'),
+  route(`/v1/secrets/${identifier}`),
+  route(`/v1/secrets/${identifier}/check`),
   route(`/v1/streamers/${identifier}`),
   route(`/v1/streamers/${identifier}/(?:channels|avatar)`),
   route(`/v1/clips/${identifier}/(?:reviews|edits)`),
@@ -36,6 +39,7 @@ const commands = [
 const deletions = [
   route(`/v1/(?:clips|jobs|scans|layouts)/${identifier}`),
   route(`/v1/streamers/${identifier}/channels/${identifier}`),
+  route(`/v1/secrets/${identifier}`),
 ]
 const forwardedHeaders = ['content-type', 'content-length', 'range', 'if-range', 'idempotency-key', 'last-event-id']
 const returnedHeaders = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'content-disposition', 'location', 'x-accel-buffering']

@@ -98,6 +98,22 @@ function editorialProvider(provider: 'codex' | 'claude') {
   }
 }
 
+// Twitch keys as the backend reports them: never the secret, only its last four characters.
+let twitchKeys: { client_id: string; last_four: string } | null = null
+function twitchGroup() {
+  const saved = twitchKeys
+  return {
+    group: 'twitch', label: 'Twitch', configured: saved !== null,
+    fields: [
+      { name: 'client_id', label: 'Client ID', secret: false, configured: saved !== null, ...(saved ? { value: saved.client_id, last_four: null } : {}) },
+      { name: 'client_secret', label: 'Client secret', secret: true, configured: saved !== null, ...(saved ? { last_four: saved.last_four } : {}) },
+    ],
+    managed: saved ? [{ name: 'app_token', expires_at: '2026-12-25T12:00:00Z' }] : [],
+    checked_at: saved ? timestamp : null,
+    check: saved ? { ok: true, message: 'Twitch accepted these credentials' } : null,
+  }
+}
+
 function json(response: ServerResponse, body: unknown, status = 200) {
   response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body))
 }
@@ -232,7 +248,8 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
       watches: [{ id: watch.id, provider: watch.provider, channel_id: watch.channel_id, enabled: watch.enabled, candidate_enabled: watch.candidate_enabled }],
       recordings: [{ id: scan.id, url: scan.url, name: scan.name, creator: scan.creator, state: scan.state, created_at: scan.created_at }],
     })
-    case '/v1/settings': return json(response, { operational, environment, editorial_models: editorialModels })
+    case '/v1/settings': return json(response, { operational, environment: { ...environment, twitch_credentials_configured: twitchKeys !== null }, editorial_models: editorialModels })
+    case '/v1/secrets': return json(response, { key_state: twitchKeys ? 'ready' : 'uninitialized', key_message: 'Secrets key ready', groups: [twitchGroup()] })
     case '/v1/storage': return json(response, {
       used_bytes: bulkCleared ? 536870912 : 1288490189,
       limit_bytes: 5368709120, available_bytes: bulkCleared ? 4831838208 : 4080218931,
@@ -304,6 +321,9 @@ function deletes(path: string, response: ServerResponse) {
       stillDeleted = true
       return json(response, { ...removed, run_id: 'fixture-still' })
     case '/v1/jobs/fixture-failed': return json(response, { ...removed, run_id: 'fixture-failed', deferred_artifacts: 1 })
+    case '/v1/secrets/twitch':
+      twitchKeys = null
+      return json(response, twitchGroup())
     default: return json(response, {}, 409)
   }
 }
@@ -355,6 +375,16 @@ async function writes(path: string, request: IncomingMessage, response: ServerRe
         ? claudeRuntime : environment.editorial_runtime
       return json(response, { operational, environment, editorial_models: editorialModels })
     case '/v1/editorial/providers/codex/check': return json(response, editorialProvider('codex'))
+    case '/v1/secrets/twitch': {
+      const values = input.values ?? {}
+      const secret = values.client_secret ?? (twitchKeys ? 'kept-secret' : '')
+      if (secret === 'wrong-secret') return json(response, { detail: 'Twitch refused this client ID and secret.' }, 409)
+      const clientId = values.client_id ?? twitchKeys?.client_id
+      if (!clientId || !secret) return json(response, { detail: 'Twitch client secret is required.' }, 409)
+      twitchKeys = { client_id: clientId, last_four: values.client_secret ? values.client_secret.slice(-4) : twitchKeys?.last_four ?? '' }
+      return json(response, twitchGroup())
+    }
+    case '/v1/secrets/twitch/check': return json(response, twitchGroup())
     case '/v1/storage/clips/clear':
       if (input.selection !== clearSelection || input.rendered_before !== timestamp) return json(response, {}, 409)
       bulkCleared = true

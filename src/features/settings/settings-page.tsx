@@ -11,6 +11,7 @@ import { useLayoutOptions } from '../layouts'
 import { useToast } from '../../shared/use-toast'
 import { operationalFields, saveSettings, settingsQuery, type OperationalSettings, type Settings } from './api'
 import { EditorialProviders } from './editorial-providers'
+import { CredentialsPanel } from './credentials'
 import { useEditorialModelOptions } from './models'
 import { Select } from '../../shared/select'
 import { Button } from '@/components/ui/button'
@@ -30,7 +31,7 @@ const pageNames = { general: 'General', clips: 'Clips', system: 'System' } as co
 const pageDescriptions = {
   general: 'Editorial accounts, models and recording scans.',
   clips: 'How clips are laid out and how many are made at once.',
-  system: 'Storage and the backend this workspace runs on.',
+  system: 'Keys, storage and the backend this workspace runs on.',
 } as const
 type PageId = keyof typeof pageNames
 const defaultPage: PageId = 'general'
@@ -38,7 +39,7 @@ const defaultPage: PageId = 'general'
 const legacyPages = new Map<string, PageId>([
   ['editorial', 'general'], ['find-moments', 'general'], ['clip-production', 'clips'],
   ['clip-production/clip-layout', 'clips'], ['clip-production/worker-limits', 'clips'],
-  ['storage', 'system'], ['environment', 'system'],
+  ['storage', 'system'], ['environment', 'system'], ['keys', 'system'],
   ['#editorial', 'general'], ['#scanning', 'general'], ['#production', 'clips'],
   ['#clip-layout', 'clips'], ['#worker-limits', 'clips'], ['#storage', 'system'], ['#environment', 'system'],
 ])
@@ -143,7 +144,7 @@ export function SettingsPage() {
           <div className="grid gap-6">
             {(path === 'general' ? [['Editorial', 2], ['Editorial accounts', 2], ['Find moments', 2]] as const
               : path === 'clips' ? [['Clip layout', 2], ['Worker limits', 3]] as const
-                : [['Storage', 1], ['Environment', 6]] as const).map(([title, count]) =>
+                : [['Keys', 1], ['Storage', 1], ['Environment', 6]] as const).map(([title, count]) =>
               <SettingsSection key={title} id={title.toLowerCase().replaceAll(' ', '-')} title={title}>
                 <SkeletonRows count={count} className="settings-rows" />
               </SettingsSection>)}
@@ -154,6 +155,9 @@ export function SettingsPage() {
             additionalModels={query.data.editorial_models}
             selectedRuntime={query.data.operational.editorial_runtime ?? query.data.environment.editorial_runtime} />
           {path === 'system' && <>
+            <SettingsSection id="keys" title="Keys" description="Provider credentials, checked with the provider before saving and stored encrypted on the backend.">
+              <SectionErrorBoundary what="keys"><CredentialsPanel /></SectionErrorBoundary>
+            </SettingsSection>
             <SettingsSection id="storage" title="Storage" description="Space used by rendered clips and their sources. Delete clips, clip jobs or recordings to free it.">
               <div className="px-5 py-4">
                 <SectionErrorBoundary what="the storage meter"><StorageMeter /></SectionErrorBoundary>

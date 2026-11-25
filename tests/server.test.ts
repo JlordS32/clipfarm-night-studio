@@ -67,6 +67,18 @@ describe('API gateway', () => {
     expect(received).toEqual([{ method: 'GET', url: '/v1/jobs?limit=5', authorization: `Bearer ${token}` }])
   })
 
+  it('forwards the key routes Night Studio uses', async () => {
+    received.length = 0
+    const headers = { origin: `http://127.0.0.1:${front.port}`, 'content-type': 'application/json' }
+    await call(front.port, '/v1/secrets')
+    await call(front.port, '/v1/secrets/twitch', { method: 'POST', headers, body: '{"values":{}}' })
+    await call(front.port, '/v1/secrets/twitch/check', { method: 'POST', headers })
+    await call(front.port, '/v1/secrets/twitch', { method: 'DELETE', headers })
+    expect(received.map(({ method, url }) => `${method} ${url}`)).toEqual([
+      'GET /v1/secrets', 'POST /v1/secrets/twitch', 'POST /v1/secrets/twitch/check', 'DELETE /v1/secrets/twitch',
+    ])
+  })
+
   it('forwards health checks without the token', async () => {
     received.length = 0
     await call(front.port, '/health/ready')
@@ -84,6 +96,9 @@ describe('API gateway', () => {
       ['PUT', '/v1/jobs', origin],
       ['DELETE', '/v1/settings', origin],
       ['POST', '/v1/jobs/run-1/approve', origin],
+      ['GET', '/v1/secrets/twitch'],
+      ['POST', '/v1/secrets', origin],
+      ['POST', '/v1/secrets/twitch/reveal', origin],
     ]
     for (const [method, path, headers] of refused) {
       expect((await call(front.port, path, { method, headers })).status, `${method} ${path}`).toBe(404)
