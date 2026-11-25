@@ -36,7 +36,7 @@ function setConnected(cache: QueryClient, connected: boolean) {
 
 // Which cached views a change touches. Scan frames carry scan progress and candidate picks; every other kind is a
 // committed activity event (job stage, review, edit, settings, account or deletion).
-function affectedKeys(kind: string): string[] {
+export function affectedKeys(kind: string): string[] {
   if (kind === 'scan_updated' || kind === 'scan_candidate_updated') return ['scans', 'job-recordings', 'quality', 'analytics', 'streamers']
   if (kind === 'settings_updated') return ['settings', 'activity']
   if (kind === 'editorial_provider_checked') return ['editorial-providers', 'activity']
@@ -45,7 +45,7 @@ function affectedKeys(kind: string): string[] {
   return ['activity', 'runs', 'clips', 'clip-edits', 'clip-card', 'scans', 'storage', 'quality', 'streamers', 'analytics']
 }
 
-function parseFrame(text: string): Frame {
+export function parseFrame(text: string): Frame {
   const frame: Frame = {}
   for (const line of text.split('\n')) {
     const separator = line.indexOf(':')

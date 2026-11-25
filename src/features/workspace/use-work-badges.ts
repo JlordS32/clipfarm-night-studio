@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { clipPages, loadedClips, reviewGroup } from '../clips'
-import { busyStates, loadedRuns, retryStates, runPages } from '../runs'
+import { clipPages, loadedClips, reviewGroup, type Clip } from '../clips'
+import { busyStates, loadedRuns, retryStates, runPages, type Run } from '../runs'
 
 const badgeRefreshMs = 30_000
 
@@ -21,10 +21,15 @@ export function useWorkBadges() {
     ...runPages, refetchOnWindowFocus: false,
     refetchInterval: ({ state }) => state.data?.pages.length === 1 ? badgeRefreshMs : false,
   })
-  const waiting = loadedClips(clips.data?.pages).filter(clip => reviewGroup(clip) === 'ready').length
-  const unfinished = loadedRuns(jobs.data?.pages).filter(run => busyStates.has(run.state) || retryStates.has(run.state)).length
+  return workBadges(loadedClips(clips.data?.pages), clips.hasNextPage, loadedRuns(jobs.data?.pages), jobs.hasNextPage)
+}
+
+// Navigation badges from the loaded pages; `more` means further pages exist, so the count is a lower bound.
+export function workBadges(clips: Clip[], moreClips: boolean, runs: Run[], moreRuns: boolean) {
+  const waiting = clips.filter(clip => reviewGroup(clip) === 'ready').length
+  const unfinished = runs.filter(run => busyStates.has(run.state) || retryStates.has(run.state)).length
   return new Map([
-    ['/clips', badge(waiting, clips.hasNextPage, waiting === 1 ? 'clip to review' : 'clips to review')],
-    ['/jobs', badge(unfinished, jobs.hasNextPage, unfinished === 1 ? 'active or retryable clip job' : 'active or retryable clip jobs')],
+    ['/clips', badge(waiting, moreClips, waiting === 1 ? 'clip to review' : 'clips to review')],
+    ['/jobs', badge(unfinished, moreRuns, unfinished === 1 ? 'active or retryable clip job' : 'active or retryable clip jobs')],
   ])
 }

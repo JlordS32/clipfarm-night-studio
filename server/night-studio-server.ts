@@ -32,6 +32,7 @@ export function nightStudioServer({ port, token, code, upstream }: ReleaseOption
   if (!existsSync(indexPath)) throw new Error('Run npm run build before starting Night Studio.')
   const handleApi = gateway({ port, token, upstream })
   const session = ownerSession(port, code)
+  const serveStatic = staticFiles(dist)
 
   return createServer((request, response) => {
     if (request.headers.host !== `${localHost}:${port}`) {
@@ -42,15 +43,22 @@ export function nightStudioServer({ port, token, code, upstream }: ReleaseOption
   })
 }
 
-function serveStatic(request: IncomingMessage, response: ServerResponse) {
+// Serves a built app folder: files by extension and type, and index.html for every app route.
+export function staticFiles(directory: string) {
+  const root = resolve(directory)
+  const index = resolve(root, 'index.html')
+  return (request: IncomingMessage, response: ServerResponse) => serveStatic(root, index, request, response)
+}
+
+function serveStatic(root: string, index: string, request: IncomingMessage, response: ServerResponse) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     response.writeHead(405).end()
     return
   }
   const url = (request.url ?? '/').split('?')[0]
-  const file = extname(url) ? resolve(dist, `.${url}`) : indexPath
+  const file = extname(url) ? resolve(root, `.${url}`) : index
   const type = Object.hasOwn(assetTypes, extname(file)) ? assetTypes[extname(file)] : undefined
-  if (!file.startsWith(resolve(dist) + sep) || !type) {
+  if (!file.startsWith(root + sep) || !type) {
     response.writeHead(404).end()
     return
   }

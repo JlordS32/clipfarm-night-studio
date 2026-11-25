@@ -2,10 +2,13 @@ export type Platform = 'youtube' | 'twitch'
 
 export const platformNames: Record<Platform, string> = { youtube: 'YouTube', twitch: 'Twitch' }
 
+// The host itself or one of its subdomains: `m.youtube.com` counts, `notyoutube.com` does not.
+const onHost = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`)
+
 export function platformOf(url: string): Platform | undefined {
   const host = URL.parse(url)?.hostname ?? ''
-  if (host === 'youtu.be' || host.endsWith('youtube.com')) return 'youtube'
-  if (host.endsWith('twitch.tv')) return 'twitch'
+  if (host === 'youtu.be' || onHost(host, 'youtube.com')) return 'youtube'
+  if (onHost(host, 'twitch.tv')) return 'twitch'
   return undefined
 }
 

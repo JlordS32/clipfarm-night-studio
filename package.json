@@ -9,7 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "start": "node server/start.ts",
-    "test": "vitest run tests/contracts.test.ts tests/layout-geometry.test.ts tests/edge-cases.test.ts",
+    "test": "vitest run tests/contracts.test.ts tests/layout-geometry.test.ts tests/edge-cases.test.ts tests/server.test.ts tests/logic.test.ts",
     "test:e2e": "npm run build && playwright test"
   },
   "dependencies": {
