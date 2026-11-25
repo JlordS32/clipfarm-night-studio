@@ -204,3 +204,26 @@ describe('scan coverage parts', () => {
     expect(coverageParts(100, 100, []).map((part) => part.key)).toEqual(['analyzed'])
   })
 })
+
+describe('streamer filters', () => {
+  it('searches names, handles and notes, filters by platform and activity, and sorts', async () => {
+    const { filterStreamers, readStreamerFilters } = await import('../src/features/streamers/streamer-filters')
+    const base = { notes: null, channel_id: null, handle: null, avatar_url: null, created_at: '2026-01-01T00:00:00Z' }
+    const streamers = [
+      { ...base, id: 'a', name: 'Kai', provider: 'twitch' as const, handle: 'kaicenat', recording_count: 3, clip_count: 0, watch_count: 1, updated_at: '2026-03-01T00:00:00Z' },
+      { ...base, id: 'b', name: 'abe', provider: 'youtube' as const, notes: 'Heist crew regular', recording_count: 5, clip_count: 4, watch_count: 0, updated_at: '2026-02-01T00:00:00Z' },
+      { ...base, id: 'c', name: 'Zed', provider: null, recording_count: 0, clip_count: 0, watch_count: 0, updated_at: '2026-04-01T00:00:00Z' },
+    ]
+    const ids = (query: string) => filterStreamers(streamers, readStreamerFilters(new URLSearchParams(query))).map((streamer) => streamer.id)
+    expect(ids('')).toEqual(['b', 'a', 'c'])
+    expect(ids('q=KAICENAT')).toEqual(['a'])
+    expect(ids('q=heist')).toEqual(['b'])
+    expect(ids('platform=none')).toEqual(['c'])
+    expect(ids('platform=twitch&activity=watched')).toEqual(['a'])
+    expect(ids('activity=clips')).toEqual(['b'])
+    expect(ids('activity=idle')).toEqual(['c'])
+    expect(ids('sort=recordings')).toEqual(['b', 'a', 'c'])
+    expect(ids('sort=updated')).toEqual(['c', 'a', 'b'])
+    expect(readStreamerFilters(new URLSearchParams('platform=myspace&sort=bogus'))).toMatchObject({ platform: '', sort: 'name' })
+  })
+})

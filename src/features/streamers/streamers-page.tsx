@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Loading, Skeleton, SkeletonRows } from '../../shared/skeleton'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams } from 'react-router'
-import { ArrowUpRight } from 'lucide-react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { ArrowUpRight, Search } from 'lucide-react'
 import { QueryError, CommandError, ReadNotice } from '../../shared/feedback'
 import { dateLabel, externalUrl, sentence } from '../../shared/presentation'
 import { PlatformMark } from '../../shared/platform-mark'
@@ -19,8 +19,12 @@ import {
 } from './api'
 import { LinkedChannels } from './linked-channels'
 import { AvatarEditor, ProfileAvatar } from './profile-avatar'
+import {
+  activityOptions, filterStreamers, platformOptions, readStreamerFilters, streamerSortOptions, type StreamerFilters,
+} from './streamer-filters'
 
 const recentRecordingsShown = 6
+const maximumSearchLength = 100
 const recordingTones: Record<string, string> = { queued: 'wait', scanning: 'active', ready: 'live', partial: 'wait', failed: 'alert' }
 const recordingStates: Record<string, string> = {
   queued: 'Waiting to scan', scanning: 'Scanning', ready: 'Ready to pick', no_candidates: 'No moments',
@@ -40,16 +44,49 @@ function channelHandle(profile: StreamerSummary) {
 
 export function StreamersPage() {
   const query = useQuery(streamersQuery)
-  const streamers = query.data ?? []
+  const [params, setParams] = useSearchParams()
+  const filters = readStreamerFilters(params)
+  const all = query.data ?? []
+  const streamers = filterStreamers(all, filters)
+  const filtered = Boolean(filters.q || filters.platform || filters.activity)
+  function update(changes: Partial<StreamerFilters>) {
+    setParams((current) => {
+      const next = new URLSearchParams(current)
+      for (const [key, value] of Object.entries(changes)) {
+        if (value && !(key === 'sort' && value === 'name')) next.set(key, value)
+        else next.delete(key)
+      }
+      return next
+    }, { replace: true })
+  }
   return (
     <section className="grid gap-5">
       <div>
         <h1 className="text-3xl font-medium tracking-tight">Streamers</h1>
         <p className="mt-1 text-muted-foreground">Profiles are created from watches and recordings. Filter recordings, clips and clip jobs by the one you are working on.</p>
       </div>
+      {all.length > 0 && <div className="flex flex-wrap items-center gap-2" role="search" aria-label="Streamer filters">
+        <label className="relative min-w-56 flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input type="search" className="pl-9" aria-label="Search streamers" placeholder="Search names, handles and notes"
+            maxLength={maximumSearchLength} value={params.get('q') ?? ''} onChange={(event) => update({ q: event.target.value })} />
+        </label>
+        <Select compact aria-label="Filter by platform" options={[...platformOptions]}
+          value={filters.platform} onChange={(platform) => update({ platform })} />
+        <Select compact aria-label="Filter by activity" options={[...activityOptions]}
+          value={filters.activity} onChange={(activity) => update({ activity })} />
+        <Select compact aria-label="Sort streamers" options={[...streamerSortOptions]}
+          value={filters.sort} onChange={(sort) => update({ sort })} />
+      </div>}
+      {all.length > 0 && <p className="-mt-2 text-sm text-muted-foreground" aria-live="polite">
+        {filtered ? `${streamers.length} of ${countLabel(all.length, 'streamer')}` : countLabel(all.length, 'streamer')}
+        {filtered && <button type="button" className="ml-3 underline underline-offset-4 hover:text-ink"
+          onClick={() => update({ q: '', platform: '', activity: '' })}>Clear filters</button>}
+      </p>}
       {query.isPending && <Loading label="Loading streamers…"><SkeletonRows count={4} className="rounded-lg border border-line bg-panel" /></Loading>}
       <QueryError query={query} what="streamers" />
-      {query.isSuccess && streamers.length === 0 && <p className="text-muted-foreground">No streamers yet. Watch a channel or scan a recording to create one.</p>}
+      {query.isSuccess && all.length === 0 && <p className="text-muted-foreground">No streamers yet. Watch a channel or scan a recording to create one.</p>}
+      {all.length > 0 && streamers.length === 0 && <p className="rounded-lg border border-dashed border-line p-5 text-muted-foreground">No streamers match these filters.</p>}
       {streamers.length > 0 && <ul className="divide-y divide-line rounded-lg border border-line bg-panel" aria-label="Streamers">
         {streamers.map((streamer) => <li key={streamer.id}>
           <Link className="grid gap-1 p-4 hover:bg-ground sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6" to={`/streamers/${encodeURIComponent(streamer.id)}`}>
