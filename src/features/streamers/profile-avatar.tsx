@@ -11,7 +11,7 @@ const iconPrefix = 'data:image/webp;base64,'
 const maxIconLength = 32768
 const maxFileBytes = 10 * 1024 * 1024
 const avatarFileTypes = 'image/jpeg,image/png,image/webp'
-const avatarHosts = new Set(['yt3.ggpht.com', 'yt3.googleusercontent.com'])
+const avatarHosts = new Set(['yt3.ggpht.com', 'yt3.googleusercontent.com', 'static-cdn.jtvnw.net'])
 
 function iconUrl(value?: string | null) {
   if (value?.startsWith(iconPrefix)) return value

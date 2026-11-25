@@ -1,6 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { connectionErrorSummary, explainError, isConnectionError } from './api'
+import { ApiError, connectionErrorSummary, explainError, isConnectionError } from './api'
 import { isBackendOffline, readinessQueryKey } from './backend-status'
 
 // The same failure from a polled query would toast every few seconds; repeat it at most this often.
@@ -16,6 +16,38 @@ declare module '@tanstack/react-query' {
 }
 
 const lastShown = new Map<string, number>()
+const lastLogged = new Map<string, number>()
+
+function errorText(error: unknown) {
+  if (typeof error === 'string') return error
+  return error instanceof Error ? error.message : undefined
+}
+
+// Vidstack rejects its in-flight play request with this when a moment click replaces the player.
+function isPlayerTeardown(error: unknown) {
+  return errorText(error) === 'provider destroyed'
+}
+
+function logOperationError(error: unknown) {
+  if (error instanceof DOMException && error.name === 'AbortError') return
+  if (isPlayerTeardown(error)) {
+    const key = 'provider-destroyed'
+    const now = Date.now()
+    if (now - (lastLogged.get(key) ?? 0) < repeatAfterMs) return
+    lastLogged.set(key, now)
+    console.debug('[Night Studio] ui.player.closed')
+    return
+  }
+  const { summary, hint, technical } = explainError(error)
+  const detail = error instanceof ApiError && error.detail ? error.detail : ''
+  const reason = technical || (error instanceof Error ? undefined : errorText(error))
+  const key = `${summary}|${reason ?? ''}|${detail}`
+  const now = Date.now()
+  if (now - (lastLogged.get(key) ?? 0) < repeatAfterMs) return
+  lastLogged.set(key, now)
+  const where = reason ? ` (${reason})` : ''
+  console.warn(`[Night Studio] ui.request.failed ${summary} ${hint}${where}`)
+}
 
 function toastError(error: unknown) {
   const { summary, hint } = explainError(error)
@@ -27,6 +59,8 @@ function toastError(error: unknown) {
 
 export function reportUnexpectedError(error: unknown) {
   if (error instanceof DOMException && error.name === 'AbortError') return
+  logOperationError(error)
+  if (isPlayerTeardown(error)) return
   toastError(error)
 }
 
@@ -42,11 +76,13 @@ export function createQueryClient() {
     queryCache: new QueryCache({
       onError: (error, query) => {
         const covered = isConnectionError(error) && isBackendOffline(client.getQueryState(readinessQueryKey)?.error)
+        logOperationError(error)
         if (!covered && !query.meta?.silentErrors && !(error instanceof DOMException && error.name === 'AbortError')) toastError(error)
       },
     }),
     mutationCache: new MutationCache({
       onError: (error, _variables, _context, mutation) => {
+        logOperationError(error)
         if (!mutation.meta?.silentErrors) toastError(error)
       },
     }),

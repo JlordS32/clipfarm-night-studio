@@ -12,6 +12,7 @@ import { Select } from '../../shared/select'
 import { isTyping } from '../../shared/keyboard'
 import { useToast } from '../../shared/use-toast'
 import { runQuery } from '../runs'
+import { streamersQuery } from '../streamers'
 import { DeleteButton } from '../storage'
 import { artifactUrl, clipCompleteState, clipEditsQuery, clipQuery, isPendingEdit, reviewClip, type ClipDetail, type EditRequest, type ReviewAction } from './api'
 import { EditDialog } from './edit-dialog'
@@ -119,6 +120,10 @@ function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipRevie
   const current = clip.current_revision_id === opened
   const credit = run.data?.source_metadata.credit
   const source = externalUrl(credit?.original_url ?? run.data?.source_metadata.video_link?.url)
+  const scanId = run.data?.source_metadata.origin?.scan_id
+  const profileId = run.data?.profile_id ?? run.data?.source_metadata.profile_id
+  const profiles = useQuery({ ...streamersQuery, enabled: Boolean(profileId) })
+  const profileName = profiles.data?.find((profile) => profile.id === profileId)?.name
   const lastReview = clip.reviews.findLast((review) => review.revision_id === opened)
   const blocked = !current || clip.state !== clipCompleteState || loadedRevision !== opened || decision.isPending || unconfirmed
   const canDecide = (action: ReviewAction) => action === 'changes_requested'
@@ -159,14 +164,19 @@ function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipRevie
       <header className="clip-review-header">
         <div className="min-w-0">
           <h2 className="text-2xl leading-tight font-semibold tracking-tight wrap-anywhere">{revision?.decision?.title || 'Rendered clip'}</h2>
-          {(credit?.creator || source) && <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            {credit?.creator && <span>{credit.creator}</span>}
+          {(credit?.creator || source || profileId) && <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            {profileId
+              ? <Link className="hover:text-ink hover:underline" to={`/streamers/${encodeURIComponent(profileId)}`}>{profileName ?? credit?.creator ?? 'Streamer'}</Link>
+              : credit?.creator && <span>{credit.creator}</span>}
             {source && <a className="inline-flex items-center gap-1 hover:text-ink hover:underline" href={source} target="_blank" rel="noreferrer">
               Original source <ArrowUpRight className="size-3.5" aria-hidden="true" />
             </a>}
           </div>}
         </div>
         <div className="flex flex-wrap gap-2">
+          {scanId && <Button asChild size="sm">
+            <Link to={`/recordings/${encodeURIComponent(scanId)}`}>Open recording</Link>
+          </Button>}
           {revision && <Button asChild variant="outline" size="sm">
             <a href={artifactUrl(revision.artifact_id)} download={downloadName(revision)}><Download aria-hidden="true" />Download</a>
           </Button>}

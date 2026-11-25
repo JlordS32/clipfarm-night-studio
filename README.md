@@ -14,7 +14,7 @@ npm start
 
 Open [Night Studio](http://127.0.0.1:4173) and enter the one-time code printed in the terminal. The release server binds to loopback and keeps the backend token on the server. Keep the launch terminal open. Restart the process to end the session or get a new sign-in code.
 
-Use `npm run dev` for Vite hot reload at [the development address](http://127.0.0.1:5173). The development gateway uses the configured token server-side and defaults to read-only. Set `CLIPFARM_DEV_COMMANDS=1` when testing commands with an isolated backend on a trusted machine. Use the built app and its sign-in step for normal operation.
+Use `npm run dev` for Vite hot reload at [the development address](http://127.0.0.1:5173). Failed backend requests are printed in the browser console as `[Night Studio]`, and proxied failures are also printed in this terminal. The same failure is repeated at most once a minute. The development gateway uses the configured token server-side and defaults to read-only. Set `CLIPFARM_DEV_COMMANDS=1` when testing commands with an isolated backend on a trusted machine. Use the built app and its sign-in step for normal operation.
 
 For a parallel development instance, set `CLIPFARM_API_PORT=8011` in the backend terminal and run `clipfarm start --api-only`. In the frontend terminal, set `CLIPFARM_API_UPSTREAM=http://127.0.0.1:8011` and run `npm run dev -- --port 5181`. Open [Dashboard](http://127.0.0.1:5181/dashboard). The API token must match in both terminals.
 

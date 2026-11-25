@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { ArrowUpRight } from 'lucide-react'
 import { dateLabel, externalUrl, offset, sentence } from '../../shared/presentation'
-import { platformNames, platformOf, youtubeThumbnail } from '../../shared/platform'
+import { platformNames, platformOf, recordingThumbnail } from '../../shared/platform'
 import { RecordingThumbnail } from '../../shared/recording-thumbnail'
 import type { ScanSummary } from './api'
 import { isRanking, recordingTitle, scanStatusLabel } from './presentation'
@@ -15,7 +15,7 @@ type Profile = { name: string; avatar_url?: string | null }
 function RecordingLibraryRow({ scan, profile, search }: { scan: ScanSummary; profile?: Profile; search: string }) {
   const title = recordingTitle(scan)
   const source = externalUrl(scan.url)
-  const thumbnail = source ? youtubeThumbnail(source) : undefined
+  const thumbnail = recordingThumbnail(scan)
   const provider = source ? platformOf(source) : undefined
   const duration = scan.duration_ms ? offset(scan.duration_ms) : undefined
   const metadata = [provider && platformNames[provider], duration].filter(Boolean).join(' · ')

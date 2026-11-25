@@ -7,7 +7,7 @@ import type { Clip } from '../src/features/clips/api'
 import type { Run } from '../src/features/runs/api'
 import { affectedKeys, parseFrame } from '../src/shared/change-stream'
 import { externalUrl, offset, sentence } from '../src/shared/presentation'
-import { platformOf, youtubeThumbnail } from '../src/shared/platform'
+import { platformOf, recordingThumbnail, youtubeThumbnail } from '../src/shared/platform'
 import { clipLayoutPreference, customLayoutValue } from '../src/shared/clip-layout'
 import { workBadges } from '../src/features/workspace/use-work-badges'
 import { verdictHeading } from '../src/shared/editorial'
@@ -168,6 +168,8 @@ describe('shared formatting and links', () => {
     expect(platformOf('https://evil-twitch.tv/videos/1')).toBeUndefined()
     expect(youtubeThumbnail('https://www.youtube.com/watch?v=iatsOnNoLiI')).toBe('https://i.ytimg.com/vi/iatsOnNoLiI/mqdefault.jpg')
     expect(youtubeThumbnail('https://www.youtube.com/watch?v=bad')).toBeUndefined()
+    expect(recordingThumbnail({ id: 'scan-1', url: 'https://www.twitch.tv/videos/1302227402' }))
+      .toBe('/v1/scans/scan-1/poster')
   })
 
   it('accepts built-in and saved custom layouts only', () => {

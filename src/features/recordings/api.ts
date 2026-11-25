@@ -14,6 +14,7 @@ const jobRecordingRefreshMs = 60_000
 const notFoundStatus = 404
 const isUnavailableRecordingLibrary = (error: unknown) =>
   error instanceof ApiError && error.status === notFoundStatus
+let libraryFallbackNoted = false
 export const maximumNameLength = 120
 const identifier = z.string().min(1)
 const time = z.number().int().nonnegative()
@@ -143,6 +144,10 @@ export function recordingLibraryQuery(filters?: URLSearchParams) {
         return { scans, unavailable: false }
       } catch (error) {
         if (!isUnavailableRecordingLibrary(error)) throw error
+        if (!libraryFallbackNoted) {
+          libraryFallbackNoted = true
+          console.warn('[Night Studio] ui.library.fallback The recordings library route is missing, so the plain list is used.')
+        }
         if (criteria) return { scans: [], unavailable: true }
         // Keep the unfiltered library usable while a running backend awaits its restart.
         const scans = await listScans(pageSize, pageParam ?? null, signal)

@@ -126,6 +126,10 @@ async function follow(cache: QueryClient, signal: AbortSignal, setDelayed: (dela
         continue
       }
       failures += 1
+      if (failures === 1) {
+        const message = error instanceof Error ? error.message : 'Change stream failed'
+        console.warn(`[Night Studio] ui.change_stream.down ${message}`)
+      }
       setDelayed(true)
     }
     await new Promise(resolve => window.setTimeout(resolve, retryMs[Math.min(failures, retryMs.length - 1)]))

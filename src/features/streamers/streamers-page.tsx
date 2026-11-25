@@ -6,7 +6,7 @@ import { ArrowUpRight } from 'lucide-react'
 import { QueryError, CommandError, ReadNotice } from '../../shared/feedback'
 import { dateLabel, externalUrl, sentence } from '../../shared/presentation'
 import { PlatformMark } from '../../shared/platform-mark'
-import { platformOf, youtubeThumbnail } from '../../shared/platform'
+import { platformOf, recordingThumbnail } from '../../shared/platform'
 import { RecordingThumbnail } from '../../shared/recording-thumbnail'
 import { useToast } from '../../shared/use-toast'
 import { Select } from '../../shared/select'
@@ -220,7 +220,7 @@ function StreamerDetail({ profileId }: { profileId: string }) {
               return <li key={scan.id}>
                 <Link className="recording-card" to={`/recordings/${encodeURIComponent(scan.id)}`}>
                   <span className="relative block">
-                    <RecordingThumbnail src={youtubeThumbnail(scan.url)} />
+                    <RecordingThumbnail src={recordingThumbnail(scan)} />
                     {platform && <span className="recording-card-mark"><PlatformMark platform={platform} size={18} /></span>}
                   </span>
                   <span className="grid gap-1 px-1">

@@ -15,6 +15,7 @@ const reads = [
   clipClearPath,
   route('/v1/(?:clips|jobs|events|events/stream|scans|watches|streamers|settings|processes|storage|quality|analytics/overview|layouts|agent/status|live/status)'),
   route(`/v1/(?:clips|jobs|scans|streamers|layouts)/${identifier}`),
+  route(`/v1/scans/${identifier}/poster`),
   route(`/v1/clips/${identifier}/edits`),
   route('/v1/artifacts/[a-f0-9]{64}'),
   route('/health/(?:live|ready)'),
@@ -37,12 +38,21 @@ const deletions = [
   route(`/v1/streamers/${identifier}/channels/${identifier}`),
 ]
 const forwardedHeaders = ['content-type', 'content-length', 'range', 'if-range', 'idempotency-key', 'last-event-id']
-const returnedHeaders = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'content-disposition', 'x-accel-buffering']
+const returnedHeaders = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'content-disposition', 'location', 'x-accel-buffering']
 // Idle socket limit; the change stream stays inside it with a heartbeat about every 15 seconds.
 const upstreamTimeoutMs = 30_000
 const channelLookupTimeoutMs = 105_000
 const providerLookupTimeoutMs = 40_000
 const channelLookupPath = route(`/v1/streamers/${identifier}/channels`)
+const noted = new Map<string, number>()
+const noteAfterMs = 60_000
+
+function noteUpstream(key: string, line: string) {
+  const now = Date.now()
+  if (now - (noted.get(key) ?? 0) < noteAfterMs) return
+  noted.set(key, now)
+  console.warn(line)
+}
 
 export function gateway({
   port, token, upstream = backendOrigin, allowCommands = true,
@@ -100,16 +110,28 @@ export function gateway({
       timeout: channelLookupPath.test(path) ? channelLookupTimeoutMs
         : path === editorialProvidersPath || providerUsagePath.test(path) ? providerLookupTimeoutMs : upstreamTimeoutMs,
     }, (upstreamResponse) => {
+      const status = upstreamResponse.statusCode ?? 502
+      if (status >= 400) {
+        noteUpstream(
+          `${request.method} ${path} ${status}`,
+          `Night Studio ${request.method} ${path} -> ${status}`,
+        )
+      }
       for (const name of returnedHeaders) {
         const value = upstreamResponse.headers[name]
         if (value !== undefined) response.setHeader(name, value)
       }
-      response.writeHead(upstreamResponse.statusCode ?? 502)
+      response.writeHead(status)
       upstreamResponse.on('error', () => response.destroy())
       upstreamResponse.pipe(response)
     })
-    upstreamRequest.on('timeout', () => upstreamRequest.destroy())
-    upstreamRequest.on('error', () => {
+    upstreamRequest.on('timeout', () => {
+      noteUpstream(`${request.method} ${path} timeout`, `Night Studio ${request.method} ${path} timed out`)
+      upstreamRequest.destroy()
+    })
+    upstreamRequest.on('error', (error: NodeJS.ErrnoException) => {
+      const cause = error.code ?? error.message
+      noteUpstream(`${request.method} ${path} down`, `Night Studio ${request.method} ${path} failed: ${cause}`)
       if (response.headersSent) response.destroy()
       else response.writeHead(502).end()
     })
