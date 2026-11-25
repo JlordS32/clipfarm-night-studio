@@ -24,3 +24,7 @@ dist-ssr
 *.sln
 *.sw?
 design
+
+# Local Claude Code state stays private; the shared project skills are committed.
+.claude/*
+!.claude/skills/
