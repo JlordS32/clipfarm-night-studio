@@ -1,6 +1,6 @@
 # Night Studio edge cases and potential bugs
 
-Audit of 25 November 2026, from reading the code, running the browser tests and screenshots taken during development. Nothing here has been fixed yet. Severity is the expected effect on the owner: **high** blocks a task, **medium** misleads or wastes work, **low** is confusing or cosmetic. The backend's report is `docs/edge-case-audit.md` in the ClipFarm repository.
+Audit of 25 November 2026, from reading the code, running the browser tests and screenshots taken during development. All eight findings were fixed the same day in `2731111`; see [Resolution](#resolution). Severity is the expected effect on the owner: **high** blocks a task, **medium** misleads or wastes work, **low** is confusing or cosmetic. The backend's report is `docs/edge-case-audit.md` in the ClipFarm repository.
 
 | # | Severity | Finding | Where | Suggested fix |
 |---|---|---|---|---|
@@ -19,3 +19,18 @@ Audit of 25 November 2026, from reading the code, running the browser tests and 
 - A page whose code has loaded renders without suspending, so navigation never shows the previous page while code downloads.
 - Hashed assets are cached for a year and `index.html` revalidates; fonts are WOFF2.
 - Deleted jobs and clips show red pills on the moment, and skipped moments show the editor's reason.
+
+## Resolution
+
+Fixed 25 November 2026 in `2731111`. Unit tests are in `tests/edge-cases.test.ts` unless noted.
+
+| # | Fix |
+|---|---|
+| 1 | `img-src` allows `blob:`; the custom layout e2e test passes again |
+| 2 | `vite:preloadError` reloads the tab once per 10 seconds (`src/shared/stale-build.ts`) |
+| 3 | `ApiError` carries `Retry-After`; the exact preview retries 429 up to three times |
+| 4 | The account view refreshes one second after the earliest quota reset |
+| 5 | The moments list scrolls inside its panel on phones (browser test "a long moments list scrolls inside its panel on a phone") |
+| 6 | Every page of a recording's clips loads before they are ordered by moment |
+| 7 | A 429 change stream polls quietly and retries after 30 seconds, without the outage notice |
+| 8 | Idle preloading is skipped when the browser asks to save data |
