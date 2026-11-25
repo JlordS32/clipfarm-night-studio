@@ -10,6 +10,7 @@ import { externalUrl, offset, sentence } from '../src/shared/presentation'
 import { platformOf, youtubeThumbnail } from '../src/shared/platform'
 import { clipLayoutPreference, customLayoutValue } from '../src/shared/clip-layout'
 import { workBadges } from '../src/features/workspace/use-work-badges'
+import { verdictHeading } from '../src/shared/editorial'
 
 const moment = (fields: Partial<Candidate>): Candidate => ({
   id: 1, start_ms: 0, end_ms: 30_000, anchor_ms: 10_000, strength: 12, state: 'available',
@@ -175,5 +176,13 @@ describe('shared formatting and links', () => {
     expect(clipLayoutPreference.safeParse(customLayoutValue(id)).success).toBe(true)
     expect(clipLayoutPreference.safeParse('custom:not-a-uuid').success).toBe(false)
     expect(clipLayoutPreference.safeParse('mosaic').success).toBe(false)
+  })
+})
+
+describe('editor verdicts', () => {
+  it('heads a clip rendered as picked by how it was made, not as an editor decision', () => {
+    expect(verdictHeading({ stage: 'as_picked', outcome: 'keep', reason: 'Rendered as picked' })).toBe('Rendered as picked')
+    expect(verdictHeading({ stage: 'select', outcome: 'keep', reason: 'Clear reaction' })).toBe('Why the editor kept it')
+    expect(verdictHeading({ stage: 'select', outcome: 'reject', reason: 'No payoff' })).toBe('Why the editor skipped it')
   })
 })

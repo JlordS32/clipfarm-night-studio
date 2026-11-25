@@ -1141,3 +1141,25 @@ test('a long moments list scrolls inside its panel on a phone', async ({ browser
     await context.close()
   }
 })
+
+test('owner switches the AI editor off so picks render as picked', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ storageState: ownerSession, baseURL })
+  try {
+    const page = await context.newPage()
+    await page.goto('/settings/general')
+    if (!ownerSession) {
+      await page.getByLabel('Sign-in code').fill('clipfarmTestCode0123456789abcdef')
+      await page.getByRole('button', { name: 'Sign in' }).click()
+    }
+    const editor = page.getByRole('switch', { name: 'AI editor' })
+    await expect(editor).toBeChecked()
+    await expect(page.getByText('On: the AI editor chooses', { exact: false })).toBeVisible()
+    await editor.click()
+    await expect(editor).not.toBeChecked()
+    await expect(page.getByText('Off: moments you pick render as picked', { exact: false })).toBeVisible()
+    await editor.click()
+    await expect(editor).toBeChecked()
+  } finally {
+    await context.close()
+  }
+})

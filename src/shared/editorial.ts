@@ -19,5 +19,7 @@ const verdictHeadings: Record<string, string> = {
 }
 
 export function verdictHeading(verdict: EditorialVerdict) {
+  // With the AI editor off nobody judged the moment, so the note says how the clip was made instead.
+  if (verdict.stage === 'as_picked') return 'Rendered as picked'
   return verdictHeadings[verdict.outcome ?? ''] ?? "Editor's note"
 }

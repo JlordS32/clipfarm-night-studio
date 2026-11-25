@@ -169,7 +169,7 @@ export function SettingsPage() {
 }
 
 const fieldNames: Record<FieldName, string> = {
-  editorial_enabled: 'Editorial model', default_model: 'Default model', default_clip_layout: 'Default clip layout',
+  editorial_enabled: 'AI editor', default_model: 'Default model', default_clip_layout: 'Default clip layout',
   manual_max_clips: 'Moments kept per recording',
   max_running_scans: 'Recordings scanned at once', max_running_prepare: 'Preparing at once',
   max_running_render: 'Rendering at once', max_running_media: 'Media jobs in total',
@@ -245,8 +245,10 @@ function SettingsForm({ current, page, selectedRuntime, additionalModels }: {
   return (
     <form className="settings-form" onSubmit={(event) => event.preventDefault()}>
       {page === 'general' && <SettingsSection id="editorial" title="Editorial">
-        <SettingRow compact label={<label htmlFor="editorial_enabled">Use the editorial model</label>} state={states.editorial_enabled}
-          hint="Pause model calls for picked moments when off.">
+        <SettingRow compact label={<label htmlFor="editorial_enabled">AI editor</label>} state={states.editorial_enabled}
+          hint={current.editorial_enabled
+            ? 'On: the AI editor chooses the cut, title and layout of each clip, and can skip weak moments.'
+            : 'Off: moments you pick render as picked, with no model call. Moments from live capture wait for the editor.'}>
           <Switch id="editorial_enabled" name="editorial_enabled"
             checked={current.editorial_enabled} disabled={states.editorial_enabled === 'saving'}
             onCheckedChange={(checked) => flush('editorial_enabled', checked)} />
