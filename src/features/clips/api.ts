@@ -142,6 +142,7 @@ const editInputs = z.object({
   allowed_layouts: z.array(z.string()).optional(),
   current_decision: z.object({
     start_ms: z.number().optional(), end_ms: z.number().optional(), caption: z.string().optional(), layout: z.string().optional(),
+    title: z.string().optional(),
   }).nullish(),
   captions: z.array(captionCue).optional(),
   requests: z.array(editRequest),
@@ -156,6 +157,7 @@ export type EditPayload = {
   start_ms?: number
   end_ms?: number
   layout?: string
+  title?: string
   caption?: string
   captions?: CaptionCue[]
   notes?: string

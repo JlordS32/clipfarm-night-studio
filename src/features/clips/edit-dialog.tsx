@@ -95,6 +95,10 @@ function EditForm({ runId, revisionId, inputs, canReview, done }: {
     if (end !== decision.end_ms) payload.end_ms = end
     if (end - start > maximumClipMs) return setValidation('Keep the clip to 60 seconds or less.')
     if (layout && layout !== decision.layout) payload.layout = layout
+    // A clip keeps its title unless the owner types a new one; clearing it is not a title.
+    const title = String(fields.get('title') ?? '').trim()
+    if (!title && decision.title) return setValidation('Give the clip a title.')
+    if (title && title !== decision.title) payload.title = title
     const caption = String(fields.get('caption') ?? '')
     if (caption !== (decision.caption ?? '')) payload.caption = caption
     if (clearCues) payload.captions = []
@@ -122,6 +126,7 @@ function EditForm({ runId, revisionId, inputs, canReview, done }: {
         <Select value={layout || inputs.allowed_layouts[0]} onChange={setLayout} className="mt-0"
           options={inputs.allowed_layouts.map(value => ({ value, label: layoutNames[value] ?? value }))} />
       </label>}
+      <label className="grid gap-1 text-sm">Title<Input name="title" maxLength={100} defaultValue={decision.title ?? ''} /></label>
       <label className="grid gap-1 text-sm">Post caption<Textarea name="caption" maxLength={1000} defaultValue={decision.caption ?? ''} /></label>
       <Collapsible className="grid gap-2">
         <CollapsibleTrigger className="group inline-flex cursor-pointer items-center gap-1 text-sm font-medium">
