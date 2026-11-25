@@ -188,3 +188,19 @@ describe('editor verdicts', () => {
     expect(verdictHeading({ stage: 'select', outcome: 'reject', reason: 'No payoff' })).toBe('Why the editor skipped it')
   })
 })
+
+describe('scan coverage parts', () => {
+  it('splits planned time into analyzed, the largest gap reasons, other gaps and not scanned yet', async () => {
+    const { coverageParts } = await import('../src/features/analytics/coverage')
+    const gaps = [
+      { reason: 'media_unavailable', duration_ms: 5 }, { reason: 'scan_time_limit', duration_ms: 20 },
+      { reason: 'coverage_gaps', duration_ms: 10 }, { reason: 'recording_length_limit', duration_ms: 3 },
+    ]
+    const parts = coverageParts(50, 100, gaps)
+    expect(parts.map((part) => [part.label, part.ms])).toEqual([
+      ['Analyzed', 50], ['Scan time limit', 20], ['Coverage gaps', 10], ['Media unavailable', 5], ['Other gaps', 3], ['Not scanned yet', 12],
+    ])
+    expect(parts.reduce((total, part) => total + part.ms, 0)).toBe(100)
+    expect(coverageParts(100, 100, []).map((part) => part.key)).toEqual(['analyzed'])
+  })
+})

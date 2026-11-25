@@ -145,3 +145,31 @@
   .analytics-metrics dd { font-size: 28px; }
   .analytics-bars { gap: 1px; }
 }
+
+/* Scan coverage donut. Colours passed the dataviz palette checks against the panel surface (#171719): lightness
+   band, chroma, colour-blind and normal-vision separation, contrast. Gaps between arcs are 2px of surface. */
+.coverage-donut { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: center; gap: 20px; margin: 8px 0 12px; }
+.coverage-donut svg { width: 140px; height: 140px; }
+.coverage-track { stroke: var(--color-muted); }
+.coverage-arc { outline: none; transition: stroke-width .15s ease; }
+.coverage-arc[data-active] { stroke-width: 20px; }
+.coverage-arc[data-tone="analyzed"] { stroke: #86ad12; }
+.coverage-arc[data-tone="gap-1"] { stroke: #338ced; }
+.coverage-arc[data-tone="gap-2"] { stroke: #e76624; }
+.coverage-arc[data-tone="gap-3"] { stroke: #00a888; }
+.coverage-arc[data-tone="gap-other"] { stroke: #71717a; }
+.coverage-arc[data-tone="unscanned"] { stroke: #3f3f46; }
+.coverage-swatch[data-tone="analyzed"] { background: #86ad12; }
+.coverage-swatch[data-tone="gap-1"] { background: #338ced; }
+.coverage-swatch[data-tone="gap-2"] { background: #e76624; }
+.coverage-swatch[data-tone="gap-3"] { background: #00a888; }
+.coverage-swatch[data-tone="gap-other"] { background: #71717a; }
+.coverage-swatch[data-tone="unscanned"] { background: #3f3f46; }
+.coverage-figure, .coverage-caption { pointer-events: none; }
+.coverage-figure { fill: #fafafa; font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.coverage-caption { fill: var(--color-muted-foreground); font-size: 11px; }
+.coverage-legend { display: grid; gap: 6px; font-size: 13px; }
+.coverage-legend li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 2px 4px; border-radius: 4px; }
+.coverage-legend li[data-active] { background: var(--color-muted); }
+.coverage-swatch { width: 10px; height: 10px; border-radius: 2px; }
+@media (max-width: 480px) { .coverage-donut { grid-template-columns: 1fr; justify-items: center; } .coverage-legend { width: 100%; } }

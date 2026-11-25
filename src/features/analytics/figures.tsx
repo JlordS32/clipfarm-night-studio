@@ -5,6 +5,8 @@ import { Table, TableBody, TableHead, TableHeader, TableRow } from '../../compon
 import { ProfileAvatar } from '../streamers'
 import { Select } from '../../shared/select'
 import type { Counts, Overview } from './api'
+import { CoverageDonut } from './coverage-donut'
+import { coverageParts } from './coverage'
 
 type Profile = { id: string; avatar_url?: string | null; provider?: string | null }
 
@@ -238,9 +240,11 @@ export function DashboardFigures({ data, profiles }: { data: Overview; profiles:
     <Streamers streamers={data.streamers} profiles={profiles} />
     <div className="analytics-operations">
       <Panel title="Scan coverage">
-        {current.planned_ms > 0 && <meter className="analytics-coverage" aria-label="Share of planned recording time analyzed"
-          min={0} max={current.planned_ms} value={Math.min(current.covered_ms, current.planned_ms)} />}
-        <p className="text-sm">{duration(current.covered_ms)} analyzed of {duration(current.planned_ms)} planned ({rate(current.covered_ms, current.planned_ms)})</p>
+        {current.planned_ms > 0
+          ? <CoverageDonut parts={coverageParts(current.covered_ms, current.planned_ms, data.gaps)} plannedMs={current.planned_ms}
+            duration={(ms) => duration(ms)} share={rate} />
+          : <p className="text-sm text-muted-foreground">No recording time planned in this range.</p>}
+        <p className="text-sm">{duration(current.covered_ms)} analyzed of {duration(current.planned_ms)} planned</p>
         <ul className="my-3 grid gap-1 text-sm">
           {Object.entries(data.scan_states).map(([state, count]) =>
             <li key={state} className="flex items-center justify-between gap-2">
@@ -248,12 +252,6 @@ export function DashboardFigures({ data, profiles }: { data: Overview; profiles:
               {integer.format(count)}
             </li>)}
         </ul>
-        <h3 className="text-sm font-medium">Recorded gaps</h3>
-        {data.gaps.length ? <ul className="mt-1 grid gap-1 text-sm">
-          {data.gaps.map((gap) => <li key={gap.reason} className="flex justify-between">
-            <span className="capitalize">{gap.reason.replaceAll('_', ' ')}</span>{duration(gap.duration_ms)}
-          </li>)}
-        </ul> : <p className="mt-1 text-sm text-muted-foreground">No recorded gaps.</p>}
         <Link className="mt-3 inline-block text-sm underline" to="/recordings">Open recordings</Link>
       </Panel>
       <Panel title="Processing and review">
