@@ -8,10 +8,11 @@ const maximumBodyBytes = 16_384
 const maximumDestinationLength = 4096
 const tokenBytes = 24
 const codePattern = /^[A-Za-z0-9_-]{32}$/
+const faviconPath = '/favicon.svg'
 const workspacePath = /^\/(?:dashboard|activity|jobs|gallery|review|(?:clips|runs|recordings|streamers|layouts)(?:\/[a-zA-Z0-9_-]+)?|settings(?:\/[a-zA-Z0-9_-]+){0,2})?\/?$/
 const htmlAttributeEscapes: Record<string, string> = { '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }
 const escapeAttribute = (value: string) => value.replace(/[&"<>]/g, character => htmlAttributeEscapes[character])
-const signInPage = (destination: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in | ClipFarm</title>
+const signInPage = (destination: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ClipFarm</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>body{color-scheme:dark;background:#09090b;color:#fafafa;font:16px system-ui;margin:10vh auto;padding:0 1rem;max-width:30rem}label,input,button{display:block;margin-top:1rem}input,button{padding:.6rem;font:inherit}input{box-sizing:border-box;width:100%}button{background:#fff;color:#09090b;border:0;border-radius:4px}button:hover{background:#e4e4e7}</style></head>
 <body><main><h1>ClipFarm Night Studio</h1><p>Enter the sign-in code shown in the Night Studio terminal.</p>
 <form action="/sign-in" method="post"><input type="hidden" name="destination" value="${escapeAttribute(destination)}"><label for="code">Sign-in code</label><input id="code" name="code" type="password" required autofocus autocomplete="off"><button type="submit">Sign in</button></form></main></body></html>`
@@ -70,7 +71,8 @@ export function ownerSession(port: number, code: string) {
       return
     }
 
-    if (authenticated(request)) {
+    // The tab icon carries nothing private, and the sign-in page shows it before there is a session.
+    if (authenticated(request) || (request.method === 'GET' && path === faviconPath)) {
       next()
       return
     }
@@ -78,7 +80,7 @@ export function ownerSession(port: number, code: string) {
       response.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',
-        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+        'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
         'Cross-Origin-Resource-Policy': 'same-origin',
         'Referrer-Policy': 'same-origin',
       }).end(signInPage(destination(request.url ?? null, origin)))

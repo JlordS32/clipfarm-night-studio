@@ -156,6 +156,19 @@ describe('owner sign-in', () => {
     await server.close()
   })
 
+  it('serves the tab icon before sign-in, but nothing else', async () => {
+    const server = await serve((port) => ownerSession(port, code))
+    const page = await call(server.port, '/')
+    expect(page.body).toContain('<title>ClipFarm</title>')
+    expect(page.body).toContain('href="/favicon.svg"')
+    await call(server.port, '/favicon.svg')
+    expect(server.passed).toEqual(['/favicon.svg'])
+    expect((await call(server.port, '/other.svg')).body).toContain('Sign-in code')
+    expect((await call(server.port, '/favicon.svg', { method: 'POST' })).status).not.toBe(200)
+    expect(server.passed).toEqual(['/favicon.svg'])
+    await server.close()
+  })
+
   it('signs in once with the right code and a strict session cookie', async () => {
     const server = await serve((port) => ownerSession(port, code))
     const origin = `http://127.0.0.1:${server.port}`
