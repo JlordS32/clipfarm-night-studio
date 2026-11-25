@@ -47,9 +47,13 @@ const channelLookupPath = route(`/v1/streamers/${identifier}/channels`)
 const noted = new Map<string, number>()
 const noteAfterMs = 60_000
 
+// Paths carry IDs, so the remembered keys are forgotten in bulk rather than growing for the life of the server.
+const maximumNoted = 500
+
 function noteUpstream(key: string, line: string) {
   const now = Date.now()
   if (now - (noted.get(key) ?? 0) < noteAfterMs) return
+  if (noted.size >= maximumNoted) noted.clear()
   noted.set(key, now)
   console.warn(line)
 }

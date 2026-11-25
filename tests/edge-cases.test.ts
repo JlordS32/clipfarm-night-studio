@@ -10,6 +10,7 @@ describe('release server', () => {
   it('lets the layout editor show its blob preview', () => {
     const images = contentSecurityPolicy.split(';').find((directive) => directive.trim().startsWith('img-src'))
     expect(images?.split(' ')).toContain('blob:')
+    expect(images?.split(' ')).toContain('https://static-cdn.jtvnw.net')
   })
 })
 

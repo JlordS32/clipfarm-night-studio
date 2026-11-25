@@ -20,8 +20,9 @@ const assetTypes: Record<string, string> = {
   '.png': 'image/png',
 }
 
+// static-cdn.jtvnw.net serves Twitch posters and channel pictures; the backend redirects to the backend-allowed CDNs only.
 // blob: is the layout editor's exact preview, which arrives as an image body and is shown from an object URL.
-export const contentSecurityPolicy = "default-src 'self'; img-src 'self' data: blob: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; frame-src https://www.youtube-nocookie.com https://player.twitch.tv; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
+export const contentSecurityPolicy = "default-src 'self'; img-src 'self' data: blob: https://i.ytimg.com https://i9.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com https://static-cdn.jtvnw.net; frame-src https://www.youtube-nocookie.com https://player.twitch.tv; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
 
 // Vite names built assets by content hash, so a file under /assets/ never changes and can be cached for good.
 const hashedAssetCache = 'public, max-age=31536000, immutable'
