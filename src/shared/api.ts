@@ -8,14 +8,35 @@ export class ApiError extends Error {
   readonly status: number
   readonly detail?: string
   readonly request?: string
+  // From Retry-After on a 429: how long the backend asked us to wait.
+  readonly retryAfterMs?: number
 
-  constructor(status: number, detail?: string, request?: string) {
+  constructor(status: number, detail?: string, request?: string, retryAfterMs?: number) {
     super(status === unreachable ? 'ClipFarm could not be reached' : `ClipFarm returned HTTP ${status}`)
     this.name = 'ApiError'
     this.status = status
     this.detail = detail
     this.request = request
+    this.retryAfterMs = retryAfterMs
   }
+}
+
+const busyStatus = 429
+const busyRetries = 3
+const busyFallbackMs = 2_000
+
+export function retryAfter(response: Response) {
+  const seconds = Number(response.headers.get('Retry-After'))
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1_000 : undefined
+}
+
+// The backend answers 429 when a render or stream slot is taken; that is busy, not broken, so retry a few times.
+export function retryWhenBusy(failureCount: number, error: unknown) {
+  return error instanceof ApiError && error.status === busyStatus && failureCount < busyRetries
+}
+
+export function busyRetryDelay(_failureCount: number, error: unknown) {
+  return error instanceof ApiError && error.retryAfterMs ? error.retryAfterMs : busyFallbackMs
 }
 
 // The backend answered with data this build cannot read, usually because the app and backend versions differ.
@@ -52,7 +73,7 @@ async function requestJson<T>(url: string, schema: ZodType<T>, options: RequestI
     if (error instanceof DOMException && error.name === 'AbortError') throw error
     throw new ApiError(unreachable, undefined, request)
   }
-  if (!response.ok) throw new ApiError(response.status, await errorDetail(response), request)
+  if (!response.ok) throw new ApiError(response.status, await errorDetail(response), request, retryAfter(response))
   try {
     return schema.parse(await response.json())
   } catch (error) {

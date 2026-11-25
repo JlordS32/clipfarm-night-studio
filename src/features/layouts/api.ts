@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
-import { ApiError, deleteJson, postJson, readJson } from '../../shared/api'
+import { ApiError, retryAfter, deleteJson, postJson, readJson } from '../../shared/api'
 
 const layoutsPath = '/v1/layouts'
 const identifier = z.string().min(1)
@@ -103,6 +103,6 @@ export async function renderPreview(spec: LayoutSpec, scanId: string | undefined
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ spec, scan_id: scanId ?? null, at_ms: Math.max(0, Math.round(atMs)) }),
   })
-  if (!response.ok) throw new ApiError(response.status, undefined, `${layoutsPath}/preview`)
+  if (!response.ok) throw new ApiError(response.status, undefined, `${layoutsPath}/preview`, retryAfter(response))
   return URL.createObjectURL(await response.blob())
 }

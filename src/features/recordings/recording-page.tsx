@@ -320,7 +320,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
             {picks.data?.results.some((item) => item.status === 'unknown') &&
               <p role="status" className="text-sm text-muted-foreground">{staleMomentMessage}</p>}
             {scan.candidates.length === 0 && <p className="text-muted-foreground">{scanning ? 'Moments appear here as the scan finds them.' : 'No moments to show.'}</p>}
-            {scan.candidates.length > 0 && <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-panel lg:max-h-[calc(100dvh-12rem)] lg:overflow-y-auto">
+            {scan.candidates.length > 0 && <ul className="divide-y divide-line overflow-hidden moments-list rounded-lg border border-line bg-panel max-h-[70dvh] overflow-y-auto lg:max-h-[calc(100dvh-12rem)]">
               {moments.map((item) => <MomentRow
                 key={item.id} scan={scan} item={item} score={relativeScore(item.score, bestScore)} result={results.get(item.id)} checked={selected.includes(item.id)}
                 active={item.id === active?.id} play={() => setPlaying(item.id)}

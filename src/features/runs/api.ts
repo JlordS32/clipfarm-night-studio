@@ -83,10 +83,21 @@ export function runQuery(runId: string) {
   })
 }
 
+const quotaResetMarginMs = 1_000
+
+// A reset time produces no change event, so the account view refreshes when the earliest reset passes.
+export function accountRefreshMs(data: z.infer<typeof account> | undefined, now = Date.now()) {
+  const resets = [data?.reset_at, ...(data?.providers ?? []).map((provider) => provider.reset_at)]
+    .map((value) => (value ? Date.parse(value) - now : Number.NaN))
+    .filter((untilReset) => Number.isFinite(untilReset) && untilReset > 0)
+  const poll = liveRefreshMs()
+  return resets.length ? Math.min(poll, Math.min(...resets) + quotaResetMarginMs) : poll
+}
+
 export const accountQuery = queryOptions({
   queryKey: ['account'],
   queryFn: ({ signal }) => readJson(accountPath, account, signal),
-  refetchInterval: liveRefreshMs,
+  refetchInterval: (query) => accountRefreshMs(query.state.data),
 })
 
 export function accountStates(data: z.infer<typeof account>): ProviderAccountState[] {

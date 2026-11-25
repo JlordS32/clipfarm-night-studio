@@ -8,6 +8,16 @@ const retryMs = [1_000, 2_000, 5_000, 15_000]
 
 type Frame = { id?: string; event?: string; data?: string }
 
+const busyStreamRetryMs = 30_000
+
+// 429 means every stream slot is taken (many open tabs): this tab polls instead, quietly, and tries again later.
+export function streamResponseKind(status: number, hasBody: boolean): 'open' | 'busy' | 'down' {
+  if (status === 429) return 'busy'
+  return status >= 200 && status < 300 && hasBody ? 'open' : 'down'
+}
+
+class StreamBusy extends Error {}
+
 // While the stream is connected it refreshes changed views itself, so polling is only a safety net.
 const connectedRefreshMs = 60_000
 let streamConnected = false
@@ -77,7 +87,9 @@ async function follow(cache: QueryClient, signal: AbortSignal, setDelayed: (dela
   while (!signal.aborted) {
     try {
       const response = await fetch(streamPath, { signal, cache: 'no-store', headers: cursor ? { 'Last-Event-ID': cursor } : {} })
-      if (!response.ok || !response.body) throw new Error(`Change stream returned ${response.status}`)
+      const kind = streamResponseKind(response.status, Boolean(response.body))
+      if (kind === 'busy') throw new StreamBusy()
+      if (kind === 'down' || !response.body) throw new Error(`Change stream returned ${response.status}`)
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
       let buffer = ''
       let ready = false
@@ -106,10 +118,14 @@ async function follow(cache: QueryClient, signal: AbortSignal, setDelayed: (dela
         }
       }
       if (!ready && !signal.aborted) throw new Error('Change stream closed before becoming ready')
-    } catch {
+    } catch (error) {
       if (signal.aborted) return
-      failures += 1
       setConnected(cache, false)
+      if (error instanceof StreamBusy) {
+        await new Promise(resolve => window.setTimeout(resolve, busyStreamRetryMs))
+        continue
+      }
+      failures += 1
       setDelayed(true)
     }
     await new Promise(resolve => window.setTimeout(resolve, retryMs[Math.min(failures, retryMs.length - 1)]))

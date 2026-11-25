@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Loading, SkeletonRows } from '../../shared/skeleton'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { QueryError } from '../../shared/feedback'
 import { galleryClipQuery } from './api'
 import { ClipMomentRow, type ClipMoment } from './clip-card'
+import { orderByMoment } from './moment-order'
 import { Button } from '@/components/ui/button'
 
 const collapsedCount = 9
@@ -12,11 +13,17 @@ const collapsedCount = 9
 export function RecordingClips({ scanId, momentOf }: { scanId: string; momentOf: (runId: string) => (ClipMoment & { at: number }) | undefined }) {
   const [expanded, setExpanded] = useState(false)
   const query = useInfiniteQuery(galleryClipQuery('', new URLSearchParams({ scan_id: scanId, sort: 'oldest' })))
-  const clips = (query.data?.pages.flat() ?? [])
-    .map((clip) => ({ clip, moment: momentOf(clip.run_id) }))
-    .sort((left, right) => (left.moment?.at ?? Infinity) - (right.moment?.at ?? Infinity))
+  // A recording has few clips, so every page loads first and the order never shifts under the owner.
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  const clips = orderByMoment(
+    (query.data?.pages.flat() ?? []).map((clip) => ({ clip, moment: momentOf(clip.run_id) })),
+    ({ moment }) => moment?.at,
+  )
   const shown = expanded ? clips : clips.slice(0, collapsedCount)
-  const total = `${clips.length}${query.hasNextPage ? '+' : ''}`
+  const total = String(clips.length)
   return (
     <section className="panel grid gap-3" aria-labelledby="recording-clips">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -27,14 +34,9 @@ export function RecordingClips({ scanId, momentOf }: { scanId: string; momentOf:
       <QueryError query={query} what="this recording's clips" />
       {query.isSuccess && clips.length === 0 && <p className="text-sm text-muted-foreground">No clips yet. Tick moments above and choose Create clips.</p>}
       {shown.length > 0 && <ul className="recording-clips">{shown.map(({ clip, moment }) => <ClipMomentRow key={clip.run_id} clip={clip} moment={moment} />)}</ul>}
-      {(clips.length > collapsedCount || query.hasNextPage) && <Button variant="outline" size="sm" type="button" className="justify-self-start"
-        disabled={query.isFetchingNextPage}
-        onClick={() => {
-          if (!expanded) setExpanded(true)
-          else if (query.hasNextPage) void query.fetchNextPage()
-          else setExpanded(false)
-        }}>
-        {!expanded ? `Show all ${total}` : query.hasNextPage ? 'Load more clips' : 'Show fewer'}
+      {clips.length > collapsedCount && <Button variant="outline" size="sm" type="button" className="justify-self-start"
+        onClick={() => setExpanded(!expanded)}>
+        {expanded ? 'Show fewer' : `Show all ${total}`}
       </Button>}
     </section>
   )

@@ -90,9 +90,14 @@ export const maximumPicks = 50
 export const activeScanStates = new Set(['queued', 'scanning'])
 const observingRunStates = new Set(['queued', 'running', 'waiting_quota', 'auth_required', 'blocked'])
 
-function listScans(limit: number, before: string | null, signal: AbortSignal, profileId?: string | null) {
+type ScanCursor = { at: string; id: string }
+
+function listScans(limit: number, before: ScanCursor | null, signal: AbortSignal, profileId?: string | null) {
   const params = new URLSearchParams({ limit: String(limit) })
-  if (before) params.set('before', before)
+  if (before) {
+    params.set('before', before.at)
+    params.set('before_id', before.id)
+  }
   if (profileId) params.set('profile_id', profileId)
   return readJson(`${scansPath}?${params}`, z.array(scanSummary), signal)
 }
@@ -106,9 +111,12 @@ export const recentScansQuery = queryOptions({
 export function scanListQuery(profileId?: string | null) {
   return infiniteQueryOptions({
     queryKey: ['scans', 'pages', profileId ?? ''],
-    initialPageParam: null as string | null,
+    initialPageParam: null as ScanCursor | null,
     queryFn: ({ pageParam, signal }) => listScans(pageSize, pageParam, signal, profileId),
-    getNextPageParam: (page) => page.length === pageSize ? page.at(-1)?.created_at : undefined,
+    getNextPageParam: (page) => {
+      const last = page.at(-1)
+      return last && page.length === pageSize ? { at: last.created_at, id: last.id } : undefined
+    },
     refetchInterval: liveRefreshMs,
   })
 }
@@ -137,7 +145,7 @@ export function recordingLibraryQuery(filters?: URLSearchParams) {
         if (!isUnavailableRecordingLibrary(error)) throw error
         if (criteria) return { scans: [], unavailable: true }
         // Keep the unfiltered library usable while a running backend awaits its restart.
-        const scans = await listScans(pageSize, pageParam?.at ?? null, signal)
+        const scans = await listScans(pageSize, pageParam ?? null, signal)
         return { scans, unavailable: false }
       }
     },

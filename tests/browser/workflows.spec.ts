@@ -1112,3 +1112,32 @@ test('failed optional reads and media leave the rest of the workspace usable', a
     await context.close()
   }
 })
+
+test('a long moments list scrolls inside its panel on a phone', async ({ browser, baseURL }) => {
+  const viewport = { width: 390, height: 844 }
+  const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport })
+  try {
+    const page = await context.newPage()
+    const url = 'https://www.youtube.com/watch?v=iatsOnNoLiI'
+    const candidates = Array.from({ length: 30 }, (_, index) => ({
+      id: 100 + index, start_ms: index * 60_000, end_ms: index * 60_000 + 30_000, anchor_ms: index * 60_000 + 10_000,
+      strength: 10, state: 'available', evidence: { summary: 'Loud moment' }, preview_url: url, run_id: null, run: null,
+    }))
+    await page.route('**/v1/scans/long-scan', route => route.fulfill({ json: {
+      id: 'long-scan', url, model: 'fixture-model', name: 'Long fixture', created_at: '2026-11-25', state: 'ready',
+      coverage: [[0, 1_800_000]], gaps: [], scanned_through_ms: 1_800_000, scan_end_ms: 1_800_000, candidates,
+    } }))
+    await page.goto('/recordings/long-scan')
+    if (!ownerSession) {
+      await page.getByLabel('Sign-in code').fill('clipfarmTestCode0123456789abcdef')
+      await page.getByRole('button', { name: 'Sign in' }).click()
+    }
+    const list = page.locator('.moments-list')
+    await expect(list.getByRole('listitem')).toHaveCount(30)
+    const box = await list.boundingBox()
+    expect(box?.height ?? Infinity).toBeLessThanOrEqual(viewport.height * 0.7 + 1)
+    expect(await list.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true)
+  } finally {
+    await context.close()
+  }
+})

@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { CommandError, QueryError, ReadNotice } from '../../shared/feedback'
 import { Select } from '../../shared/select'
 import { useToast } from '../../shared/use-toast'
+import { busyRetryDelay, retryWhenBusy } from '../../shared/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -118,6 +119,8 @@ function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: strin
   const exact = useMutation({
     mutationFn: () => renderPreview(spec, scanId, frameMs),
     onSuccess: setPreview,
+    retry: retryWhenBusy,
+    retryDelay: busyRetryDelay,
   })
 
   function changePanel(index: number, changes: Partial<LayoutPanel>) {

@@ -20,6 +20,9 @@ const assetTypes: Record<string, string> = {
   '.png': 'image/png',
 }
 
+// blob: is the layout editor's exact preview, which arrives as an image body and is shown from an object URL.
+export const contentSecurityPolicy = "default-src 'self'; img-src 'self' data: blob: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; frame-src https://www.youtube-nocookie.com https://player.twitch.tv; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
+
 // Vite names built assets by content hash, so a file under /assets/ never changes and can be cached for good.
 const hashedAssetCache = 'public, max-age=31536000, immutable'
 
@@ -54,7 +57,7 @@ function serveStatic(request: IncomingMessage, response: ServerResponse) {
   response.setHeader('X-Content-Type-Options', 'nosniff')
   response.setHeader('Referrer-Policy', 'same-origin')
   response.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
-  response.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; frame-src https://www.youtube-nocookie.com https://player.twitch.tv; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
+  response.setHeader('Content-Security-Policy', contentSecurityPolicy)
   void stat(file).then((info) => {
     if (!info.isFile()) {
       response.writeHead(404).end()

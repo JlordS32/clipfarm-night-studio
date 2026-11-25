@@ -14,6 +14,7 @@ import { EventToasts } from './features/activity'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useChangeStream } from './shared/change-stream'
+import { shouldPreloadPages } from './shared/stale-build'
 
 const queryClient = createQueryClient()
 
@@ -122,7 +123,9 @@ function Workspace() {
 export default function App() {
   // The rest of the workspace's code downloads while the browser is idle after the first screen.
   useEffect(() => {
-    const preloadAll = () => { for (const group of Object.keys(pageLoaders) as (keyof typeof pageLoaders)[]) void preloadPages(group) }
+    if (!shouldPreloadPages((navigator as Navigator & { connection?: { saveData?: boolean } }).connection)) return
+    // A failed background download is retried when the page is opened, so it is not an error worth showing.
+    const preloadAll = () => { for (const group of Object.keys(pageLoaders) as (keyof typeof pageLoaders)[]) preloadPages(group).catch(() => undefined) }
     if ('requestIdleCallback' in window) {
       const handle = window.requestIdleCallback(preloadAll, { timeout: 3000 })
       return () => window.cancelIdleCallback(handle)
