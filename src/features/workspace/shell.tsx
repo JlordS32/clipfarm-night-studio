@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { recentScansQuery, recordingLibraryPages, recordingTitle } from '../recordings'
 import { clipPages, clipLink, clipTitle } from '../clips'
-import { dashboardDestination, destinationGroups, destinations, keyboardShortcut, recordingsDestination, settingsDestination, type Destination } from './navigation'
+import { dashboardDestination, destinationGroups, destinations, keyboardShortcut, settingsDestination, type Destination } from './navigation'
 import { useWorkBadges } from './use-work-badges'
 import { ReadNotice } from '../../shared/feedback'
 import { SectionErrorBoundary } from '../../shared/error-boundary'
@@ -19,6 +19,7 @@ function Icon({ path }: { path: string }) {
 
 const recordingLink = (id: string) => '/recordings/' + encodeURIComponent(id)
 const navScrollMargin = 4
+const sidebarRecentCount = 3
 const scrollStep = 0.75
 
 function useWorkspaceRail(pathname: string) {
@@ -128,7 +129,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const detailTitle = detail ? ({ recordings: 'Recording', clips: 'Clip', runs: 'Clip job', streamers: 'Streamer', layouts: 'Layout' } as Record<string,string>)[section] : undefined
   const childTitle = detailTitle ?? (section === 'layouts' ? 'Layouts' : undefined)
   const title = childTitle ?? current?.label
-  const recentRecordings = (recent.data ?? []).map(recording => ({ ...recording, title: recordingTitle(recording) }))
+  const recentRecordings = (recent.data ?? []).slice(0, sidebarRecentCount).map(recording => ({ ...recording, title: recordingTitle(recording) }))
   function destinationLink(item: Destination) {
     const badge = badges.get(item.path)
     return <Link key={item.path} to={item.path} aria-current={item.path === current?.path ? 'page' : undefined}
@@ -152,10 +153,9 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
           <h2>Recent recordings</h2>
           <ReadNotice query={recent} what="recent recordings" />
           {recentRecordings.map(recording => <Link key={recording.id} to={recordingLink(recording.id)} title={recording.title}>
-            <Icon path={recordingsDestination.symbol} /><span className="workspace-recent-name">
+            <span className="workspace-recent-name">
               <span>{recording.title}</span>
-              {recentRecordings.some(other => other.id !== recording.id && other.title === recording.title) &&
-                <time dateTime={recording.created_at}>{dateLabel(recording.created_at)}</time>}
+              <time dateTime={recording.created_at}>{dateLabel(recording.created_at)}</time>
             </span>
           </Link>)}
         </div>}
