@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Loading, SkeletonRows } from '../../shared/skeleton'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ArrowLeft, Captions, ChevronDown, ChevronUp, Crop, Gamepad2, GripVertical, Trash2, Type, Video } from 'lucide-react'
+import { ArrowLeft, Captions, ChevronDown, ChevronUp, Crop, Gamepad2, GripVertical, Lock, Trash2, Type, Video } from 'lucide-react'
 import { CommandError, QueryError, ReadNotice } from '../../shared/feedback'
 import { Select } from '../../shared/select'
 import { useToast } from '../../shared/use-toast'
@@ -193,7 +193,9 @@ function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: strin
             <Select aria-label="Add layer" compact className="layout-add-layer" value="" placeholder="Add layer"
               disabled={addOptions.length === 0} options={addOptions} onChange={addLayer} />
           </header>
-          <ul className="layout-layer-list">
+          {/* The renderer draws the title band and the text over every panel, so these two never move in the stack. */}
+          <h3 className="layout-layer-heading" id="layout-pinned"><Lock aria-hidden="true" />Always on top</h3>
+          <ul className="layout-layer-list" aria-labelledby="layout-pinned">
             <li data-selected={selected === 'captions'}><button type="button" aria-pressed={selected === 'captions'} onClick={() => select('captions')}>
               <Captions aria-hidden="true" /><span>Captions</span>
             </button></li>
@@ -205,6 +207,9 @@ function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: strin
                 <button type="button" data-remove aria-label="Remove title band" title="Remove" onClick={removeBand}><Trash2 aria-hidden="true" /></button>
               </div>
             </li>}
+          </ul>
+          <h3 className="layout-layer-heading" id="layout-panels">Panels</h3>
+          <ul className="layout-layer-list" aria-labelledby="layout-panels">
             {panelLayers.map(({ item, index }) => {
               const Icon = sourceIcons[item.source]
               const label = `${sourceOptions.find((option) => option.value === item.source)?.label} (panel ${index + 1})`

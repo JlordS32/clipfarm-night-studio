@@ -939,7 +939,8 @@ test('owner reorders and removes layout layers from the layers list', async ({ b
     await expect(page.getByRole('heading', { name: 'Panel 2 of 2' })).toBeVisible()
 
     // Dragging a row onto another moves it to that position.
-    const layers = page.getByRole('list').filter({ has: page.getByRole('button', { name: 'Captions', exact: true }) })
+    const layers = page.getByRole('list', { name: 'Panels' })
+    await expect(page.getByRole('list', { name: 'Always on top' })).toContainText('Captions')
     const gameplayRow = layers.getByRole('listitem').filter({ hasText: 'Gameplay' })
     const webcamRow = layers.getByRole('listitem').filter({ hasText: 'Webcam' })
     await webcamRow.dragTo(gameplayRow)
@@ -970,7 +971,7 @@ test('owner designs a custom layout and makes it the workspace default', async (
     const webcam = page.getByRole('button', { name: 'Panel 2: webcam' })
     await webcam.click()
     await expect(page.getByRole('heading', { name: 'Panel 2 of 2' })).toBeVisible()
-    const top = page.getByLabel('Top')
+    const top = page.getByLabel('Top', { exact: true })
     await expect(top).toHaveValue('1140')
     await webcam.press('ArrowUp')
     await expect(top).toHaveValue('1138')

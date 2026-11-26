@@ -96,6 +96,8 @@
 .layout-rail h2, .layout-group h2 {font-size:14px;font-weight:600}
 .layout-layer-list {display:grid;gap:2px}
 .layout-add-layer {width:auto;min-width:0}
+.layout-layer-heading {display:flex;align-items:center;gap:6px;margin-top:8px;padding:0 4px 2px;font-size:12px;font-weight:500;color:#8a8a93}
+.layout-layer-heading svg {width:12px;height:12px}
 /* A layer row: drag grip, the select button, and move/remove actions shown on hover, focus or selection. */
 .layout-layer-list li {position:relative;display:flex;align-items:center;border-radius:6px;transition:background-color .15s ease}
 .layout-layer-list li:hover, .layout-layer-list li[data-selected=true] {background:var(--color-secondary)}
