@@ -13,9 +13,7 @@ const kindNames: Record<DeletableKind, string> = { clip: 'clip', job: 'clip job'
 
 function outcome(name: string, result: Deletion) {
   const freed = result.reclaimed_bytes > 0 ? ` and freed ${byteLabel(result.reclaimed_bytes)}` : ''
-  const deferred = result.deferred_artifacts > 0
-    ? ` ${result.deferred_artifacts} file${result.deferred_artifacts === 1 ? ' is' : 's are'} still in use; run clipfarm cleanup --apply to free ${result.deferred_artifacts === 1 ? 'it' : 'them'}.`
-    : ''
+  const deferred = result.deferred_artifacts > 0 ? ' Some files are still in use, so their space isn’t freed yet.' : ''
   return `Deleted ${name}${freed}.${deferred}`
 }
 
@@ -39,8 +37,8 @@ export function DeleteButton({ kind, id, name, consequence, onDeleted, size = 'd
     onError: (error) => notify({
       tone: 'error',
       text: error instanceof ApiError && error.status === conflict
-        ? `${name} still has work in progress. Finish or cancel it, then delete again.`
-        : `Could not delete ${name}: ${apiErrorMessage(error)}`,
+        ? `${name} is still being worked on. Cancel it or let it finish, then delete it.`
+        : `Couldn’t delete ${name}. ${apiErrorMessage(error)}`,
     }),
     onSettled: () => Promise.all(['storage', 'clips', 'runs', 'scans', 'activity', 'quality'].map(key =>
       cache.invalidateQueries({ queryKey: [key] }))),

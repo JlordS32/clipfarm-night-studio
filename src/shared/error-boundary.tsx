@@ -43,7 +43,7 @@ export class PageErrorBoundary extends Component<{ children: ReactNode }, State>
     return (
       <section role="alert" className="grid max-w-xl gap-4 rounded-lg border border-line bg-panel p-6">
         <div className="flex items-center gap-2"><AlertCircle className="size-5 text-destructive" aria-hidden="true" /><h1 className="text-xl font-medium">This page hit a problem</h1></div>
-        <p className="text-sm text-muted-foreground">Something in the app failed while drawing this page. Your work on the backend is unaffected. Reload to try again, or go back to Find moments.</p>
+        <p className="text-sm text-muted-foreground">Something in the app failed while drawing this page. Your work is safe. Reload to try again, or go back to Find moments.</p>
         <code className="rounded-md bg-ground px-3 py-2 font-mono text-xs text-muted-foreground wrap-anywhere">{error.message}</code>
         <div className="flex flex-wrap gap-2">
           <Button type="button" onClick={() => window.location.reload()}>Reload page</Button>

@@ -265,8 +265,8 @@ function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: strin
             {hasFootage && !webcam &&
               <p className="text-xs text-muted-foreground">No webcam box for this recording yet; webcam panels show a placeholder.</p>}
             <CommandError error={exact.error} />
-            <ReadNotice query={recordings} what="preview recordings" />
-            <ReadNotice query={recording} what="the selected recording's preview settings" />
+            <ReadNotice query={recordings} what="recordings" />
+            <ReadNotice query={recording} what="this recording's preview" />
           </section>
         </div>
 

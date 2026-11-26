@@ -95,7 +95,7 @@ export function ScanForm() {
       <label>Name (optional)<input name="name" maxLength={maximumNameLength} placeholder="Add name" /></label></div>
       <div className="grid gap-2 px-4 pb-3 empty:hidden">
         <ReadNotice query={settingsRead} what="scan defaults" />
-        <ReadNotice query={models.status} what="available editorial models" />
+        <ReadNotice query={models.status} what="AI editor models" />
         <FieldError message={validation} />
       </div>
       <CommandError error={creation.error} />

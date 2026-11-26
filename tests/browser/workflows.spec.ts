@@ -119,7 +119,7 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   expect((await filteredAnalytics).status()).toBe(200)
   await navigation.getByRole('link', { name: 'Find moments' }).click()
   await expect(page.getByText('No recordings yet.', { exact: false })).toBeVisible()
-  await expect(page.getByText('Not running:')).toHaveCount(0)
+  await expect(page.getByText(/(is|are) paused\./)).toHaveCount(0)
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 13, 15)')
   await expect.poll(() => page.evaluate(async () => {
     await document.fonts.ready
@@ -209,7 +209,7 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   expect((await rescanned).postDataJSON()).toEqual({ mode: 'auto', model: 'gpt-5.6-terra' })
   await expect(page.getByText('Rescan queued. Picked moments and their clips are kept.')).toBeVisible()
   await expect(rescanDialog).toBeHidden()
-  await expect(page.getByRole('alert').filter({ hasText: 'Not running:' })).toContainText('worker (picked moments are not turned into clips)', { timeout: 15_000 })
+  await expect(page.getByRole('alert').filter({ hasText: 'Clip making is paused.' })).toContainText('your requests wait', { timeout: 15_000 })
   await expect(page.getByText('Not scanned 00:01:00 to 00:01:30', { exact: false })).toBeVisible()
   await expect(page.getByText('+12.4 dB').first()).toBeVisible()
   const player = page.getByTestId('moment-player')
@@ -720,10 +720,11 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
 
   // A stalled model account explains itself and can be resumed from any page.
   const account = page.getByRole('alert', { name: 'Editorial account' })
-  await expect(account).toContainText('out of quota')
-  await expect(account).toContainText('Usage limit')
+  await expect(account).toContainText('has reached its usage limit.')
+  // The raw reason code stays in the debug log, not on the page.
+  await expect(account).not.toContainText('Usage limit.')
   await account.getByRole('button', { name: 'Resume' }).click()
-  await expect(page.getByText('Editorial account resumed', { exact: false })).toBeVisible()
+  await expect(page.getByText('Clip jobs resumed', { exact: false })).toBeVisible()
   await expect(account).toHaveCount(0)
 
   // A Claude sign-in wait can be resumed while the workspace default is Codex.
@@ -874,14 +875,16 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   await expect(page.getByRole('button', { name: /Fixture still/ })).toHaveCount(0)
 
   // Errors say what failed and what to do, inside the block, with a retry; unknown addresses get a page of their own.
-  await expect(page.getByRole('alert', { name: 'Backend status' })).toHaveCount(0)
+  await expect(page.getByRole('alert', { name: 'Connection status' })).toHaveCount(0)
   await page.goto('/clips/missing-clip')
   const failure = page.getByRole('alert').filter({ hasText: "Couldn't load this clip." })
-  await expect(failure).toContainText('Not found.')
+  await expect(failure).toContainText('We couldn’t find that.')
+  // Only a short code is shown; the request itself stays in the debug log.
   await failure.getByText('Details', { exact: true }).click()
-  await expect(failure).toContainText('HTTP 404 · GET /v1/clips/missing-clip')
+  await expect(failure).toContainText('Error 404')
+  await expect(failure).not.toContainText('/v1/')
   await expect(failure.getByRole('button', { name: 'Retry' })).toBeEnabled()
-  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Not found.' })).toBeVisible()
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'We couldn’t find that.' })).toBeVisible()
   await page.goto('/no-such-page')
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
 
@@ -958,7 +961,7 @@ test('owner selects several gallery clips and deletes them together', async ({ b
     const dialog = page.getByRole('dialog', { name: 'Delete 2 clips?' })
     await dialog.getByRole('button', { name: 'Delete 2 clips' }).click()
     await expect(page.getByText('Deleted 1 clip and freed 1 MB.')).toBeVisible()
-    await expect(page.getByText(/Could not delete 1 clip/)).toBeVisible()
+    await expect(page.getByText(/Couldn’t delete 1 clip. That couldn’t be done right now./)).toBeVisible()
     await expect(posters.getByRole('listitem')).toHaveCount(1)
     await expect(bar).toContainText('1 clip selected')
     await page.keyboard.press('Escape')
@@ -1194,17 +1197,17 @@ test('failed optional reads and media leave the rest of the workspace usable', a
     failProviders = true
     failStream = false
     await expect(page.getByText('Live updates interrupted. Reconnecting…')).toBeHidden({ timeout: 10_000 })
-    await expect(page.getByText("Couldn't refresh available editorial models.")).toBeVisible()
+    await expect(page.getByText("Couldn't refresh AI editor models.")).toBeVisible()
     await expect(findMoments).toBeEnabled()
 
     backendOffline = true
     failStream = true
-    const backendStatus = page.getByRole('alert', { name: 'Backend status' })
-    await expect(backendStatus.getByText('Backend offline', { exact: true })).toBeVisible({ timeout: 15_000 })
-    const modelNotice = page.getByRole('status').filter({ hasText: "Couldn't refresh available editorial models." })
+    const backendStatus = page.getByRole('alert', { name: 'Connection status' })
+    await expect(backendStatus.getByText('ClipFarm is offline', { exact: true })).toBeVisible({ timeout: 15_000 })
+    const modelNotice = page.getByRole('status').filter({ hasText: "Couldn't refresh AI editor models." })
     await expect(modelNotice).toBeVisible()
     await modelNotice.getByRole('button', { name: 'Retry' }).click()
-    await expect(page.getByText("Couldn't refresh available editorial models.")).toBeHidden()
+    await expect(page.getByText("Couldn't refresh AI editor models.")).toBeHidden()
     await expect(page.getByText('Live updates interrupted. Reconnecting…')).toBeHidden()
     await expect(quality.getByText('Pick rate', { exact: true })).toBeVisible()
     await expect(page.getByRole('textbox', { name: 'Recording link' })).toBeEditable()

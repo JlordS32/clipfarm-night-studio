@@ -41,7 +41,7 @@ export function ClearClipsDialog() {
     onSuccess: (result) => {
       setOpen(false)
       const freed = result.reclaimed_bytes ? ` Freed ${byteLabel(result.reclaimed_bytes)}.` : ''
-      const deferred = result.deferred_artifacts ? ' Some files are waiting for cleanup.' : ''
+      const deferred = result.deferred_artifacts ? ' Some files are still in use, so their space isn’t freed yet.' : ''
       notify({ text: `Cleared ${clipCount(result.deleted_clips)}.${freed}${deferred}`, tone: 'success' })
       void Promise.all(['storage', 'clips', 'clip-edits', 'clip-card', 'runs', 'scans', 'activity', 'quality', 'analytics']
         .map(key => cache.invalidateQueries({ queryKey: [key] })))

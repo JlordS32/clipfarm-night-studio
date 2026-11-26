@@ -6,16 +6,15 @@ import { processesQuery } from './api'
 export function ProcessBanner() {
   const query = useQuery(processesQuery)
   const { data } = query
-  if (query.isError) return <div className="px-4 py-2 sm:px-8"><ReadNotice query={query} what="scanner and worker status" /></div>
+  if (query.isError) return <div className="px-4 py-2 sm:px-8"><ReadNotice query={query} what="processing status" /></div>
   if (!data) return null
-  const missing = [
-    data.scanners_online === 0 && 'scanner (new scans stay queued)',
-    data.workers_online === 0 && 'worker (picked moments are not turned into clips)',
-  ].filter(Boolean)
-  if (missing.length === 0) return null
+  const scanning = data.scanners_online === 0
+  const making = data.workers_online === 0
+  if (!scanning && !making) return null
+  const paused = scanning && making ? 'Scanning and clip making are paused' : scanning ? 'Scanning is paused' : 'Clip making is paused'
   return (
-    <WorkspaceNotice title={`Not running: ${missing.join(' and ')}.`}>
-      Start the backend with <code>clipfarm start</code>.
+    <WorkspaceNotice title={`${paused}.`}>
+      Nothing is lost: your requests wait and start once it’s back.
     </WorkspaceNotice>
   )
 }

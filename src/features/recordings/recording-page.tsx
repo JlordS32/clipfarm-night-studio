@@ -285,7 +285,7 @@ function RecordingDetail({ scanId }: { scanId: string }) {
                 <Select aria-label="Recording clip layout" className="mt-0 max-w-sm" value={scan.clip_layout ?? ''} options={recordingLayoutOptions}
                   disabled={pending || scan.clip_layout === undefined}
                   onChange={(value) => layout.mutate(value === '' ? null : clipLayoutPreference.parse(value))} />
-                <p className="text-sm text-muted-foreground">{scan.clip_layout === undefined ? 'Restart ClipFarm with the updated backend to enable this setting.'
+                <p className="text-sm text-muted-foreground">{scan.clip_layout === undefined ? 'This setting isn’t available yet.'
                   : `Applies to upcoming renders for this recording. ${layoutFallbackHint}`}</p>
                 <Link className="justify-self-start text-sm font-medium text-ink underline-offset-4 hover:underline" to="/layouts/new">Design a custom layout →</Link>
                 {layout.isPending && <p role="status" className="text-xs text-muted-foreground">Saving layout…</p>}

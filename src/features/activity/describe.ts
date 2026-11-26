@@ -8,6 +8,16 @@ export const routineKinds = new Set(['claimed', 'invocation_reserved', 'invocati
 const stageLabels: Record<string, string> = {
   prepare: 'prepared', select: 'cut chosen by the editor', render: 'rendered', assess: 'checked by the editor',
 }
+// Where a clip job stopped, in the words the owner sees in the app.
+const stoppedAt: Record<string, string> = {
+  prepare: 'while preparing', select: 'while the AI editor chose the cut', render: 'while rendering', assess: 'during the final check',
+}
+const providerNames: Record<string, string> = {
+  codex: 'Codex', claude: 'Claude Code', anthropic: 'Anthropic', openai: 'OpenAI', openrouter: 'OpenRouter', compatible: 'Your API server',
+}
+const accountStates: Record<string, string> = {
+  ready: 'is ready again', waiting_quota: 'reached its usage limit', auth_required: 'needs you to sign in again', blocked: 'paused your clip jobs',
+}
 const reviewLabels: Record<string, string> = {
   approve: 'Clip approved', reject: 'Clip rejected', changes_requested: 'Changes requested on a clip',
 }
@@ -42,7 +52,10 @@ export function describe(event: ActivityEvent): Entry {
       const stage = text(data.stage)
       return { text: `Clip ${stageLabels[stage] ?? `${stage} finished`}`, to: stage === 'assess' ? `/clips/${encodeURIComponent(event.run_id ?? '')}` : run }
     }
-    case 'failed': return { text: `Clip job stopped: ${label(text(data.state))} at ${text(data.stage) || 'a stage'}`, to: run }
+    case 'failed': {
+      const where = stoppedAt[text(data.stage)]
+      return { text: where ? `A clip stopped ${where}` : 'A clip couldn’t be finished', to: run }
+    }
     case 'reviewed': return { text: reviewLabels[text(data.action)] ?? 'Clip reviewed', to: event.run_id ? `/clips/${encodeURIComponent(event.run_id)}` : undefined }
     case 'settings_updated': {
       const changed = Array.isArray(data.changed) ? data.changed.map((item) => label(String(item))).join(', ') : ''
@@ -61,8 +74,11 @@ export function describe(event: ActivityEvent): Entry {
     case 'run_deleted': return { text: 'Clip job deleted' }
     case 'recording_deleted': return { text: 'Recording deleted' }
     case 'storage_cleaned': return { text: 'Unused files cleaned up', to: '/settings' }
-    case 'account_state': return { text: `Editorial account ${label(text(data.state))}` }
-    case 'account_resumed': return { text: 'Editorial account resumed' }
+    case 'account_state': {
+      const name = providerNames[text(data.provider)] ?? 'The AI editor'
+      return { text: `${name} ${accountStates[text(data.state)] ?? 'changed state'}`, to: '/settings' }
+    }
+    case 'account_resumed': return { text: 'Clip jobs resumed' }
     case 'streamer_updated': {
       const profile = text(data.profile_id)
       return { text: 'Streamer profile updated', to: profile ? `/streamers/${encodeURIComponent(profile)}` : '/streamers' }

@@ -49,7 +49,7 @@ export function ReadError({ error, retry, what = 'this', updatedAt, retrying = f
       <AlertCircle aria-hidden="true" />
       <div>
         <p className="font-medium">Couldn't load {what}.</p>
-        <p className="text-muted-foreground">{unavailable ? 'Waiting for the backend to reconnect.' : `${summary} ${hint}`}</p>
+        <p className="text-muted-foreground">{unavailable ? 'Waiting to reconnect.' : `${summary} ${hint}`}</p>
         {!unavailable && <TechnicalLine technical={technical} />}
       </div>
       <Retry retry={retry} retrying={retrying} />

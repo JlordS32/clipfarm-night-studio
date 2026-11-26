@@ -38,9 +38,9 @@ const providers: Record<string, { purpose: string; setup?: { lead: string; label
 }
 const compatibleHelp = 'Use the server’s OpenAI address, such as http://localhost:11434/v1 for Ollama. Leave the key blank if the server needs none.'
 const keyStateNotes: Partial<Record<Credentials['key_state'], string>> = {
-  locked: 'This machine has no copy of the secrets key, so saved keys cannot be read here. Run clipfarm secrets import-key on the backend machine.',
-  mismatched: 'This machine holds a different secrets key from the one the database was sealed with. Import the right key with clipfarm secrets import-key.',
-  unavailable: 'The backend cannot reach its secrets key store.',
+  locked: 'Saved keys can’t be read right now. Enter them again to keep using them.',
+  mismatched: 'Saved keys can’t be read right now. Enter them again to keep using them.',
+  unavailable: 'Saved keys are unavailable right now. Try again shortly.',
 }
 const apiEditorGroups = new Set(['anthropic', 'openai', 'openrouter', 'compatible'])
 const timestamp = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })

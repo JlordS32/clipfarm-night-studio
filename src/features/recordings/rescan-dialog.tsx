@@ -53,8 +53,8 @@ export function RescanDialog({ model, disabled, pending, error, onOpen, onRescan
               disabled={editorOff || pending || !models.options.length} placeholder={placeholder} className="mt-0" />
           </label>
           <CommandError error={error} />
-          <ReadNotice query={settingsRead} what="the editorial model list" />
-          <ReadNotice query={models.status} what="editorial account status" />
+          <ReadNotice query={settingsRead} what="AI editor models" />
+          <ReadNotice query={models.status} what="AI editor status" />
           <DialogFooter>
             <DialogClose asChild><Button variant="outline" type="button" disabled={pending}>Cancel</Button></DialogClose>
             <Button type="submit" disabled={!canSubmit}>{pending ? 'Queuing…' : 'Queue rescan'}</Button>

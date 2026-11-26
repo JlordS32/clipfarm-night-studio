@@ -81,7 +81,7 @@ export function RecordingsListPage() {
       <ReadNotice query={profiles} what="streamer filters" />
       {needsBackendRestart && <div className="recording-library-empty" role="status">
         <p className="font-medium text-ink">Showing all recordings</p>
-        <p>The running backend is an older version. Restart ClipFarm to apply these filters.</p>
+        <p>These filters aren’t available yet.</p>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>Retry filters</Button>
           <Button variant="ghost" size="sm" onClick={() => update({ q: '', profile_id: '', unassigned: '', state: '', provider: '', sort: '' })}>Reset filters</Button>

@@ -1,6 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { ApiError, connectionErrorSummary, explainError, isConnectionError } from './api'
+import { ApiError, ContractError, connectionErrorSummary, explainError, isConnectionError } from './api'
 import { isBackendOffline, readinessQueryKey } from './backend-status'
 
 // The same failure from a polled query would toast every few seconds; repeat it at most this often.
@@ -40,13 +40,16 @@ function logOperationError(error: unknown) {
   }
   const { summary, hint, technical } = explainError(error)
   const detail = error instanceof ApiError && error.detail ? error.detail : ''
-  const reason = technical || (error instanceof Error ? undefined : errorText(error))
+  // The request and the backend's raw reason stay in the console for debugging; the page shows plain words.
+  const request = error instanceof ApiError || error instanceof ContractError ? error.request : undefined
+  const reason = [technical, request, detail].filter(Boolean).join(' · ') || (error instanceof Error ? undefined : errorText(error))
   const key = `${summary}|${reason ?? ''}|${detail}`
   const now = Date.now()
   if (now - (lastLogged.get(key) ?? 0) < repeatAfterMs) return
   lastLogged.set(key, now)
   const where = reason ? ` (${reason})` : ''
-  console.warn(`[Night Studio] ui.request.failed ${summary} ${hint}${where}`)
+  // Debug level: the page already told the person in plain words; this keeps the trace for whoever debugs it.
+  console.debug(`[Night Studio] ui.request.failed ${summary} ${hint}${where}`)
 }
 
 function toastError(error: unknown) {

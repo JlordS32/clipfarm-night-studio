@@ -7,12 +7,12 @@ export function BackendBanner({ state, checking, retry }: ReturnType<typeof useB
   const action = <Button variant="outline" size="sm" type="button" disabled={checking} onClick={() => void retry()}>
     {checking ? 'Checking…' : 'Check connection'}
   </Button>
-  if (state === 'check-failed') return <WorkspaceNotice label="Backend status" title="Couldn't check backend status" tone="quiet" action={action} />
+  if (state === 'check-failed') return <WorkspaceNotice label="Connection status" title="Couldn’t check the connection" tone="quiet" action={action} />
   return (
-    <WorkspaceNotice label="Backend status" tone="offline" title={state === 'not-ready' ? 'Backend needs attention' : 'Backend offline'} action={action}>
+    <WorkspaceNotice label="Connection status" tone="offline" title={state === 'not-ready' ? 'ClipFarm is finishing an update' : 'ClipFarm is offline'} action={action}>
       {state === 'not-ready'
-        ? <>Run <code>clipfarm migrate</code>, then restart <code>clipfarm start</code>.</>
-        : <>Showing last loaded data where available. Run <code>clipfarm start</code> to reconnect.</>}
+        ? <>Some features won’t work until it’s done.</>
+        : <>You’re seeing the last loaded data. ClipFarm will reconnect when it’s back.</>}
     </WorkspaceNotice>
   )
 }

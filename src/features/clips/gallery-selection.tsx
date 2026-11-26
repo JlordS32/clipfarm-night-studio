@@ -19,10 +19,10 @@ export function GallerySelectionBar({ selection, shownCount }: { selection: Gall
     onSuccess: (result) => {
       setConfirming(false)
       const freed = result.reclaimedBytes > 0 ? ` and freed ${byteLabel(result.reclaimedBytes)}` : ''
-      const deferred = result.deferredArtifacts > 0 ? ` ${result.deferredArtifacts} files are still in use; run clipfarm cleanup --apply to free them.` : ''
+      const deferred = result.deferredArtifacts > 0 ? ' Some files are still in use, so their space isn’t freed yet.' : ''
       if (result.deleted.length) notify({ text: `Deleted ${clipsLabel(result.deleted.length)}${freed}.${deferred}`, tone: result.deferredArtifacts ? 'info' : 'success' })
       if (result.failed.length) {
-        notify({ tone: 'error', text: `Could not delete ${clipsLabel(result.failed.length)}: ${result.failed[0].reason}. They are still selected.` })
+        notify({ tone: 'error', text: `Couldn’t delete ${clipsLabel(result.failed.length)}. ${result.failed[0].reason} They’re still selected.` })
         selection.keep(result.failed.map((failure) => failure.id))
       } else selection.stop()
     },

@@ -87,7 +87,7 @@ function ImportForm({ done }: { done: () => void }) {
       <p className="text-sm text-muted-foreground">A blank end uses up to 120 seconds from the start.</p>
       <FieldError message={validation} />
       <ReadNotice query={settingsRead} what="clip defaults" />
-      <ReadNotice query={models.status} what="available editorial models" />
+      <ReadNotice query={models.status} what="AI editor models" />
       <CommandError error={submission.error} />
       <Button className="justify-self-start" type="submit" disabled={submission.isPending || !submissionModel}>{submission.isPending ? 'Queueing…' : 'Queue clip'}</Button>
     </form>

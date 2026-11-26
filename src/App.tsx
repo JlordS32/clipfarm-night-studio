@@ -77,10 +77,10 @@ function Workspace() {
   return (
     <BackendUnavailableContext.Provider value={backend.offline}>
     <WorkspaceShell>
-      <SectionErrorBoundary what="backend status"><BackendBanner {...backend} /></SectionErrorBoundary>
+      <SectionErrorBoundary what="connection status"><BackendBanner {...backend} /></SectionErrorBoundary>
       {!backend.offline && <>
-          <SectionErrorBoundary what="worker status"><ProcessBanner /></SectionErrorBoundary>
-          <SectionErrorBoundary what="editorial account status"><AccountBanner /></SectionErrorBoundary>
+          <SectionErrorBoundary what="processing status"><ProcessBanner /></SectionErrorBoundary>
+          <SectionErrorBoundary what="AI editor status"><AccountBanner /></SectionErrorBoundary>
           {updatesDelayed && <WorkspaceNotice tone="quiet" title="Live updates interrupted. Reconnecting…" />}
         </>}
       <SectionErrorBoundary what="activity notifications"><EventToasts /></SectionErrorBoundary>

@@ -210,7 +210,7 @@ function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipRevie
             {pendingEdit && <p role="status" className="text-sm text-muted-foreground">Rendering revision {revisionNumber(pendingEdit.revision)} with your changes. This version stays playable until it is ready.</p>}
             {clip.state !== clipCompleteState && !pendingEdit && <p className="text-sm text-muted-foreground">Review opens after the run completes assessment.</p>}
             {decision.error instanceof ApiError && decision.error.status === conflicts && !decision.error.detail
-              ? <FieldError message="The backend refused the decision because this revision or its run changed. Refresh, check the current revision, then decide again." />
+              ? <FieldError message="This clip changed since you opened it. Refresh to see the latest version, then decide again." />
               : <CommandError error={decision.error} />}
             {unconfirmed && <Button variant="outline" type="button" className="justify-self-start" onClick={() => {
               void refresh().then(() => { setUnconfirmed(false); decision.reset() }, () => undefined)

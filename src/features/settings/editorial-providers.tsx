@@ -22,16 +22,16 @@ const planNames = new Map([
   ['max', 'Claude Max'], ['team', 'Claude Team'], ['enterprise', 'Claude Enterprise'],
 ])
 const queueLabels = new Map([
-  ['waiting_quota', 'Clip jobs are waiting for quota.'],
-  ['auth_required', 'The queue needs a sign-in.'], ['blocked', 'The editorial queue is blocked.'],
+  ['waiting_quota', 'Clip jobs wait until the usage limit resets.'],
+  ['auth_required', 'Clip jobs wait until you sign in again.'], ['blocked', 'Clip jobs are paused. Resume them from the banner above.'],
 ])
 const checkHints = new Map([
-  ['invalid_credential_config', 'Check this provider’s credential folder in ClipFarm’s .env.'],
-  ['probe_timeout', 'The CLI took too long to respond. Check status again.'],
+  ['invalid_credential_config', 'This account isn’t set up correctly. Sign in again.'],
+  ['probe_timeout', 'The check took too long. Try again.'],
 ])
 
 function loginStatus(provider: EditorialProvider) {
-  if (provider.error_code === 'cli_unavailable') return { label: 'CLI unavailable', tone: 'alert' }
+  if (provider.error_code === 'cli_unavailable') return { label: 'Not installed', tone: 'alert' }
   if (provider.signed_in === null) return { label: 'Status unavailable', tone: 'wait' }
   if (!provider.signed_in) return { label: 'Signed out', tone: 'wait' }
   const plan = provider.plan_type ? planNames.get(provider.plan_type) : undefined
@@ -81,7 +81,7 @@ function ProviderRow({ provider, selectedRuntime, accountState, editorialEnabled
             <div className="mt-1 text-sm text-muted-foreground">{profile}</div>
           </div>
         </div>
-        {provider.cli_version && !provider.version_matches && <p>ClipFarm expects CLI {provider.pinned_cli_version}.</p>}
+        {provider.cli_version && !provider.version_matches && <p>This version isn’t supported yet. ClipFarm works with {provider.pinned_cli_version}.</p>}
         {queue && <p>{queue}</p>}
         {hint && <p>{hint}</p>}
         {provider.signed_in === false && <details className="mt-2 text-sm text-muted-foreground">
@@ -125,7 +125,7 @@ export function EditorialProviders({ selectedRuntime, only }: { selectedRuntime:
         <h2 id="settings-editorial-accounts">{only === 'claude' ? 'Claude Code account' : 'Codex account'}</h2>
       </header>
       {query.isPending && <Loading label="Checking editorial accounts…"><SkeletonRows count={2} className="settings-rows" /></Loading>}
-      <QueryError query={query} what="editorial accounts" />
+      <QueryError query={query} what="AI editor accounts" />
       {query.data?.providers.length === 0 && <p className="text-sm text-muted-foreground">No editorial providers are configured.</p>}
       {query.data && query.data.providers.length > 0 && <ul className="settings-rows">
         {query.data.providers.filter(provider => provider.provider === only).map(provider => <ProviderRow key={provider.provider} provider={provider}

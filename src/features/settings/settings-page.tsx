@@ -322,7 +322,7 @@ function SettingsForm({ current, page, selectedRuntime, additionalModels }: {
         </SettingRow>
       </SettingsSection>}
 
-      {page === 'general' && access !== 'api' && <SectionErrorBoundary what="editorial account">
+      {page === 'general' && access !== 'api' && <SectionErrorBoundary what="AI editor account">
         <EditorialProviders selectedRuntime={selectedRuntime} only={access} />
       </SectionErrorBoundary>}
       {page === 'general' && access === 'api' && <SettingsSection id="api-keys" title="LLM API keys"
@@ -338,7 +338,7 @@ function SettingsForm({ current, page, selectedRuntime, additionalModels }: {
       {page === 'clips' && <SettingsSection id="clip-layout" title="Clip layout" description="How upcoming clips are arranged on the vertical frame.">
           <ReadNotice query={layouts} what="custom layouts" />
           <SettingRow wide label={<span className="settings-label">Default clip layout</span>} state={states.default_clip_layout}
-            hint={current.default_clip_layout === undefined ? 'Restart ClipFarm with the updated backend to enable this setting.'
+            hint={current.default_clip_layout === undefined ? 'This setting isn’t available yet.'
               : `Used for upcoming renders unless the recording has its own layout. ${layoutFallbackHint}`}>
             <Select name="default_clip_layout" aria-label="Default clip layout" value={current.default_clip_layout ?? 'auto'}
               disabled={current.default_clip_layout === undefined || states.default_clip_layout === 'saving'} options={layoutOptions}
