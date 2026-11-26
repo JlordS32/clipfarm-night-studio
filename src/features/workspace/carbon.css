@@ -322,15 +322,34 @@
 .moment-row {content-visibility:auto;contain-intrinsic-size:auto 96px}
 
 /* Keys: one row per provider, its status and saved values, with an inline form to replace them. */
-.credential-row {padding:16px 20px}
+.credential-row {padding:0}
 .credential-row + .credential-row {border-top:1px solid var(--color-line)}
-.credential-summary {display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px 24px}
-.credential-status {display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--color-muted-foreground)}
-.credential-facts {display:grid;gap:2px;margin-top:6px;font-size:13px}
-.credential-facts > div {display:flex;flex-wrap:wrap;gap:0 8px}
+/* One calm line per provider: what it is and what it is for, its state, one action. */
+.credential-summary {display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 20px;min-height:64px;padding:12px 20px}
+.credential-summary .settings-label {margin:0}
+.credential-purpose {margin:2px 0 0;font-size:13px;color:var(--color-muted-foreground)}
+.credential-status {display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--color-muted-foreground);white-space:nowrap}
+.credential-status[data-tone=live] {color:var(--color-ink)}
+.credential-status[data-tone=alert] {color:var(--color-destructive)}
+/* The open provider sits one tone step down; its parts are separated by space, not rules. */
+.credential-detail {display:grid;gap:28px;padding:20px 20px 24px;background:var(--color-ground)}
+.credential-part {display:grid;gap:12px;max-width:560px}
+.credential-part h3 {margin:0;font-size:14px;font-weight:500}
+.credential-facts {display:grid;gap:6px;margin:0;font-size:13px}
+.credential-facts > div {display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px}
 .credential-facts dt {color:var(--color-muted-foreground)}
-.credential-facts dd {overflow-wrap:anywhere}
-.credential-form {display:grid;gap:12px;max-width:440px;margin-top:14px}
+.credential-facts dd {margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.credential-form {display:grid;gap:16px;max-width:440px}
 .credential-note {margin:0;padding:12px 20px;border-bottom:1px solid var(--color-line);font-size:13px;color:var(--color-warning, #f5b041)}
-.credential-api {display:grid;gap:10px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--color-line)}
+@media (max-width: 560px) {
+  .credential-summary {grid-template-columns:minmax(0,1fr) auto}
+  .credential-status {grid-column:1;grid-row:2}
+  .credential-summary > button {grid-column:2;grid-row:1 / span 2}
+  .credential-facts > div {grid-template-columns:1fr;gap:2px}
+}
 .layout-font-sample {margin:0;padding:8px 12px;border-radius:6px;background:var(--color-ground);font-size:22px;line-height:1.2;overflow-wrap:anywhere}
+.editorial-access {display:inline-flex;gap:2px;padding:3px;border:1px solid var(--color-line);border-radius:8px;background:var(--color-ground)}
+.editorial-access button {padding:6px 12px;border-radius:6px;font-size:13px;color:var(--color-muted-foreground);white-space:nowrap}
+.editorial-access button:hover {color:var(--color-ink)}
+.editorial-access button[aria-checked=true] {background:var(--color-muted);color:var(--color-ink)}
+.editorial-access button:focus-visible {outline:2px solid var(--color-ring);outline-offset:1px}

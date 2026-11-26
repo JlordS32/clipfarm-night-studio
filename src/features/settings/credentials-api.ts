@@ -102,3 +102,7 @@ export function managedModels(group: CredentialGroup, name: string): { id: strin
     return []
   }
 }
+
+// Credential groups by where Settings shows them: provider keys under Keys, LLM API keys under Editorial.
+export const editorialKeyGroups = ['anthropic', 'openai', 'openrouter', 'compatible'] as const
+export const providerKeyGroups = ['twitch'] as const

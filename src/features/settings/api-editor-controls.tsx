@@ -23,7 +23,7 @@ function spentLine(usage: ProviderUsage) {
   return `This month: ${parts.join(' · ')}`
 }
 
-// Spend, the monthly token limit and the paid sample-moment test for one API provider's saved key.
+// Spend and its monthly limit, and the paid sample-moment test, for one API provider's saved key.
 export function ApiEditorControls({ group }: { group: CredentialGroup }) {
   const cache = useQueryClient()
   const notify = useToast()
@@ -60,18 +60,29 @@ export function ApiEditorControls({ group }: { group: CredentialGroup }) {
     limit.mutate(value ? Number(value) : null)
   }
 
-  return <div className="credential-api">
-    {usage && <p className="text-sm text-muted-foreground">{spentLine(usage)}</p>}
-    <form className="flex flex-wrap items-end gap-2" aria-label={`${group.label} monthly limit`} onSubmit={submitLimit}>
-      <label className="grid gap-1 text-sm">
-        <span className="text-muted-foreground">Monthly token limit</span>
-        <Input key={usage?.monthly_token_limit ?? 'none'} name="monthly_tokens" type="number" inputMode="numeric" min={1}
-          defaultValue={usage?.monthly_token_limit ?? ''} placeholder="No limit" className="h-9 w-40 tabular-nums" />
-      </label>
-      <Button type="submit" variant="outline" size="sm" disabled={limit.isPending}>{limit.isPending ? 'Saving…' : 'Save limit'}</Button>
-    </form>
-    <CommandError error={limit.error} />
-    {discovered.length > 0 && <div className="grid gap-2">
+  return <>
+    <section className="credential-part" aria-label={`${group.label} spending`}>
+      <h3>Spending</h3>
+      {usage && <p className="text-sm">{spentLine(usage)}</p>}
+      <form className="flex flex-wrap items-end gap-2" aria-label={`${group.label} monthly limit`} onSubmit={submitLimit}>
+        <label className="grid gap-1.5 text-sm">
+          <span className="font-medium">Monthly token limit</span>
+          <Input key={usage?.monthly_token_limit ?? 'none'} name="monthly_tokens" type="number" inputMode="numeric" min={1}
+            defaultValue={usage?.monthly_token_limit ?? ''} placeholder="No limit" className="w-44 tabular-nums" />
+        </label>
+        <Button type="submit" variant="outline" size="sm" disabled={limit.isPending}>{limit.isPending ? 'Saving…' : 'Save limit'}</Button>
+      </form>
+      <p className="text-xs text-muted-foreground">When this month’s tokens reach the limit, clip jobs wait until next month or a higher limit.</p>
+      <CommandError error={limit.error} />
+    </section>
+
+    {discovered.length > 0 && <section className="credential-part" aria-label={`${group.label} model test`}>
+      <h3>Test a model</h3>
+      <p className="text-xs text-muted-foreground">
+        {group.group === testedGroup
+          ? 'Models on this server can be chosen as the editor once they pass. A test sends one small sample moment.'
+          : 'Sends one small sample moment to confirm the model returns a usable edit. Billed to this key.'}
+      </p>
       <div className="flex flex-wrap items-center gap-2">
         <Select compact aria-label={`${group.label} model to test`} value={model} onChange={setChosen}
           options={discovered.map((item) => {
@@ -83,15 +94,10 @@ export function ApiEditorControls({ group }: { group: CredentialGroup }) {
           {probe.isPending ? 'Testing…' : 'Run paid test'}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">
-        {group.group === testedGroup
-          ? 'Models on this server can be chosen once they pass a test. A test sends one small sample moment.'
-          : 'Sends one small sample moment to the model to confirm it returns a usable edit. It is billed to this key.'}
-      </p>
       {result && <p className="text-sm" role="status">
         <i className="status-dot mr-2" data-tone={result.ok ? 'live' : 'alert'} aria-hidden="true" />{result.message}
       </p>}
       <CommandError error={probe.error} />
-    </div>}
-  </div>
+    </section>}
+  </>
 }

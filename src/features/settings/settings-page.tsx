@@ -12,6 +12,8 @@ import { useToast } from '../../shared/use-toast'
 import { operationalFields, saveSettings, settingsQuery, type OperationalSettings, type Settings } from './api'
 import { EditorialProviders } from './editorial-providers'
 import { CredentialsPanel } from './credentials'
+import { editorialKeyGroups, providerKeyGroups } from './credentials-api'
+import { apiModelPrefix } from '../../shared/model-identifier'
 import { useEditorialModelOptions } from './models'
 import { Select } from '../../shared/select'
 import { Button } from '@/components/ui/button'
@@ -83,6 +85,38 @@ function SettingsNavigation() {
 }
 
 type FieldName = keyof OperationalSettings
+// The editor runs on one source at a time: a Codex or Claude Code subscription, or the owner's LLM API keys.
+type EditorialAccess = 'codex' | 'claude' | 'api'
+const editorialAccessOptions: { value: EditorialAccess; label: string; hint: string }[] = [
+  { value: 'codex', label: 'Codex', hint: 'Codex, signed in with your ChatGPT subscription.' },
+  { value: 'claude', label: 'Claude Code', hint: 'Claude Code, signed in with your Claude subscription.' },
+  { value: 'api', label: 'API keys', hint: 'Your own LLM API keys, billed per token to each key.' },
+]
+
+// Which source a model belongs to, from its identifier alone.
+function modelSource(model: string): EditorialAccess {
+  if (model.startsWith(apiModelPrefix)) return 'api'
+  return model.startsWith('claude-') ? 'claude' : 'codex'
+}
+// The choice is kept per browser, so it survives a reload before any model exists on the chosen side.
+const editorialAccessKey = 'night-studio:editorial-access'
+
+function storedAccess(): EditorialAccess | undefined {
+  try {
+    const value = window.localStorage.getItem(editorialAccessKey)
+    return value === 'api' || value === 'codex' || value === 'claude' ? value : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function storeAccess(value: EditorialAccess) {
+  try {
+    window.localStorage.setItem(editorialAccessKey, value)
+  } catch {
+    // Without storage the choice lasts for this page only.
+  }
+}
 // A row shows its save only while in flight or when it failed; a successful save is a toast.
 type SaveState = 'saving' | { error: string }
 type Commit = (name: FieldName, value: unknown) => void
@@ -155,8 +189,8 @@ export function SettingsPage() {
             additionalModels={query.data.editorial_models}
             selectedRuntime={query.data.operational.editorial_runtime ?? query.data.environment.editorial_runtime} />
           {path === 'system' && <>
-            <SettingsSection id="keys" title="Keys" description="Provider credentials, checked with the provider before saving and stored encrypted on the backend.">
-              <SectionErrorBoundary what="keys"><CredentialsPanel /></SectionErrorBoundary>
+            <SettingsSection id="keys" title="Keys" description="Stream provider credentials, checked with the provider before saving and stored encrypted on the backend. LLM API keys are under General, Editorial.">
+              <SectionErrorBoundary what="keys"><CredentialsPanel groups={providerKeyGroups} /></SectionErrorBoundary>
             </SettingsSection>
             <SettingsSection id="storage" title="Storage" description="Space used by rendered clips and their sources. Delete clips, clip jobs or recordings to free it.">
               <div className="px-5 py-4">
@@ -184,6 +218,14 @@ function SettingsForm({ current, page, selectedRuntime, additionalModels }: {
 }) {
   const { options: layoutOptions, layouts } = useLayoutOptions(current.default_clip_layout, page === 'clips')
   const models = useEditorialModelOptions(current.default_model, additionalModels, page === 'general')
+  // Where the editor runs follows the default model: api: models use the owner's LLM API keys, the rest the
+  // signed-in Codex or Claude Code accounts. Switching before a model exists there only changes what is shown.
+  const [access, setAccessState] = useState<EditorialAccess>(() => storedAccess() ?? modelSource(current.default_model))
+  function setAccess(next: EditorialAccess) {
+    setAccessState(next)
+    storeAccess(next)
+  }
+  const accessModels = models.options.filter((option) => modelSource(option.value) === access)
   const customCount = layouts.data?.length
   const cache = useQueryClient()
   const notify = useToast()
@@ -247,7 +289,8 @@ function SettingsForm({ current, page, selectedRuntime, additionalModels }: {
   if (page === 'system') return null
 
   return (
-    <form className="settings-form" onSubmit={(event) => event.preventDefault()}>
+    // A container, not a form: settings save as they change, and key forms nest inside it.
+    <div className="settings-form">
       {page === 'general' && <SettingsSection id="editorial" title="Editorial">
         <SettingRow compact label={<label htmlFor="editorial_enabled">AI editor</label>} state={states.editorial_enabled}
           hint={current.editorial_enabled
@@ -257,15 +300,35 @@ function SettingsForm({ current, page, selectedRuntime, additionalModels }: {
             checked={current.editorial_enabled} disabled={states.editorial_enabled === 'saving'}
             onCheckedChange={(checked) => flush('editorial_enabled', checked)} />
         </SettingRow>
+        <SettingRow wide label={<span className="settings-label">Editor runs on</span>}
+          hint={editorialAccessOptions.find((option) => option.value === access)?.hint ?? ''}>
+          <div className="editorial-access" role="radiogroup" aria-label="Editor runs on">
+            {editorialAccessOptions.map((option) => <button key={option.value} type="button" role="radio"
+              aria-checked={access === option.value} onClick={() => {
+                setAccess(option.value)
+                const first = models.options.find((model) => modelSource(model.value) === option.value)
+                if (first && modelSource(current.default_model) !== option.value) flush('default_model', first.value)
+              }}>{option.label}</button>)}
+          </div>
+        </SettingRow>
         <SettingRow wide label={<span className="settings-label">Default model</span>} state={states.default_model}
-          hint={current.editorial_enabled ? 'Preselected for new scans.' : 'Used when the AI editor is on.'}>
-          <Select name="default_model" aria-label="Default model" value={current.default_model}
-            disabled={!current.editorial_enabled || states.default_model === 'saving' || !models.options.length}
-            options={models.options} placeholder={models.placeholder} onChange={(value) => flush('default_model', value)} className="mt-0" />
+          hint={!current.editorial_enabled ? 'Used when the AI editor is on.'
+            : accessModels.length ? 'Preselected for new scans.'
+              : access === 'api' ? 'Add and check an API key below to choose a model.' : 'Sign in below to choose a model.'}>
+          <Select name="default_model" aria-label="Default model" value={accessModels.some((model) => model.value === current.default_model) ? current.default_model : ''}
+            disabled={!current.editorial_enabled || states.default_model === 'saving' || !accessModels.length}
+            options={accessModels} placeholder={accessModels.length ? 'Choose a model' : models.placeholder}
+            onChange={(value) => flush('default_model', value)} className="mt-0" />
         </SettingRow>
       </SettingsSection>}
 
-      {page === 'general' && <SectionErrorBoundary what="editorial accounts"><EditorialProviders selectedRuntime={selectedRuntime} /></SectionErrorBoundary>}
+      {page === 'general' && access !== 'api' && <SectionErrorBoundary what="editorial account">
+        <EditorialProviders selectedRuntime={selectedRuntime} only={access} />
+      </SectionErrorBoundary>}
+      {page === 'general' && access === 'api' && <SettingsSection id="api-keys" title="LLM API keys"
+        description="Keys for Anthropic, OpenAI, OpenRouter or a local OpenAI-compatible server. Each is checked with its provider before saving and stored encrypted on the backend.">
+        <SectionErrorBoundary what="API keys"><CredentialsPanel groups={editorialKeyGroups} /></SectionErrorBoundary>
+      </SettingsSection>}
 
       {page === 'general' && <SettingsSection id="find-moments" title="Find moments">
         {scanLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={drafts[limit.name] ?? current[limit.name]}
@@ -290,7 +353,7 @@ function SettingsForm({ current, page, selectedRuntime, additionalModels }: {
           {productionLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={drafts[limit.name] ?? current[limit.name]}
             state={states[limit.name]} schedule={schedule} flush={flush} />)}
       </SettingsSection>}
-    </form>
+    </div>
   )
 }
 

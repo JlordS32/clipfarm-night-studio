@@ -115,19 +115,20 @@ function ProviderRow({ provider, selectedRuntime, accountState, editorialEnabled
   )
 }
 
-export function EditorialProviders({ selectedRuntime }: { selectedRuntime: string }) {
+// The sign-in for the one subscription the editor runs on.
+export function EditorialProviders({ selectedRuntime, only }: { selectedRuntime: string; only: 'codex' | 'claude' }) {
   const query = useQuery(editorialProvidersQuery)
   const accounts = useQuery(accountQuery)
   return (
     <section className="settings-section" aria-labelledby="settings-editorial-accounts">
       <header>
-        <h2 id="settings-editorial-accounts">Editorial accounts</h2>
+        <h2 id="settings-editorial-accounts">{only === 'claude' ? 'Claude Code account' : 'Codex account'}</h2>
       </header>
       {query.isPending && <Loading label="Checking editorial accounts…"><SkeletonRows count={2} className="settings-rows" /></Loading>}
       <QueryError query={query} what="editorial accounts" />
       {query.data?.providers.length === 0 && <p className="text-sm text-muted-foreground">No editorial providers are configured.</p>}
       {query.data && query.data.providers.length > 0 && <ul className="settings-rows">
-        {query.data.providers.map(provider => <ProviderRow key={provider.provider} provider={provider}
+        {query.data.providers.filter(provider => provider.provider === only).map(provider => <ProviderRow key={provider.provider} provider={provider}
           selectedRuntime={selectedRuntime} editorialEnabled={accounts.data?.editorial_enabled}
           accountState={accounts.data?.providers?.find(account => account.provider === provider.provider)?.state} />)}
       </ul>}
