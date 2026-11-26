@@ -94,7 +94,10 @@ export function previewWebcamQuery(scanId: string) {
   })
 }
 
-// The untouched source frame the editor draws panels over: a recording's newest clip footage, or a test card.
+// Where the streamer's camera sits in the backend's sample stream frame, shown when a recording has no footage yet.
+export const sampleFrameWebcam: NormalizedRectangle = { x: 0.75, y: 0.05, width: 0.225, height: 0.3 }
+
+// The untouched source frame the editor draws panels over: a recording's newest clip footage, or the sample frame.
 export function sourceFrameUrl(scanId: string | undefined, atMs: number) {
   const params = new URLSearchParams({ at_ms: String(Math.max(0, Math.round(atMs))) })
   if (scanId) params.set('scan_id', scanId)

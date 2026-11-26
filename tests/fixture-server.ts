@@ -176,10 +176,11 @@ function artifactResponse(request: IncomingMessage, response: ServerResponse) {
     'Content-Range': `bytes ${start}-${end}/${media.length}`, 'Accept-Ranges': 'bytes' }).end(bytes)
 }
 
-// Custom layouts kept in memory, and an SVG standing in for source frames and rendered previews.
+// Custom layouts kept in memory, and the backend's sample stream frame (a copy of its SVG source) standing in for
+// source frames and rendered previews.
 type FixtureLayout = { id: string; name: string; spec: unknown; created_at: string; updated_at: string }
 const savedLayouts: FixtureLayout[] = []
-const frameImage = '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><rect width="960" height="1080" fill="#ffd400"/><rect x="960" width="960" height="1080" fill="#1d4ed8"/></svg>'
+const frameImage = readFileSync(new URL('./sample-frame.svg', import.meta.url))
 
 async function layouts(method: string, path: string, request: IncomingMessage, response: ServerResponse) {
   if (path === '/v1/layouts/frame' || path === '/v1/layouts/preview') {

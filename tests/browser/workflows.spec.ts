@@ -941,7 +941,7 @@ test('owner designs a custom layout and makes it the workspace default', async (
     await webcam.press('ArrowUp')
     await expect(top).toHaveValue('1138')
     // The captions drag anywhere over the panels and can be set exactly once selected.
-    const captions = page.getByRole('button', { name: 'Captions', exact: true }).first()
+    const captions = page.getByRole('group', { name: 'Clip frame' }).getByRole('button', { name: 'Captions', exact: true })
     const group = await captions.boundingBox()
     if (!group) throw new Error('Captions are not visible')
     await page.mouse.move(group.x + group.width / 2, group.y + group.height / 2)
@@ -954,6 +954,7 @@ test('owner designs a custom layout and makes it the workspace default', async (
     await page.getByRole('button', { name: 'Centre across' }).click()
     await expect(page.getByLabel('Caption across')).toHaveValue('540')
     // Fonts and sizes for the title and captions are saved with the layout.
+    await page.getByRole('tab', { name: 'Text' }).click()
     await page.getByRole('combobox', { name: 'Title font' }).click()
     await page.getByRole('option', { name: 'Anton' }).click()
     await page.getByLabel('Captions size').fill('100')

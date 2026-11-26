@@ -79,10 +79,53 @@
 .layout-captions:focus-visible {outline:2px solid var(--color-ring)}
 .layout-captions span {display:block;color:#fff;font-family:'Arial Black',Arial,sans-serif;font-weight:900;white-space:nowrap;-webkit-text-stroke:1px #000;pointer-events:none}
 .layout-band[aria-pressed=true] {box-shadow:inset 0 0 0 2px var(--color-primary)}
-.layout-layers {display:flex;flex-wrap:wrap;gap:6px}
-.layout-layers button {padding:6px 10px;border-radius:6px;border:1px solid var(--color-line);font-size:13px;color:var(--color-muted-foreground);background:transparent}
-.layout-layers button:hover {color:var(--color-ink);border-color:var(--color-line-hover)}
-.layout-layers button[aria-pressed=true] {color:var(--color-ink);border-color:var(--color-primary);background:color-mix(in srgb,var(--color-primary) 10%,transparent)}
+/* Layout editor: toolbar, then layers | frame | inspector. The frame and inspector stay in view while either scrolls. */
+.layout-editor {display:grid;gap:16px}
+.layout-toolbar {display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.layout-name {max-width:28rem;height:40px;border-color:transparent;background:transparent;font-size:20px;font-weight:600}
+.layout-name:hover {border-color:var(--color-line)}
+.layout-name:focus-visible {border-color:var(--color-line-hover)}
+.layout-workspace {display:grid;gap:20px;align-items:start}
+.layout-rail, .layout-inspector {border-radius:10px;background:var(--color-panel)}
+.layout-rail {display:grid;gap:4px;min-width:0;padding:12px}
+.layout-rail > header, .layout-group > header {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
+.layout-rail h2, .layout-group h2 {font-size:14px;font-weight:600}
+.layout-layer-list {display:grid;gap:2px}
+.layout-layer-list button {display:flex;width:100%;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;font-size:14px;color:var(--color-muted-foreground);text-align:left;transition:background-color .15s ease,color .15s ease}
+.layout-layer-list button svg {width:16px;height:16px;flex:none}
+.layout-layer-list button:hover {background:var(--color-secondary);color:var(--color-ink)}
+.layout-layer-list button[aria-pressed=true] {background:var(--color-secondary);color:var(--color-ink)}
+.layout-layer-list button[aria-pressed=true] svg {color:var(--color-primary)}
+.layout-layer-list button:focus-visible {outline:2px solid var(--color-ring);outline-offset:-2px}
+.layout-layer-note {margin-left:auto;font-size:12px;color:var(--color-muted-foreground)}
+.layout-presets {display:grid;gap:4px;margin-top:16px}
+.layout-presets h2 {padding-inline:2px}
+.layout-presets > div {display:grid;justify-items:start}
+.layout-presets button {width:100%;height:auto;min-height:32px;justify-content:flex-start;white-space:normal;text-align:left;color:var(--color-muted-foreground)}
+.layout-presets button:hover {color:var(--color-ink)}
+.layout-stage {display:grid;justify-items:center;gap:12px;min-width:0}
+.layout-preview-bar {display:grid;gap:8px;width:100%}
+.layout-inspector {gap:0;min-width:0;padding:8px 16px 16px}
+.layout-inspector-body {display:grid;gap:24px;padding-top:16px}
+.layout-group {display:grid;gap:10px}
+@media (width >= 64rem) {
+  .layout-workspace {grid-template-columns:auto minmax(0,1fr)}
+  .layout-stage {grid-column:1;grid-row:1 / span 2}
+  .layout-preview-bar {width:360px}
+  .layout-stage, .layout-inspector {position:sticky;top:16px}
+  .layout-inspector {max-height:calc(100dvh - 32px);overflow-y:auto}
+}
+/* Room for all three columns beside the app's sidebar. */
+@media (width >= 80rem) {
+  .layout-workspace {grid-template-columns:14rem auto minmax(18rem,1fr)}
+  .layout-stage {grid-column:auto;grid-row:auto}
+}
+@media (width < 64rem) {
+  .layout-rail {grid-row:2}
+  .layout-layer-list {grid-template-columns:repeat(auto-fill,minmax(10rem,1fr))}
+  .layout-presets > div {display:flex;flex-wrap:wrap}
+  .layout-presets button {width:auto}
+}
 .layout-card {display:flex;gap:16px;align-items:center;padding:12px;border-radius:10px;border:1px solid var(--color-line);background:var(--color-panel);transition:border-color .15s ease}
 .layout-card:hover {border-color:var(--color-line-hover)}
 .layout-thumbnail {position:relative;flex:none;overflow:hidden;border-radius:4px;background:var(--color-ground);border:1px solid var(--color-line)}
