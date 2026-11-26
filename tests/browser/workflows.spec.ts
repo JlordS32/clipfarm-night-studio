@@ -921,6 +921,39 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   await context.close()
 })
 
+test('owner reorders and removes layout layers from the layers list', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 1440, height: 1000 } })
+  try {
+    const page = await context.newPage()
+    await page.goto('/layouts/new')
+    await page.getByRole('combobox', { name: 'Start from' }).click()
+    await page.getByRole('option', { name: 'Camera in a corner' }).click()
+    const frame = page.getByRole('group', { name: 'Clip frame' })
+    const panels = frame.getByRole('button', { name: /^Panel \d/ })
+    await expect(frame.getByRole('button', { name: 'Panel 2: webcam' })).toBeVisible()
+
+    // The list runs top layer first: moving the webcam down sends it behind the gameplay.
+    await page.getByRole('button', { name: 'Move Webcam (panel 2) down' }).click()
+    await expect(frame.getByRole('button', { name: 'Panel 1: webcam' })).toBeVisible()
+    // The selected gameplay panel keeps its selection as it moves up.
+    await expect(page.getByRole('heading', { name: 'Panel 2 of 2' })).toBeVisible()
+
+    // Dragging a row onto another moves it to that position.
+    const layers = page.getByRole('list').filter({ has: page.getByRole('button', { name: 'Captions', exact: true }) })
+    const gameplayRow = layers.getByRole('listitem').filter({ hasText: 'Gameplay' })
+    const webcamRow = layers.getByRole('listitem').filter({ hasText: 'Webcam' })
+    await webcamRow.dragTo(gameplayRow)
+    await expect(frame.getByRole('button', { name: 'Panel 2: webcam' })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Remove Gameplay (panel 1)' }).click()
+    await expect(panels).toHaveCount(1)
+    await expect(frame.getByRole('button', { name: 'Panel 1: webcam' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Remove Webcam (panel 1)' })).toBeDisabled()
+  } finally {
+    await context.close()
+  }
+})
+
 test('owner designs a custom layout and makes it the workspace default', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 1440, height: 1000 } })
   try {
@@ -931,7 +964,8 @@ test('owner designs a custom layout and makes it the workspace default', async (
     await expect(page.getByText('No custom layouts yet.', { exact: false })).toBeVisible()
     await page.getByRole('link', { name: 'New layout' }).click()
 
-    await page.getByRole('button', { name: 'Camera in a corner' }).click()
+    await page.getByRole('combobox', { name: 'Start from' }).click()
+    await page.getByRole('option', { name: 'Camera in a corner' }).click()
     await page.getByLabel('Layout name').fill('Corner cam')
     const webcam = page.getByRole('button', { name: 'Panel 2: webcam' })
     await webcam.click()
@@ -953,11 +987,18 @@ test('owner designs a custom layout and makes it the workspace default', async (
     await expect(page.getByLabel('Caption across')).not.toHaveValue('540')
     await page.getByRole('button', { name: 'Centre across' }).click()
     await expect(page.getByLabel('Caption across')).toHaveValue('540')
-    // Fonts and sizes for the title and captions are saved with the layout.
+    // Fonts and sizes for the title and captions are saved with the layout; the Text tab follows the selected layer.
+    await page.getByRole('tab', { name: 'Text' }).click()
+    await page.getByLabel('Captions size').fill('100')
+    await expect(page.getByRole('combobox', { name: 'Title font' })).toHaveCount(0)
+    await page.getByRole('combobox', { name: 'Add layer' }).click()
+    await page.getByRole('option', { name: 'Title band' }).click()
+    await expect(page.getByRole('heading', { name: 'Title band', exact: true })).toBeVisible()
     await page.getByRole('tab', { name: 'Text' }).click()
     await page.getByRole('combobox', { name: 'Title font' }).click()
     await page.getByRole('option', { name: 'Anton' }).click()
-    await page.getByLabel('Captions size').fill('100')
+    await webcam.click()
+    await expect(page.getByRole('tab', { name: 'Text' })).toBeDisabled()
     const saving = page.waitForRequest((request) => request.method() === 'POST' && new URL(request.url()).pathname === '/v1/layouts')
     await page.getByRole('button', { name: 'Save layout' }).click()
     expect((await saving).postDataJSON().spec.typography).toEqual({

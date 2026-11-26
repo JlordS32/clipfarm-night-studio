@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { Select } from '../../shared/select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
 import {
   canvasHeight, canvasWidth, maximumBandHeight, maximumBorder, maximumCaptionX, maximumCaptionY, minimumBandHeight,
   minimumCaptionX, minimumCaptionY, minimumPanelSide, type LayoutPanel, type LayoutSpec,
@@ -21,7 +20,6 @@ const backgroundOptions = [
 const frameFields = [
   { key: 'x', label: 'Left' }, { key: 'y', label: 'Top' }, { key: 'width', label: 'Width' }, { key: 'height', label: 'Height' },
 ] as const
-const defaultBand = { y: 700, height: 180, color: '#ffffff' }
 const defaultBackgroundColour = '#101014'
 const defaultBorderColour = '#ffffff'
 
@@ -102,7 +100,8 @@ export function PanelProperties({ panel, index, count, onChange, onPickRegion, o
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" type="button" disabled={index === count - 1} onClick={() => onMove(1)}>Bring forward</Button>
         <Button size="sm" variant="outline" type="button" disabled={index === 0} onClick={() => onMove(-1)}>Send back</Button>
-        <Button size="sm" variant="ghost" type="button" disabled={count === 1} onClick={onRemove}>Remove panel</Button>
+        <Button size="sm" variant="ghost" type="button" className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+          disabled={count === 1} onClick={onRemove}>Remove panel</Button>
       </div>
     </Group>
   </>
@@ -136,7 +135,7 @@ export function BandProperties({ band, spec, onChange }: { band: NonNullable<Lay
   </Group>
 }
 
-export function FrameProperties({ spec, onChange, onBandToggled }: { spec: LayoutSpec; onChange: SpecChange; onBandToggled: (on: boolean) => void }) {
+export function FrameProperties({ spec, onChange }: { spec: LayoutSpec; onChange: SpecChange }) {
   return <>
     <Group id="layout-background" title="Background">
       <p className="text-sm text-muted-foreground">Shows wherever no panel covers the frame.</p>
@@ -147,15 +146,6 @@ export function FrameProperties({ spec, onChange, onBandToggled }: { spec: Layou
         }} />
       {spec.background.kind === 'color' && <ColourField label="Background colour" value={spec.background.color ?? defaultBackgroundColour}
         onChange={(color) => onChange({ ...spec, background: { kind: 'color', color } })} />}
-    </Group>
-    <Group id="layout-band-toggle" title="Title band">
-      <label className="flex items-center justify-between gap-4 text-sm">
-        <span className="text-muted-foreground">A solid band carrying the clip's title.</span>
-        <Switch aria-label="Title band" checked={Boolean(spec.band)} onCheckedChange={(on) => {
-          onChange({ ...spec, band: on ? defaultBand : null })
-          onBandToggled(on)
-        }} />
-      </label>
     </Group>
   </>
 }
@@ -171,7 +161,7 @@ const textRows = [
 ] as const
 
 // Fonts and sizes for the clip title and spoken captions, each shown in its own face.
-export function TextProperties({ spec, onChange }: { spec: LayoutSpec; onChange: SpecChange }) {
+export function TextProperties({ spec, onChange, only }: { spec: LayoutSpec; onChange: SpecChange; only: keyof Typography }) {
   const { fonts } = useClipFonts()
   const typography = spec.typography ?? defaultTypography
   const options = fonts.map((font) => ({ value: font.id, label: font.name }))
@@ -179,7 +169,7 @@ export function TextProperties({ spec, onChange }: { spec: LayoutSpec; onChange:
     onChange({ ...spec, typography: { ...typography, [key]: { ...typography[key], ...style } } })
   }
   return <>
-    {textRows.map((row) => <Group key={row.key} id={`layout-text-${row.key}`} title={row.label}>
+    {textRows.filter((row) => row.key === only).map((row) => <Group key={row.key} id={`layout-text-${row.key}`} title={row.label}>
       <p className="layout-font-sample" style={{ fontFamily: fontFamily(typography[row.key].font) }}>{row.sample}</p>
       <div className="grid grid-cols-[minmax(0,1fr)_6rem] items-end gap-3">
         <label className="grid gap-1 text-sm"><span className="text-muted-foreground">{row.label} font</span>

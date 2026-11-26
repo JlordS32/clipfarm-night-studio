@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Loading, SkeletonRows } from '../../shared/skeleton'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ArrowLeft, Captions, Crop, Gamepad2, Plus, Type, Video } from 'lucide-react'
+import { ArrowLeft, Captions, ChevronDown, ChevronUp, Crop, Gamepad2, GripVertical, Trash2, Type, Video } from 'lucide-react'
 import { CommandError, QueryError, ReadNotice } from '../../shared/feedback'
 import { Select } from '../../shared/select'
 import { useToast } from '../../shared/use-toast'
@@ -36,6 +36,7 @@ const isCompactEditor = () => window.matchMedia(compactEditor).matches
 const defaultFrameMs = 1000
 const frameStepMs = 5000
 const newPanelFrame = { x: 340, y: 760, width: 400, height: 400 }
+const newBand = { y: 700, height: 180, color: '#ffffff' }
 const sourceIcons = { gameplay: Gamepad2, webcam: Video, region: Crop } as const
 
 // The inspector groups settings by what they change; new settings join a tab instead of lengthening the page.
@@ -67,6 +68,8 @@ function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: strin
   const [preview, setPreview] = useState<string>()
   const [failedPreview, setFailedPreview] = useState<string>()
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [dragIndex, setDragIndex] = useState<number>()
+  const [dropIndex, setDropIndex] = useState<number>()
   const cache = useQueryClient()
   const notify = useToast()
   const navigate = useNavigate()
@@ -117,19 +120,52 @@ function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: strin
     setSpec({ ...spec, panels: spec.panels.map((item, at) => at === index ? { ...item, ...changes } : item) })
   }
 
-  function movePanel(index: number, offset: number) {
-    const target = index + offset
-    if (target < 0 || target >= spec.panels.length) return
+  // Moves a panel to another drawing position; the selection follows the panel it was on.
+  function movePanelTo(from: number, to: number) {
+    if (from === to || to < 0 || to >= spec.panels.length) return
     const panels = [...spec.panels]
-    ;[panels[index], panels[target]] = [panels[target], panels[index]]
+    const [moved] = panels.splice(from, 1)
+    panels.splice(to, 0, moved)
     setSpec({ ...spec, panels })
-    setSelected(target)
+    if (typeof selected === 'number') setSelected(panels.indexOf(spec.panels[selected]))
+  }
+
+  function removePanel(index: number) {
+    if (spec.panels.length === 1) return
+    setSpec({ ...spec, panels: spec.panels.filter((_, at) => at !== index) })
+    if (selected === index) setSelected(undefined)
+    else if (typeof selected === 'number' && selected > index) setSelected(selected - 1)
+  }
+
+  // A new layer is added on top and selected; a part of the stream opens the region picker straight away.
+  function addLayer(kind: string) {
+    if (kind === 'band') {
+      setSpec({ ...spec, band: newBand })
+      select('band')
+      return
+    }
+    const source = kind as LayoutPanel['source']
+    setSpec({ ...spec, panels: [...spec.panels, { source, frame: newPanelFrame, fit: 'cover' }] })
+    select(spec.panels.length)
+    if (source === 'region') setPickingRegion(true)
+  }
+
+  function removeBand() {
+    setSpec({ ...spec, band: null })
+    if (selected === 'band') setSelected(undefined)
   }
 
   const recordingOptions = [
     { value: '', label: 'Sample stream' },
     ...(recordings.data ?? []).map((item) => ({ value: item.id, label: item.name || item.creator || item.url })),
   ]
+  const addOptions = [
+    ...(spec.panels.length < maximumPanels ? sourceOptions : []),
+    ...(spec.band ? [] : [{ value: 'band', label: 'Title band' }]),
+  ]
+  // Fonts belong to the captions and the title band, so the Text tab opens only for those layers.
+  const textTarget = selected === 'captions' ? 'captions' : selected === 'band' ? 'title' : undefined
+  const shownTab = tab === 'text' && !textTarget ? 'layer' : tab
   // Listed top to bottom in the order they are drawn over each other: captions and the band always on top.
   const panelLayers = spec.panels.map((item, index) => ({ item, index })).reverse()
 
@@ -154,32 +190,55 @@ function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: strin
         <aside className="layout-rail" aria-labelledby="layout-layers">
           <header>
             <h2 id="layout-layers">Layers</h2>
-            <Button size="sm" variant="ghost" type="button" disabled={spec.panels.length >= maximumPanels} onClick={() => {
-              setSpec({ ...spec, panels: [...spec.panels, { source: 'gameplay', frame: newPanelFrame, fit: 'cover' }] })
-              select(spec.panels.length)
-            }}><Plus aria-hidden="true" />Add panel</Button>
+            <Select aria-label="Add layer" compact className="layout-add-layer" value="" placeholder="Add layer"
+              disabled={addOptions.length === 0} options={addOptions} onChange={addLayer} />
           </header>
           <ul className="layout-layer-list">
-            <li><button type="button" aria-pressed={selected === 'captions'} onClick={() => select('captions')}>
+            <li data-selected={selected === 'captions'}><button type="button" aria-pressed={selected === 'captions'} onClick={() => select('captions')}>
               <Captions aria-hidden="true" /><span>Captions</span>
             </button></li>
-            {spec.band && <li><button type="button" aria-pressed={selected === 'band'} onClick={() => select('band')}>
-              <Type aria-hidden="true" /><span>Title band</span>
-            </button></li>}
+            {spec.band && <li data-selected={selected === 'band'}>
+              <button type="button" aria-pressed={selected === 'band'} onClick={() => select('band')}>
+                <Type aria-hidden="true" /><span>Title band</span>
+              </button>
+              <div className="layout-layer-actions">
+                <button type="button" data-remove aria-label="Remove title band" title="Remove" onClick={removeBand}><Trash2 aria-hidden="true" /></button>
+              </div>
+            </li>}
             {panelLayers.map(({ item, index }) => {
               const Icon = sourceIcons[item.source]
-              return <li key={index}><button type="button" aria-pressed={selected === index} onClick={() => select(index)}>
-                <Icon aria-hidden="true" /><span>{sourceOptions.find((option) => option.value === item.source)?.label}</span>
-                <span className="layout-layer-note">Panel {index + 1}</span>
-              </button></li>
+              const label = `${sourceOptions.find((option) => option.value === item.source)?.label} (panel ${index + 1})`
+              // The list runs top layer first, so "up" brings a panel forward.
+              return <li key={index} data-selected={selected === index} data-drop={dropIndex === index && dragIndex !== index}
+                draggable onDragStart={(event) => { event.dataTransfer.effectAllowed = 'move'; setDragIndex(index) }}
+                onDragOver={(event) => { if (dragIndex === undefined) return; event.preventDefault(); setDropIndex(index) }}
+                onDragLeave={() => setDropIndex((current) => current === index ? undefined : current)}
+                onDrop={(event) => { event.preventDefault(); if (dragIndex !== undefined) movePanelTo(dragIndex, index) }}
+                onDragEnd={() => { setDragIndex(undefined); setDropIndex(undefined) }}>
+                <GripVertical className="layout-layer-grip" aria-hidden="true" />
+                <button type="button" aria-pressed={selected === index} onClick={() => select(index)}>
+                  <Icon aria-hidden="true" /><span>{sourceOptions.find((option) => option.value === item.source)?.label}</span>
+                  <span className="layout-layer-note">Panel {index + 1}</span>
+                </button>
+                <div className="layout-layer-actions">
+                  <button type="button" aria-label={`Move ${label} up`} title="Bring forward" disabled={index === spec.panels.length - 1}
+                    onClick={() => movePanelTo(index, index + 1)}><ChevronUp aria-hidden="true" /></button>
+                  <button type="button" aria-label={`Move ${label} down`} title="Send back" disabled={index === 0}
+                    onClick={() => movePanelTo(index, index - 1)}><ChevronDown aria-hidden="true" /></button>
+                  <button type="button" data-remove aria-label={`Remove ${label}`} title={spec.panels.length === 1 ? 'A layout needs one panel' : 'Remove'}
+                    disabled={spec.panels.length === 1} onClick={() => removePanel(index)}><Trash2 aria-hidden="true" /></button>
+                </div>
+              </li>
             })}
           </ul>
           {!layoutId && <section className="layout-presets" aria-labelledby="layout-start">
             <h2 id="layout-start">Start from</h2>
-            <div>
-              {layoutPresets.map((preset) => <Button key={preset.id} variant="ghost" size="sm" type="button"
-                onClick={() => { setSpec(preset.spec); select(0) }}>{preset.name}</Button>)}
-            </div>
+            <Select aria-label="Start from" className="mt-0" value="" placeholder="Choose a starting layout"
+              options={layoutPresets.map((preset) => ({ value: preset.id, label: preset.name }))}
+              onChange={(id) => {
+                const preset = layoutPresets.find((item) => item.id === id)
+                if (preset) { setSpec(preset.spec); select(0) }
+              }} />
           </section>}
         </aside>
 
@@ -206,17 +265,16 @@ function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: strin
           </section>
         </div>
 
-        <Tabs className="layout-inspector" value={tab} onValueChange={(value) => setTab(value as InspectorTab)}>
+        <Tabs className="layout-inspector" value={shownTab} onValueChange={(value) => setTab(value as InspectorTab)}>
           <TabsList variant="line" aria-label="Layout settings">
             <TabsTrigger value="layer">Layer</TabsTrigger>
             <TabsTrigger value="frame">Frame</TabsTrigger>
-            <TabsTrigger value="text">Text</TabsTrigger>
+            <TabsTrigger value="text" disabled={!textTarget} title={textTarget ? undefined : 'Select the captions or the title band'}>Text</TabsTrigger>
           </TabsList>
           <TabsContent value="layer" className="layout-inspector-body">
             {panel && panelIndex !== undefined && <PanelProperties panel={panel} index={panelIndex} count={spec.panels.length}
               onChange={(changes) => changePanel(panelIndex, changes)} onPickRegion={() => setPickingRegion(true)}
-              onMove={(offset) => movePanel(panelIndex, offset)}
-              onRemove={() => { setSpec({ ...spec, panels: spec.panels.filter((_, at) => at !== panelIndex) }); setSelected(undefined) }} />}
+              onMove={(offset) => movePanelTo(panelIndex, panelIndex + offset)} onRemove={() => removePanel(panelIndex)} />}
             {selected === 'captions' && <CaptionProperties spec={spec} onChange={setSpec} />}
             {selected === 'band' && spec.band && <BandProperties band={spec.band} spec={spec} onChange={setSpec} />}
             {selected === undefined && <p className="text-sm text-muted-foreground">
@@ -224,10 +282,10 @@ function LayoutEditor({ layoutId, initialName, initialSpec }: { layoutId?: strin
             </p>}
           </TabsContent>
           <TabsContent value="frame" className="layout-inspector-body">
-            <FrameProperties spec={spec} onChange={setSpec} onBandToggled={(on) => select(on ? 'band' : undefined)} />
+            <FrameProperties spec={spec} onChange={setSpec} />
           </TabsContent>
           <TabsContent value="text" className="layout-inspector-body">
-            <TextProperties spec={spec} onChange={setSpec} />
+            {textTarget && <TextProperties spec={spec} onChange={setSpec} only={textTarget} />}
           </TabsContent>
         </Tabs>
       </div>
