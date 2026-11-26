@@ -39,7 +39,7 @@ export function GallerySelectionBar({ selection, shownCount }: { selection: Gall
     <div className="ml-auto flex flex-wrap items-center gap-2">
       {count < shownCount && <Button type="button" variant="ghost" size="sm" onClick={selection.selectAll}>Select all {shownCount} shown</Button>}
       {count > 0 && <Button type="button" variant="ghost" size="sm" onClick={selection.clear}>Clear</Button>}
-      <Button type="button" size="sm" className="bg-destructive text-primary-foreground hover:bg-destructive/85" disabled={count === 0}
+      <Button type="button" variant="outline" size="sm" className="text-destructive hover:border-destructive/60 hover:text-destructive" disabled={count === 0}
         onClick={() => setConfirming(true)}><Trash2 aria-hidden="true" />Delete{count ? ` ${clipsLabel(count)}` : ''}</Button>
     </div>
 
