@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { PosterSkeletons } from './clip-skeletons'
-import { Grid2X2, Grid3X3 } from 'lucide-react'
+import { CheckSquare, Grid2X2, Grid3X3 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -11,6 +11,8 @@ import { ClipCard } from './clip-card'
 import { groupOptions, readGalleryFilters } from './gallery-filters'
 import { groupGalleryClips } from './gallery-groups'
 import { GalleryToolbar } from './gallery-toolbar'
+import { GallerySelectionBar } from './gallery-selection'
+import { useGallerySelection } from './use-gallery-selection'
 import { loadedClips } from './presentation'
 import './gallery.css'
 
@@ -33,6 +35,7 @@ export function GalleryPage() {
   const gallery = useRef<HTMLElement>(null)
   const count = useRef<HTMLSpanElement>(null)
   const [focusTarget, setFocusTarget] = useState<{ runId?: string }>()
+  const selection = useGallerySelection(clips.map(clip => clip.run_id))
   useEffect(() => {
     if (!focusTarget) return
     const { runId } = focusTarget
@@ -68,6 +71,9 @@ export function GalleryPage() {
       <header className="gallery-heading">
         <h1 id="gallery-heading">Gallery</h1>
         <div className="gallery-view-options">
+          {clips.length > 0 && !selection.selecting && <Button type="button" variant="outline" size="sm" onClick={selection.start}>
+            <CheckSquare aria-hidden="true" />Select
+          </Button>}
           <Link to="/clips?status=review" className="gallery-queue-link">Review queue <span aria-hidden="true">↗</span></Link>
           <div className="gallery-density" role="group" aria-label="Preview size">
             {densityOptions.map(({ value, label, Icon }) => (
@@ -81,6 +87,7 @@ export function GalleryPage() {
       </header>
 
       <GalleryToolbar filters={filters} filtered={filtered} update={update} clear={clear} grouping={grouping} />
+      <GallerySelectionBar selection={selection} shownCount={clips.length} />
       {query.isPending && !filters.invalidRange && <PosterSkeletons gallery density={density} />}
       <QueryError query={query} what="gallery clips" />
       {query.isSuccess && clips.length === 0 && (
@@ -95,7 +102,8 @@ export function GalleryPage() {
         <section className="gallery-group" key={key} aria-label={label}>
           {grouping !== 'none' && <h2>{label}</h2>}
           <ul className="clip-posters gallery-posters" data-density={density} aria-label={listLabel}>
-            {items.map(clip => <ClipCard key={clip.run_id} clip={clip} poster gallerySearch={gallerySearch ? `?${gallerySearch}` : ''} />)}
+            {items.map(clip => <ClipCard key={clip.run_id} clip={clip} poster gallerySearch={gallerySearch ? `?${gallerySearch}` : ''}
+              selection={{ selecting: selection.selecting, checked: selection.isSelected(clip.run_id), toggle: (event) => selection.toggle(clip.run_id, event) }} />)}
           </ul>
         </section>
       ))}

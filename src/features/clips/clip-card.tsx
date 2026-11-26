@@ -1,19 +1,22 @@
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Skeleton } from '../../shared/skeleton'
 import { BackendUnavailableContext } from '../../shared/backend-status'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { Film } from 'lucide-react'
+import { Check, Film } from 'lucide-react'
 import { artifactUrl, clipCardRevision, type Clip } from './api'
 import { clipLink, clipStatus, clipTitle, layoutNames, revisionNumber } from './presentation'
 
 const previewMargin = '160px'
 const previewStart = '#t=0.1'
 
+// A gallery poster's part in a multi-selection: while selecting, a click on the poster toggles it instead of opening it.
+export type PosterSelection = { selecting: boolean; checked: boolean; toggle: (event: MouseEvent) => void }
+
 // A clip as a list row that selects it, or as a poster that links to its page.
-export function ClipCard({ clip, select, selected = false, poster = false, showStatus = true, gallerySearch }: {
+export function ClipCard({ clip, select, selected = false, poster = false, showStatus = true, gallerySearch, selection }: {
   clip: Clip; select?: () => void; selected?: boolean; poster?: boolean; showStatus?: boolean
-  gallerySearch?: string
+  gallerySearch?: string; selection?: PosterSelection
 }) {
   const card = useRef<HTMLLIElement>(null)
   const [nearViewport, setNearViewport] = useState(() => typeof IntersectionObserver === 'undefined')
@@ -42,11 +45,16 @@ export function ClipCard({ clip, select, selected = false, poster = false, showS
   </div>
   const state = <span className="clip-status"><i className="status-dot" data-tone={status.tone} />{status.text}</span>
   if (poster) {
-    return <li ref={card} data-gallery-clip={gallerySearch === undefined ? undefined : clip.run_id}>
+    return <li ref={card} data-gallery-clip={gallerySearch === undefined ? undefined : clip.run_id}
+      data-selecting={selection?.selecting || undefined} data-checked={selection?.checked || undefined}>
       <Link className="clip-poster" to={clipLink(clip)}
-      state={gallerySearch === undefined ? undefined : { gallerySearch }}>{frame}<span className="clip-caption">
+      state={gallerySearch === undefined ? undefined : { gallerySearch }}
+      onClick={selection?.selecting ? (event) => { event.preventDefault(); selection.toggle(event) } : undefined}>{frame}<span className="clip-caption">
       {state}<strong>{clipTitle(clip)}</strong>
-    </span></Link></li>
+    </span></Link>
+      {selection && <button type="button" role="checkbox" className="gallery-check" aria-checked={selection.checked}
+        aria-label={`Select ${clipTitle(clip)}`} onClick={selection.toggle}><Check aria-hidden="true" /></button>}
+    </li>
   }
   return <li ref={card}><button className="clip-row" type="button" aria-pressed={selected} onClick={select}>{frame}<span className="clip-caption">
     <strong>{clipTitle(clip)}</strong>{showStatus && state}{metadata.length > 0 && <small>{metadata.join(' · ')}</small>}

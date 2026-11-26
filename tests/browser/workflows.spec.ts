@@ -921,6 +921,53 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   await context.close()
 })
 
+test('owner selects several gallery clips and deletes them together', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 1440, height: 1000 } })
+  try {
+    const page = await context.newPage()
+    // A copy of the fixture clip that deletes cleanly; the fixture refuses to delete sample-run with 409.
+    let copyDeleted = false
+    await page.route('**/v1/clips/gallery*', async route => {
+      const response = await route.fetch()
+      const clips = await response.json() as { run_id: string; decision: { title: string } }[]
+      const sample = clips.find(clip => clip.run_id === 'sample-run')
+      if (!sample) throw new Error('The fixture gallery has no sample-run clip')
+      const copy = { ...sample, run_id: 'gallery-copy', decision: { ...sample.decision, title: 'Gallery copy' } }
+      await route.fulfill({ response, json: copyDeleted ? [sample] : [sample, copy] })
+    })
+    await page.route('**/v1/clips/gallery-copy', route => {
+      if (route.request().method() !== 'DELETE') return route.fallback()
+      copyDeleted = true
+      return route.fulfill({ json: { deleted: true, run_id: 'gallery-copy', reclaimed_bytes: 1048576, reclaimed_artifacts: 1, deferred_artifacts: 0 } })
+    })
+
+    await page.goto('/gallery?group=none')
+    const posters = page.getByRole('list', { name: 'Gallery clips' })
+    await expect(posters.getByRole('listitem')).toHaveCount(2)
+    await page.getByRole('button', { name: 'Select', exact: true }).click()
+    const bar = page.getByRole('toolbar', { name: 'Selected clips' })
+    await expect(bar).toContainText('Select clips')
+    // While selecting, clicking a poster toggles it instead of opening the clip.
+    await posters.getByRole('link', { name: /Gallery copy/ }).click()
+    await expect(page).toHaveURL(/\/gallery\?group=none$/)
+    await expect(page.getByRole('checkbox', { name: 'Select Gallery copy' })).toHaveAttribute('aria-checked', 'true')
+    await bar.getByRole('button', { name: 'Select all 2 shown' }).click()
+    await expect(bar).toContainText('2 clips selected')
+
+    await bar.getByRole('button', { name: 'Delete 2 clips' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Delete 2 clips?' })
+    await dialog.getByRole('button', { name: 'Delete 2 clips' }).click()
+    await expect(page.getByText('Deleted 1 clip and freed 1 MB.')).toBeVisible()
+    await expect(page.getByText(/Could not delete 1 clip/)).toBeVisible()
+    await expect(posters.getByRole('listitem')).toHaveCount(1)
+    await expect(bar).toContainText('1 clip selected')
+    await page.keyboard.press('Escape')
+    await expect(bar).toHaveCount(0)
+  } finally {
+    await context.close()
+  }
+})
+
 test('owner reorders and removes layout layers from the layers list', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 1440, height: 1000 } })
   try {
