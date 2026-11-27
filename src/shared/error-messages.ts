@@ -108,6 +108,8 @@ const publishingReasons = new Set([
   'YouTube is busy right now',
   'YouTube\'s daily upload limit has been reached',
 ])
+// YouTube's and Google's own refusals (a missing channel, a permission left unticked) name what to fix.
+const googleAnswer = /^(YouTube|Google|This Google account|Allow ClipFarm)\b/
 const credentialsMissing = /^(.+) credentials are not saved$/
 // A provider's own answer to a key check or a paid call (Twitch refused this client ID, Anthropic credit is low)
 // tells the person exactly what to fix, so those sentences pass through as they are.
@@ -123,7 +125,7 @@ export function friendlyReason(detail: string | undefined): string | undefined {
   const known = reasons[detail]
   if (known) return known
   // The backend ends each reason with a full stop.
-  if (publishingReasons.has(detail.replace(/\.$/, ''))) return asSentence(detail)
+  if (publishingReasons.has(detail.replace(/\.$/, '')) || googleAnswer.test(detail)) return asSentence(detail)
   const missing = credentialsMissing.exec(detail)
   if (missing) return `No ${missing[1]} keys are saved yet.`
   return providerAnswer.test(detail) ? asSentence(detail) : undefined

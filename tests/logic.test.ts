@@ -233,6 +233,8 @@ describe('publishing reasons', () => {
   it('shows why a YouTube sign-in was refused instead of a generic error', () => {
     expect(friendlyReason('This Google account has no YouTube channel.')).toBe('This Google account has no YouTube channel.')
     expect(friendlyReason('Allow ClipFarm to upload videos on Google\'s page to connect a channel.')).toMatch(/^Allow ClipFarm/)
+    expect(friendlyReason('YouTube refused to read your channel.')).toBe('YouTube refused to read your channel.')
+    expect(friendlyReason('This Google account needs a YouTube channel first.')).toMatch(/needs a YouTube channel/)
     expect(friendlyReason('Some internal check failed.')).toBeUndefined()
   })
 })
