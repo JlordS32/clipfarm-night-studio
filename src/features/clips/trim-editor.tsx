@@ -34,7 +34,7 @@ export function TrimEditor({ sourceId, duration, range, setRange }: {
     <div className="grid gap-3">
       {sourceId && failedSource !== sourceId
         ? <div data-testid="source-preview" data-source={artifactUrl(sourceId)}>
-            <VideoPlayer playerRef={player} className="w-full" source={{ file: artifactUrl(sourceId) }} title="Source preview" muted
+            <VideoPlayer playerRef={player} className="w-full" source={{ file: artifactUrl(sourceId) }} title="Source preview"
               onReady={() => seek(start)}
               onFailed={() => setFailedSource(sourceId)}
               onTime={(seconds) => {
