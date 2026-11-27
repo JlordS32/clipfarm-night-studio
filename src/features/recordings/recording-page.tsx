@@ -12,7 +12,7 @@ import { SectionErrorBoundary } from '../../shared/error-boundary'
 import { EditorVerdict } from '../../shared/editor-verdict'
 import { externalUrl, label, offset, sentence } from '../../shared/presentation'
 import { activeScanStates, cancelScan, maximumNameLength, rescanScan, maximumPicks, pickCandidates, renameScan, scanQuery, setRecordingLayout, type Candidate, type PickResult, type ScanDetail } from './api'
-import { setRecordingStreamer, streamersQuery } from '../streamers'
+import { setRecordingStreamer, StreamerPicker } from '../streamers'
 import { MomentTimeline } from './moment-timeline'
 import { RescanDialog } from './rescan-dialog'
 import { MomentPlayer } from './player'
@@ -40,7 +40,6 @@ const staleMomentMessage = 'This moment was re-ranked, pick it again.'
 function RecordingStreamer({ scan }: { scan: ScanDetail }) {
   const cache = useQueryClient()
   const notify = useToast()
-  const streamers = useQuery(streamersQuery)
   const assign = useMutation({
     mutationFn: (profileId: string | null) => setRecordingStreamer(scan.id, profileId),
     onSuccess: () => {
@@ -50,22 +49,13 @@ function RecordingStreamer({ scan }: { scan: ScanDetail }) {
       void cache.invalidateQueries({ queryKey: ['runs'] })
     },
   })
-  const options = [
-    { value: '', label: 'No streamer' },
-    ...(streamers.data ?? []).map((profile) => ({ value: profile.id, label: profile.name })),
-  ]
-  const value = scan.profile_id ?? ''
-  if (value && !options.some((option) => option.value === value)) {
-    options.push({ value, label: scan.creator ?? 'Selected streamer' })
-  }
   return (
-    <label className="flex items-center gap-2 text-sm">
+    <div className="flex items-center gap-2 text-sm">
       <span className="text-muted-foreground">Streamer</span>
-      <Select compact aria-label="Streamer" className="mt-0 max-w-56" value={value} options={options}
-        disabled={assign.isPending} onChange={(id) => assign.mutate(id || null)} />
+      <StreamerPicker compact label="Streamer" value={scan.profile_id ?? ''} choices={[{ value: '', label: 'No streamer' }]}
+        fallbackLabel={scan.creator ?? 'Selected streamer'} disabled={assign.isPending} onChange={(id) => assign.mutate(id || null)} />
       <CommandError error={assign.error} />
-      <ReadNotice query={streamers} what="streamer choices" />
-    </label>
+    </div>
   )
 }
 

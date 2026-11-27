@@ -322,6 +322,14 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await recordingLink.click()
   await page.getByRole('link', { name: 'Back to recordings' }).click()
   await expect(page.getByRole('searchbox', { name: 'Search recordings' })).toHaveValue('Rodeo')
+  // The streamer filter is found by typing, so it scales to many streamers.
+  await page.getByRole('combobox', { name: 'Filter by streamer' }).click()
+  await page.getByRole('combobox', { name: 'Find a streamer for filter by streamer' }).fill('fixt')
+  await expect(page.getByRole('option')).toHaveCount(1)
+  await page.getByRole('option', { name: /Fixture creator/ }).click()
+  await expect(page).toHaveURL(/profile_id=streamer-one/)
+  await expect(page.getByRole('combobox', { name: 'Filter by streamer' })).toHaveText(/Fixture creator/)
+  await expect(recordingLink).toBeVisible()
 
   await navigation.getByRole('link', { name: 'Streamers' }).click()
   await expect(page.getByRole('heading', { name: 'Streamers' })).toBeVisible()

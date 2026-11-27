@@ -76,8 +76,7 @@ export function RecordingsListPage() {
         <h1 id="recordings-heading">Recordings</h1>
         <Button asChild size="sm"><Link to="/"><Plus aria-hidden="true" />New recording</Link></Button>
       </header>
-      <RecordingLibraryFilters filters={filters} profiles={profiles.data?.map(profile => ({ value: profile.id, label: profile.name })) ?? []}
-        filtered={filtered} update={update} clear={clear} />
+      <RecordingLibraryFilters filters={filters} filtered={filtered} update={update} clear={clear} />
       <ReadNotice query={profiles} what="streamer filters" />
       {needsBackendRestart && <div className="recording-library-empty" role="status">
         <p className="font-medium text-ink">Showing all recordings</p>

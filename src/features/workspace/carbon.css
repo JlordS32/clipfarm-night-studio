@@ -83,6 +83,20 @@
 .layout-captions:focus-visible {outline:2px solid var(--color-ring)}
 .layout-captions span {display:block;color:#fff;font-family:'Arial Black',Arial,sans-serif;font-weight:900;white-space:nowrap;-webkit-text-stroke:1px #000;pointer-events:none}
 .layout-band[aria-pressed=true] {box-shadow:inset 0 0 0 2px var(--color-primary)}
+/* Streamer picker: a select-sized trigger that opens a searchable list of streamers. */
+.streamer-picker-trigger {display:inline-flex;align-items:center;gap:8px;height:36px;max-width:16rem;padding:0 10px;border:1px solid var(--color-line);border-radius:6px;background:var(--color-ground);font-size:14px;color:var(--color-ink);transition:border-color .15s ease}
+.streamer-picker-trigger:hover {border-color:var(--color-line-hover)}
+.streamer-picker-trigger[aria-expanded=true] {border-color:var(--color-primary)}
+.streamer-picker-trigger:focus-visible {outline:2px solid var(--color-ring);outline-offset:2px}
+.streamer-picker-trigger:disabled {opacity:.5;cursor:not-allowed}
+.streamer-picker-compact {height:28px;padding:0 8px;font-size:12px}
+.streamer-picker-chevron {width:16px;height:16px;flex:none;margin-left:auto;color:var(--color-muted-foreground);transition:transform .15s ease}
+.streamer-picker-trigger[aria-expanded=true] .streamer-picker-chevron {transform:rotate(180deg)}
+.streamer-picker-panel {z-index:50;width:min(20rem,calc(100vw - 32px));overflow:hidden;border:1px solid var(--color-line-hover);border-radius:8px;background:var(--color-popover);box-shadow:0 12px 32px rgb(0 0 0 / .45)}
+.streamer-picker-panel [data-slot=command-list] {max-height:18rem}
+.streamer-picker-panel [data-slot=command-item] {min-height:36px}
+.streamer-picker-note {padding:8px 12px;border-top:1px solid var(--color-line);font-size:12px;color:var(--color-muted-foreground)}
+
 /* Layout editor: toolbar, then layers | frame | inspector. The frame and inspector stay in view while either scrolls. */
 .layout-editor {display:grid;gap:16px}
 .layout-toolbar {display:flex;flex-wrap:wrap;align-items:center;gap:12px}

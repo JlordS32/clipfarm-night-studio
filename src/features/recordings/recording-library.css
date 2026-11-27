@@ -14,7 +14,7 @@
 .recording-library-controls [data-slot="select-trigger"] { height: 36px; width: auto; max-width: 180px; margin: 0; }
 
 .recording-library {
-  --recording-columns: minmax(0, 2.4fr) minmax(0, .9fr) minmax(9rem, 1fr) 2rem;
+  --recording-columns: minmax(0, 2.6fr) minmax(0, 1fr) minmax(9rem, .9fr) 2rem;
   container-type: inline-size;
   overflow: hidden;
   border: 1px solid var(--color-line);
@@ -25,20 +25,36 @@
   display: grid;
   grid-template-columns: var(--recording-columns);
   align-items: center;
-  gap: 12px 20px;
-  padding: 12px 16px;
+  gap: 12px 24px;
+  padding: 10px 16px;
 }
 .recording-library-columns { border-bottom: 1px solid var(--color-line); color: var(--color-muted-foreground); font-size: 12px; }
-.recording-library-item { display: grid; grid-template-columns: 8rem minmax(0, 1fr); align-items: center; gap: 12px; min-width: 0; border-radius: 4px; }
-.recording-library-item h2 { font-size: 15px; line-height: 1.3; }
-.recording-library-meta { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 4px; color: var(--color-muted-foreground); font-size: 13px; }
-.recording-library-meta time { white-space: nowrap; }
+.recording-library-row { transition: background-color .15s ease; }
+.recording-library-row:hover { background: color-mix(in srgb, var(--color-ink) 3%, transparent); }
+.recording-library-item { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: center; gap: 14px; min-width: 0; border-radius: 4px; }
+/* The still carries the recording's length the way a video player does. */
+.recording-library-still { position: relative; display: block; }
+.recording-library-length { position: absolute; right: 4px; bottom: 4px; padding: 1px 5px; border-radius: 3px; background: rgb(0 0 0 / .78); color: #fff; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.recording-library-title { display: block; overflow: hidden; font-size: 15px; font-weight: 500; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.recording-library-item:hover .recording-library-title { text-decoration: underline; text-underline-offset: 4px; }
+.recording-library-meta { display: block; margin-top: 4px; color: var(--color-muted-foreground); font-size: 13px; }
 .recording-library-streamer, .recording-library-scan { min-width: 0; }
 .recording-library-streamer { font-size: 13px; }
 .recording-profile-link { display: inline-flex; align-items: center; gap: 8px; border-radius: 4px; }
 .recording-profile-link:hover { text-decoration: underline; text-underline-offset: 3px; }
-.recording-library-scan { display: grid; gap: 3px; font-size: 13px; }
-.recording-library-source { justify-self: end; color: var(--color-muted-foreground); }
+.recording-library-scan { display: grid; gap: 6px; font-size: 13px; color: var(--color-muted-foreground); }
+.recording-library-count { color: var(--color-ink); font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
+/* Coverage: how much of the recording was scanned. Neutral when done, the accent only while scanning. */
+.recording-library-coverage { position: relative; display: block; height: 3px; max-width: 10rem; overflow: hidden; border-radius: 2px; background: var(--color-line); }
+.recording-library-coverage > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--color-muted-foreground); }
+.recording-library-row[data-state="scanning"] .recording-library-coverage > span { background: var(--color-primary); }
+.recording-library-row[data-state="failed"] .recording-library-coverage > span { background: var(--color-destructive); }
+.recording-library-note { font-size: 12px; }
+.recording-library-row[data-state="failed"] .recording-library-note { color: var(--color-destructive); }
+/* The original video is one click away, shown where the pointer or keyboard is. */
+.recording-library-source { justify-self: end; color: var(--color-muted-foreground); opacity: 0; transition: opacity .15s ease; }
+.recording-library-row:hover .recording-library-source, .recording-library-source:focus-visible { opacity: 1; }
+@media (hover: none) { .recording-library-source { opacity: 1; } }
 .recording-library-empty { display: grid; justify-items: start; gap: 12px; padding: 16px; border: 1px solid var(--color-line); border-radius: 8px; color: var(--color-muted-foreground); }
 .recording-library-footer { color: var(--color-muted-foreground); font-size: 12px; }
 
@@ -46,7 +62,7 @@
   .recording-library-columns { display: none; }
   .recording-library-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2rem; gap: 10px 8px; padding: 12px; }
   .recording-library-item { grid-column: 1 / -1; grid-template-columns: 6rem minmax(0, 1fr); }
-  .recording-library-meta time { flex-basis: 100%; }
+  .recording-library-title { white-space: normal; }
 }
 
 @media (max-width: 640px) {

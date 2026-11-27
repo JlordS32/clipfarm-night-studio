@@ -2,22 +2,20 @@ import type { FormEvent } from 'react'
 import { Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Select, type SelectOption } from '../../shared/select'
+import { Select } from '../../shared/select'
+import { StreamerPicker } from '../streamers'
 import { maximumFilterLength, providerOptions, sortOptions, stateOptions, unassignedOption, type readLibraryFilters } from './library-criteria'
 
 type Props = {
   filters: ReturnType<typeof readLibraryFilters>
-  profiles: SelectOption[]
   filtered: boolean
   update: (changes: Record<string, string>) => void
   clear: () => void
 }
 
-export function RecordingLibraryFilters({ filters, profiles, filtered, update, clear }: Props) {
-  const streamerOptions = [{ value: '', label: 'All streamers' }, ...profiles, { value: unassignedOption, label: 'Unassigned' }]
-  if (filters.profile && !profiles.some(option => option.value === filters.profile)) {
-    streamerOptions.push({ value: filters.profile, label: 'Selected streamer' })
-  }
+const streamerChoices = [{ value: '', label: 'All streamers' }, { value: unassignedOption, label: 'Unassigned' }]
+
+export function RecordingLibraryFilters({ filters, filtered, update, clear }: Props) {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -34,7 +32,7 @@ export function RecordingLibraryFilters({ filters, profiles, filtered, update, c
         <Button type="submit" variant="outline" size="sm">Search</Button>
       </form>
       <div className="recording-library-controls">
-        <Select aria-label="Filter by streamer" options={streamerOptions}
+        <StreamerPicker label="Filter by streamer" choices={streamerChoices}
           value={filters.unassigned ? unassignedOption : filters.profile}
           onChange={id => update({ profile_id: id === unassignedOption ? '' : id, unassigned: id === unassignedOption ? '1' : '' })} />
         <Select aria-label="Filter by platform" options={providerOptions} value={filters.provider}
