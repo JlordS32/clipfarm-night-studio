@@ -180,6 +180,8 @@ function artifactResponse(request: IncomingMessage, response: ServerResponse) {
 // source frames and rendered previews.
 type FixtureLayout = { id: string; name: string; spec: unknown; created_at: string; updated_at: string }
 const savedLayouts: FixtureLayout[] = []
+const uploadedFont = { id: 'custom-0123456789ab', name: 'Fixture Display', custom: true }
+const uploadedFonts: typeof uploadedFont[] = []
 const frameImage = readFileSync(new URL('./sample-frame.svg', import.meta.url))
 
 async function layouts(method: string, path: string, request: IncomingMessage, response: ServerResponse) {
@@ -187,10 +189,21 @@ async function layouts(method: string, path: string, request: IncomingMessage, r
     if (path === '/v1/layouts/preview') await body(request)
     return response.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end(frameImage)
   }
+  if (path === '/v1/layouts/fonts' && method === 'POST') {
+    // Any upload stands for one font file the backend accepted.
+    await new Promise((resolve) => { request.on('data', () => undefined); request.on('end', resolve) })
+    uploadedFonts.splice(0, uploadedFonts.length, uploadedFont)
+    return json(response, uploadedFont, 201)
+  }
   if (path === '/v1/layouts/fonts') {
     return json(response, { default: 'archivo-black', fonts: [
       { id: 'archivo-black', name: 'Archivo Black' }, { id: 'anton', name: 'Anton' }, { id: 'bebas-neue', name: 'Bebas Neue' },
+      ...uploadedFonts,
     ] })
+  }
+  if (path === `/v1/layouts/fonts/${uploadedFont.id}` && method === 'DELETE') {
+    uploadedFonts.splice(0, uploadedFonts.length)
+    return json(response, { id: uploadedFont.id, deleted: true })
   }
   // The fixture has no font files; the editor falls back to its default face.
   if (path.startsWith('/v1/layouts/fonts/')) return json(response, {}, 404)

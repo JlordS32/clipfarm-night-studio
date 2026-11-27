@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { canvasHeight, canvasWidth, type LayoutPanel, type LayoutSpec, type NormalizedRectangle } from './api'
-import { defaultCaptionSize, defaultTitleSize, fontFamily } from './fonts'
+import { resolvedTypography, textCss } from './text-style'
 import { captionCentre, clamp, clampFrame, even, panelPicture, panelSource, placeCaptions, type Frame, type Size } from './geometry'
 
 const nudge = 2
@@ -17,11 +17,6 @@ export type Selection = number | 'captions' | 'band' | undefined
 type Drag = { kind: 'move' | 'resize'; index: number; startX: number; startY: number; frame: Frame }
   | { kind: 'band'; startY: number; value: number }
   | { kind: 'captions'; startX: number; startY: number; x: number; y: number }
-
-function isDark(colour: string) {
-  const [red, green, blue] = [1, 3, 5].map((index) => Number.parseInt(colour.slice(index, index + 2), 16) / 255)
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue < 0.5
-}
 
 function PanelPicture({ panel, frameUrl, source, webcam, scale }: {
   panel: LayoutPanel; frameUrl: string; source: Size | undefined; webcam: NormalizedRectangle | undefined; scale: number
@@ -50,6 +45,7 @@ export function LayoutCanvas({ spec, frameUrl, webcam, selected, onSelect, onCha
   const [failedFrame, setFailedFrame] = useState<string>()
   const drag = useRef<Drag | null>(null)
   const scale = height / canvasHeight
+  const text = resolvedTypography(spec)
   const toCanvas = (pixels: number) => pixels / scale
   const caption = captionCentre(spec)
 
@@ -132,8 +128,7 @@ export function LayoutCanvas({ spec, frameUrl, webcam, selected, onSelect, onCha
           const offset = arrowOffset(event)
           if (offset && spec.band) onChange({ ...spec, band: { ...spec.band, y: clamp(even(spec.band.y + offset[1]), 0, canvasHeight - spec.band.height) } })
         }}>
-        <span style={{ color: isDark(spec.band.color) ? '#ffffff' : '#000000', fontSize: (spec.typography?.title.size ?? defaultTitleSize) * scale,
-          fontFamily: fontFamily(spec.typography?.title.font) }}>{sampleTitle}</span>
+        <span style={{ ...textCss(text.title, scale, true, spec.band.color), width: '100%', padding: `0 ${60 * scale}px` }}>{sampleTitle}</span>
       </div>}
 
       <div className="layout-captions" role="button" tabIndex={0} aria-label="Captions" aria-pressed={selected === 'captions'}
@@ -146,8 +141,10 @@ export function LayoutCanvas({ spec, frameUrl, webcam, selected, onSelect, onCha
           const offset = arrowOffset(event)
           if (offset) onChange(placeCaptions(spec, caption.x + offset[0], caption.y + offset[1]))
         }}>
-        <span style={{ fontSize: (spec.typography?.captions.size ?? defaultCaptionSize) * scale,
-          fontFamily: fontFamily(spec.typography?.captions.font) }}>{sampleCaption}</span>
+        <span style={textCss(text.captions, scale)}>
+          {sampleCaption.split(' ').map((word, index) => <span key={word} style={{ display: 'inline', color: index === 0 ? text.captions.highlight : 'inherit' }}>
+            {index ? ' ' : ''}{word}</span>)}
+        </span>
       </div>
     </div>
   )

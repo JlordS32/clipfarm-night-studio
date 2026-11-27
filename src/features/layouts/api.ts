@@ -30,16 +30,39 @@ const panel = z.object({
   fit: z.enum(['cover', 'contain']).default('cover'),
   border: z.object({ width: pixel, color: colour }).nullish(),
 })
+// What title and captions share, after CSS and Figma text properties.
+const textStyle = z.object({
+  font: z.string(),
+  size: z.number().int(),
+  bold: z.boolean().optional(),
+  italic: z.boolean().optional(),
+  opacity: z.number().int().optional(),
+  letter_spacing: z.number().int().optional(),
+  case: z.enum(['as_written', 'upper', 'lower']).optional(),
+  stroke_color: colour.optional(),
+  shadow_color: colour.optional(),
+  shadow_opacity: z.number().int().optional(),
+})
 export const layoutSpec = z.object({
   version: z.literal(1).default(1),
   background: z.object({ kind: z.enum(['blur', 'fill', 'color']), color: colour.nullish() }),
   panels: z.array(panel).min(1).max(maximumPanels),
   band: z.object({ y: pixel, height: pixel, color: colour }).nullish(),
   captions: z.object({ centre_y: pixel, centre_x: pixel.optional() }),
-  // Layouts saved before fonts existed have no typography; the backend fills in its defaults.
+  // Layouts saved before fonts or styling existed leave these out; the backend fills in its defaults.
   typography: z.object({
-    title: z.object({ font: z.string(), size: z.number().int() }),
-    captions: z.object({ font: z.string(), size: z.number().int() }),
+    title: textStyle.extend({
+      color: colour.nullish(),
+      stroke_width: z.number().int().nullish(),
+      shadow_offset: z.number().int().nullish(),
+      align: z.enum(['left', 'center', 'right']).optional(),
+    }),
+    captions: textStyle.extend({
+      color: colour.optional(),
+      highlight: colour.optional(),
+      stroke_width: z.number().int().optional(),
+      shadow_offset: z.number().int().optional(),
+    }),
   }).optional(),
 })
 const savedLayout = z.object({ id: identifier, name: z.string(), spec: layoutSpec, created_at: z.string(), updated_at: z.string() })

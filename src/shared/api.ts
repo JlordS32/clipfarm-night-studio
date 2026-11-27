@@ -94,6 +94,11 @@ export function postJson<T>(url: string, schema: ZodType<T>, payload?: unknown, 
   return requestJson(url, schema, { method: 'POST', headers, body: JSON.stringify(payload) })
 }
 
+// A file sent as the raw request body, such as an uploaded font.
+export function postFile<T>(url: string, schema: ZodType<T>, file: Blob) {
+  return requestJson(url, schema, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file })
+}
+
 export function deleteJson<T>(url: string, schema: ZodType<T>) {
   return requestJson(url, schema, { method: 'DELETE' })
 }

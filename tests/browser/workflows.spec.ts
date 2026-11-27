@@ -1154,7 +1154,21 @@ test('owner designs a custom layout and makes it the workspace default', async (
     await expect(page.getByLabel('Caption across')).toHaveValue('540')
     // Fonts and sizes for the title and captions are saved with the layout; the Text tab follows the selected layer.
     await page.getByRole('tab', { name: 'Text' }).click()
-    await page.getByLabel('Captions size').fill('100')
+    await page.getByLabel('Size', { exact: true }).fill('100')
+    // Text styles in the manner of CSS: colour, weight, case, stroke.
+    await page.getByLabel('Text colour').fill('#ff3366')
+    await page.getByRole('button', { name: 'Bold' }).click()
+    await page.getByRole('button', { name: 'As written' }).click()
+    await page.getByLabel('Width', { exact: true }).fill('3')
+    await expect(page.getByRole('group', { name: 'Clip frame' }).getByRole('button', { name: 'Captions', exact: true }).locator('span').first())
+      .toHaveCSS('color', 'rgb(255, 51, 102)')
+    // An uploaded font joins the list and is chosen at once.
+    await page.locator('input[type=file]').setInputFiles({ name: 'display.ttf', mimeType: 'font/ttf', buffer: Buffer.from('fixture font') })
+    await expect(page.getByText('Added Fixture Display')).toBeVisible()
+    await expect(page.getByRole('combobox', { name: 'Captions font' })).toHaveText('Fixture Display')
+    await page.getByRole('button', { name: 'Delete this font' }).click()
+    await expect(page.getByText('Font deleted')).toBeVisible()
+    await expect(page.getByRole('combobox', { name: 'Captions font' })).toHaveText('Archivo Black')
     await expect(page.getByRole('combobox', { name: 'Title font' })).toHaveCount(0)
     await page.getByRole('combobox', { name: 'Add layer' }).click()
     await page.getByRole('option', { name: 'Title band' }).click()
@@ -1166,9 +1180,9 @@ test('owner designs a custom layout and makes it the workspace default', async (
     await expect(page.getByRole('tab', { name: 'Text' })).toBeDisabled()
     const saving = page.waitForRequest((request) => request.method() === 'POST' && new URL(request.url()).pathname === '/v1/layouts')
     await page.getByRole('button', { name: 'Save layout' }).click()
-    expect((await saving).postDataJSON().spec.typography).toEqual({
-      title: { font: 'anton', size: 58 }, captions: { font: 'archivo-black', size: 100 },
-    })
+    const saved = (await saving).postDataJSON().spec.typography
+    expect(saved.title).toMatchObject({ font: 'anton', size: 58, color: null, align: 'center' })
+    expect(saved.captions).toMatchObject({ font: 'archivo-black', size: 100, color: '#ff3366', bold: false, case: 'as_written', stroke_width: 3 })
     await expect(page).toHaveURL(/\/layouts\/11111111-1111-4111-8111-000000000001$/)
 
     await page.getByRole('button', { name: 'Render exact preview' }).click()

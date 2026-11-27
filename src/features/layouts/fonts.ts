@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
-import { readJson } from '../../shared/api'
+import { deleteJson, postFile, readJson } from '../../shared/api'
 
 export const defaultFont = 'archivo-black'
 export const minimumTitleSize = 28
@@ -11,17 +11,29 @@ export const minimumCaptionSize = 40
 export const maximumCaptionSize = 140
 export const defaultCaptionSize = 84
 
+const clipFont = z.object({ id: z.string().regex(/^[a-z0-9-]{1,40}$/), name: z.string(), custom: z.boolean().optional() })
 const fontList = z.object({
   default: z.string(),
-  fonts: z.array(z.object({ id: z.string().regex(/^[a-z0-9-]{1,40}$/), name: z.string() })),
+  fonts: z.array(clipFont),
 })
-export type ClipFont = z.infer<typeof fontList>['fonts'][number]
+export type ClipFont = z.infer<typeof clipFont>
+export const maximumFontBytes = 8 * 1024 * 1024
+export const fontFileTypes = '.ttf,.otf,font/ttf,font/otf'
 
-const fontsQuery = queryOptions({
+export const fontsQuery = queryOptions({
   queryKey: ['layout-fonts'],
   queryFn: ({ signal }) => readJson('/v1/layouts/fonts', fontList, signal),
   staleTime: Infinity,
 })
+
+// Kept on this computer by the backend, checked as a font first.
+export function uploadFont(file: File) {
+  return postFile('/v1/layouts/fonts', clipFont, file)
+}
+
+export function deleteFont(id: string) {
+  return deleteJson(`/v1/layouts/fonts/${encodeURIComponent(id)}`, z.object({ id: z.string(), deleted: z.boolean() }))
+}
 
 // The CSS family the editor draws a bundled font with; the font's own name could clash with an installed font.
 export function fontFamily(fontId: string | undefined) {

@@ -423,6 +423,18 @@
   .credential-summary > button {grid-column:2;grid-row:1 / span 2}
   .credential-facts > div {grid-template-columns:1fr;gap:2px}
 }
+.layout-text-section {display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--color-line)}
+.layout-text-section h3 {font-size:12px;font-weight:500;color:var(--color-muted-foreground)}
+.layout-text-row {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px}
+.layout-inline-number {display:flex;align-items:center;gap:8px;font-size:13px;color:var(--color-muted-foreground)}
+.layout-inline-number input {width:64px;height:32px;padding:0 8px;border:1px solid var(--color-line);border-radius:8px;background:var(--color-ground);color:var(--color-ink);font-variant-numeric:tabular-nums;text-align:right}
+.layout-inline-number input:focus-visible {outline:2px solid var(--color-ring);outline-offset:1px}
+.layout-segmented {display:inline-flex;padding:2px;border:1px solid var(--color-line);border-radius:8px;background:var(--color-ground)}
+.layout-toggle {display:grid;place-items:center;min-width:30px;height:28px;padding:0 6px;border-radius:6px;font-size:12px;font-weight:600;color:var(--color-muted-foreground);cursor:pointer}
+.layout-toggle svg {width:15px;height:15px}
+.layout-toggle:hover {color:var(--color-ink)}
+.layout-toggle[aria-pressed=true] {background:var(--color-panel);color:var(--color-ink);box-shadow:inset 0 0 0 1px var(--color-line-hover)}
+.layout-toggle:focus-visible {outline:2px solid var(--color-ring);outline-offset:1px}
 .layout-font-sample {margin:0;padding:8px 12px;border-radius:6px;background:var(--color-ground);font-size:22px;line-height:1.2;overflow-wrap:anywhere}
 .editorial-access {display:inline-flex;gap:2px;padding:3px;border:1px solid var(--color-line);border-radius:8px;background:var(--color-ground)}
 .editorial-access button {padding:6px 12px;border-radius:6px;font-size:13px;color:var(--color-muted-foreground);white-space:nowrap}

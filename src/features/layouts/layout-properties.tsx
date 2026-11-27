@@ -7,10 +7,6 @@ import {
   minimumCaptionX, minimumCaptionY, minimumPanelSide, type LayoutPanel, type LayoutSpec,
 } from './api'
 import { captionCentre, clampFrame, even, placeCaptions } from './geometry'
-import {
-  defaultCaptionSize, defaultFont, defaultTitleSize, fontFamily, maximumCaptionSize, maximumTitleSize,
-  minimumCaptionSize, minimumTitleSize, useClipFonts,
-} from './fonts'
 import { sourceOptions } from './sources'
 
 const fitOptions = [{ value: 'cover', label: 'Fill the frame (crop)' }, { value: 'contain', label: 'Fit it whole' }]
@@ -25,7 +21,7 @@ const defaultBorderColour = '#ffffff'
 
 type SpecChange = (spec: LayoutSpec) => void
 
-function NumberField({ label, value, min, max, step = 2, onChange }: {
+export function NumberField({ label, value, min, max, step = 2, onChange }: {
   label: string; value: number; min: number; max: number; step?: number; onChange: (value: number) => void
 }) {
   return <label className="grid gap-1 text-sm">
@@ -35,7 +31,7 @@ function NumberField({ label, value, min, max, step = 2, onChange }: {
   </label>
 }
 
-function ColourField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+export function ColourField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return <label className="flex items-center gap-2 text-sm">
     <input type="color" className="h-8 w-10 cursor-pointer rounded border border-line bg-transparent" value={value} aria-label={label}
       onChange={(event) => onChange(event.target.value)} />
@@ -44,7 +40,7 @@ function ColourField({ label, value, onChange }: { label: string; value: string;
 }
 
 // One group of controls in the inspector, separated from the next by space rather than a box.
-function Group({ id, title, actions, children }: { id: string; title: string; actions?: ReactNode; children: ReactNode }) {
+export function Group({ id, title, actions, children }: { id: string; title: string; actions?: ReactNode; children: ReactNode }) {
   return <section className="layout-group" aria-labelledby={id}>
     <header>
       <h2 id={id}>{title}</h2>
@@ -147,40 +143,5 @@ export function FrameProperties({ spec, onChange }: { spec: LayoutSpec; onChange
       {spec.background.kind === 'color' && <ColourField label="Background colour" value={spec.background.color ?? defaultBackgroundColour}
         onChange={(color) => onChange({ ...spec, background: { kind: 'color', color } })} />}
     </Group>
-  </>
-}
-
-type Typography = NonNullable<LayoutSpec['typography']>
-const defaultTypography: Typography = {
-  title: { font: defaultFont, size: defaultTitleSize },
-  captions: { font: defaultFont, size: defaultCaptionSize },
-}
-const textRows = [
-  { key: 'title', label: 'Title', min: minimumTitleSize, max: maximumTitleSize, sample: 'Your clip title' },
-  { key: 'captions', label: 'Captions', min: minimumCaptionSize, max: maximumCaptionSize, sample: 'WHAT A LANDING' },
-] as const
-
-// Fonts and sizes for the clip title and spoken captions, each shown in its own face.
-export function TextProperties({ spec, onChange, only }: { spec: LayoutSpec; onChange: SpecChange; only: keyof Typography }) {
-  const { fonts } = useClipFonts()
-  const typography = spec.typography ?? defaultTypography
-  const options = fonts.map((font) => ({ value: font.id, label: font.name }))
-  function change(key: keyof Typography, style: Partial<Typography[keyof Typography]>) {
-    onChange({ ...spec, typography: { ...typography, [key]: { ...typography[key], ...style } } })
-  }
-  return <>
-    {textRows.filter((row) => row.key === only).map((row) => <Group key={row.key} id={`layout-text-${row.key}`} title={row.label}>
-      <p className="layout-font-sample" style={{ fontFamily: fontFamily(typography[row.key].font) }}>{row.sample}</p>
-      <div className="grid grid-cols-[minmax(0,1fr)_6rem] items-end gap-3">
-        <label className="grid gap-1 text-sm"><span className="text-muted-foreground">{row.label} font</span>
-          <Select aria-label={`${row.label} font`} className="mt-0" value={typography[row.key].font}
-            options={options.length ? options : [{ value: typography[row.key].font, label: 'Loading fonts…' }]}
-            onChange={(font) => change(row.key, { font })} />
-        </label>
-        <NumberField label={`${row.label} size`} value={typography[row.key].size} min={row.min} max={row.max}
-          onChange={(size) => change(row.key, { size: Math.min(row.max, Math.max(row.min, Math.round(size))) })} />
-      </div>
-    </Group>)}
-    <p className="text-sm text-muted-foreground">Bundled fonts, so every machine renders clips the same. A title too long for its band shrinks to fit.</p>
   </>
 }

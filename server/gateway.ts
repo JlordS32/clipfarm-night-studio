@@ -51,6 +51,7 @@ const deletions = [
   route(`/v1/streamers/${identifier}/channels/${identifier}`),
   route(`/v1/secrets/${identifier}`),
   route('/v1/publishing/channels/[0-9]+'),
+  route(`/v1/layouts/fonts/${identifier}`),
 ]
 const forwardedHeaders = ['content-type', 'content-length', 'range', 'if-range', 'idempotency-key', 'last-event-id']
 const returnedHeaders = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'content-disposition', 'location', 'x-accel-buffering']
