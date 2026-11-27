@@ -14,6 +14,7 @@ import { useToast } from '../../shared/use-toast'
 import { runQuery } from '../runs'
 import { streamersQuery } from '../streamers'
 import { DeleteButton } from '../storage'
+import { PublishPanel } from '../publishing'
 import { artifactUrl, clipCompleteState, clipEditsQuery, clipQuery, isPendingEdit, reviewClip, type ClipDetail, type EditRequest, type ReviewAction } from './api'
 import { EditDialog } from './edit-dialog'
 import { revisionNumber } from './presentation'
@@ -244,6 +245,9 @@ function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipRevie
             }} />}
           </div>
 
+          <SectionErrorBoundary what="publishing"><div className="clip-inspector-section empty:hidden">
+            <PublishPanel runId={runId} approved={clip.approved_revision_id !== null && clip.approved_revision_id === clip.current_revision_id} />
+          </div></SectionErrorBoundary>
           {revision && <EditorialDetails revision={revision} className="clip-inspector-section" />}
           <Collapsible className="clip-inspector-section">
             <CollapsibleTrigger className="clip-disclosure group">Review history

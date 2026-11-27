@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Trash2, X } from 'lucide-react'
+import { Trash2, Upload, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '../../shared/use-toast'
 import { byteLabel, deleteEach } from '../storage'
+import { BulkPublishDialog } from '../publishing'
 import type { GallerySelection } from './use-gallery-selection'
 
 export function GallerySelectionBar({ selection, shownCount }: { selection: GallerySelection; shownCount: number }) {
   const [confirming, setConfirming] = useState(false)
+  const [publishing, setPublishing] = useState(false)
   const [done, setDone] = useState(0)
   const cache = useQueryClient()
   const notify = useToast()
@@ -39,10 +41,14 @@ export function GallerySelectionBar({ selection, shownCount }: { selection: Gall
     <div className="ml-auto flex flex-wrap items-center gap-2">
       {count < shownCount && <Button type="button" variant="ghost" size="sm" onClick={selection.selectAll}>Select all {shownCount} shown</Button>}
       {count > 0 && <Button type="button" variant="ghost" size="sm" onClick={selection.clear}>Clear</Button>}
+      <Button type="button" variant="outline" size="sm" disabled={count === 0} onClick={() => setPublishing(true)}>
+        <Upload aria-hidden="true" />Publish
+      </Button>
       <Button type="button" variant="outline" size="sm" className="text-destructive hover:border-destructive/60 hover:text-destructive" disabled={count === 0}
         onClick={() => setConfirming(true)}><Trash2 aria-hidden="true" />Delete{count ? ` ${clipsLabel(count)}` : ''}</Button>
     </div>
 
+    {publishing && <BulkPublishDialog runIds={selection.chosen} open={publishing} setOpen={setPublishing} onPublished={selection.stop} />}
     <Dialog open={confirming} onOpenChange={(open) => { if (!removal.isPending) setConfirming(open) }}>
       <DialogContent className="border-line-hover bg-popover sm:max-w-md">
         <DialogHeader>

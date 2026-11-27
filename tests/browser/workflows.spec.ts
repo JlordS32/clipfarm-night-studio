@@ -440,6 +440,55 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   expect(crossOrigin.status()).toBe(403)
 })
 
+test('owner connects a YouTube channel and publishes an approved clip', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 1440, height: 1000 } })
+  try {
+    const page = await context.newPage()
+    await page.goto('/settings/publishing')
+    const channels = page.getByRole('region', { name: 'YouTube channels' })
+    await expect(channels).toContainText('No channels yet')
+    await channels.getByRole('button', { name: 'Connect YouTube' }).click()
+    const connect = page.getByRole('dialog', { name: 'Connect a YouTube channel' })
+    await expect(connect).toContainText('You’re responsible for what you publish.')
+    // The fixture's sign-in returns straight to the callback page, as Google would after consent.
+    await connect.getByRole('button', { name: 'Continue to Google' }).click()
+    await expect(page.getByText('Connected Fixture Channel')).toBeVisible()
+    await expect(page).toHaveURL(/\/settings\/publishing$/)
+    await expect(channels).toContainText('Fixture Channel')
+    await expect(channels).toContainText('0 of 100 uploads today.')
+    await expect(channels).toContainText('can’t be made public later')
+
+    await page.goto('/clips/fixture-still')
+    await page.getByRole('button', { name: 'Publish to YouTube' }).click()
+    const form = page.getByRole('dialog', { name: 'Publish to YouTube' })
+    await expect(form.getByLabel('Title')).toHaveValue('Fixture still')
+    await expect(form).toContainText("Clip from Fixture creator's stream")
+    await form.getByLabel('Title').fill('Fixture <still>')
+    await form.getByRole('button', { name: 'Publish', exact: true }).click()
+    await expect(form.getByRole('alert')).toContainText('YouTube doesn’t allow < or >')
+    await form.getByLabel('Title').fill('The heist goes wrong')
+    await form.getByRole('button', { name: 'Publish', exact: true }).click()
+    await expect(page.getByText('Queued for Fixture Channel')).toBeVisible()
+    // Each refresh of the clip's uploads moves the fixture's upload one step on.
+    await expect(page.getByText('Published, kept private by YouTube')).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByRole('link', { name: 'Open on YouTube' })).toHaveAttribute('href', 'https://youtube.com/shorts/abcdefghijk')
+
+    await page.goto('/gallery?group=none')
+    const posters = page.getByRole('list', { name: 'Gallery clips' })
+    await expect(posters.getByRole('link', { name: /Fixture still/ })).toContainText('On YouTube')
+    await page.getByRole('button', { name: 'Select', exact: true }).click()
+    const bar = page.getByRole('toolbar', { name: 'Selected clips' })
+    await bar.getByRole('button', { name: /^Select all/ }).click()
+    await bar.getByRole('button', { name: 'Publish' }).click()
+    const bulk = page.getByRole('dialog', { name: /^Publish \d clips$/ })
+    await bulk.getByRole('button', { name: /^Publish \d clips$/ }).click()
+    // The still is already on the channel, so it is skipped rather than uploaded twice.
+    await expect(page.getByText(/skipped: not approved or already on that channel/)).toBeVisible()
+  } finally {
+    await context.close()
+  }
+})
+
 test('owner sees and checks editorial accounts in Settings', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 390, height: 844 } })
   try {

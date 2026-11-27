@@ -28,6 +28,7 @@ const clip = z.object({
   created_at: z.iso.datetime({ offset: true }),
   decision: editorialDecision,
   assessment,
+  published: z.boolean().optional(),
 })
 const clipList = z.array(clip)
 const review = z.object({

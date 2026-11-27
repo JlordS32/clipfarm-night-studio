@@ -21,6 +21,9 @@ const kindCategories: Record<string, Category> = {
   clip_deleted: 'deletion', clips_cleared: 'deletion', run_deleted: 'deletion', recording_deleted: 'deletion', storage_cleaned: 'deletion',
   settings_updated: 'workspace', account_state: 'workspace', account_resumed: 'workspace', runs_moved: 'production',
   streamer_updated: 'workspace', streamer_merged: 'workspace',
+  publication_queued: 'production', publication_published: 'production',
+  publication_failed: 'problem', publication_unconfirmed: 'problem', channel_reconnect_required: 'problem', publishing_quota_reached: 'problem',
+  channel_connected: 'workspace', channel_disconnected: 'workspace',
 }
 const failedScanStates = new Set(['failed', 'cancelled'])
 

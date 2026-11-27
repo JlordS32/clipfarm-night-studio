@@ -84,6 +84,28 @@ describe('API gateway', () => {
     ])
   })
 
+  it('forwards the publishing routes and nothing beside them', async () => {
+    received.length = 0
+    const headers = { origin: `http://127.0.0.1:${front.port}`, 'content-type': 'application/json' }
+    await call(front.port, '/v1/publishing/channels')
+    await call(front.port, '/v1/publishing/youtube/connect', { method: 'POST', headers, body: '{}' })
+    await call(front.port, '/v1/publishing/youtube/callback', { method: 'POST', headers, body: '{}' })
+    await call(front.port, '/v1/publishing/channels/3', { method: 'POST', headers, body: '{}' })
+    await call(front.port, '/v1/publishing/channels/3', { method: 'DELETE', headers })
+    await call(front.port, '/v1/clips/run-1/publish-draft')
+    await call(front.port, '/v1/clips/run-1/publications')
+    await call(front.port, '/v1/publications', { method: 'POST', headers, body: '{}' })
+    await call(front.port, '/v1/publications/7/confirm', { method: 'POST', headers, body: '{}' })
+    expect(received.map(({ method, url }) => `${method} ${url}`)).toEqual([
+      'GET /v1/publishing/channels', 'POST /v1/publishing/youtube/connect', 'POST /v1/publishing/youtube/callback',
+      'POST /v1/publishing/channels/3', 'DELETE /v1/publishing/channels/3', 'GET /v1/clips/run-1/publish-draft',
+      'GET /v1/clips/run-1/publications', 'POST /v1/publications', 'POST /v1/publications/7/confirm',
+    ])
+    for (const [method, path] of [['POST', '/v1/publishing/channels/abc'], ['POST', '/v1/publications/7/publish'], ['GET', '/v1/publishing/youtube/connect']]) {
+      expect((await call(front.port, path, { method, headers })).status, `${method} ${path}`).toBe(404)
+    }
+  })
+
   it('forwards health checks without the token', async () => {
     received.length = 0
     await call(front.port, '/health/ready')
@@ -189,9 +211,22 @@ describe('owner sign-in', () => {
     await server.close()
   })
 
+  it('reloads a YouTube sign-in that arrived from Google without the session cookie', async () => {
+    const server = await serve((port) => ownerSession(port, code))
+    const target = '/oauth/youtube/callback?code=abc&state=xyz'
+    const arrival = await call(server.port, target, { headers: { 'sec-fetch-site': 'cross-site' } })
+    expect(arrival.body).toContain('http-equiv="refresh"')
+    expect(arrival.body).toContain('url=/oauth/youtube/callback?code=abc&amp;state=xyz')
+    expect(arrival.body).not.toContain('Sign-in code')
+    expect((await call(server.port, target, { headers: { 'sec-fetch-site': 'same-origin' } })).body).toContain('Sign-in code')
+    expect(server.passed).toEqual([])
+    await server.close()
+  })
+
   it('returns only to workspace pages after signing in', async () => {
     const cases: [string, string][] = [
       ['/recordings/abc?x=1', '/recordings/abc?x=1'],
+      ['/oauth/youtube/callback?code=a&state=b', '/oauth/youtube/callback?code=a&state=b'],
       ['/settings/clips/limits', '/settings/clips/limits'],
       ['//evil.test/recordings', '/'],
       ['https://evil.test/', '/'],

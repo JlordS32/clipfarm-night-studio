@@ -1,0 +1,93 @@
+import { useState, type FormEvent } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { CommandError, ReadNotice } from '../../shared/feedback'
+import { Select } from '../../shared/select'
+import { useToast } from '../../shared/use-toast'
+import { streamersQuery } from '../streamers'
+import { updateChannel, type Channel, type Visibility } from './api'
+import { tagList, visibilityOptions } from './presentation'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+
+const templateMaximum = 2000
+
+// A channel's starting metadata for new uploads, and which streamers' clips are proposed for it.
+export function ChannelDialog({ channel, open, setOpen }: { channel: Channel; open: boolean; setOpen: (open: boolean) => void }) {
+  return <Dialog open={open} onOpenChange={setOpen}>
+    <DialogContent className="max-h-[90dvh] overflow-y-auto border-line-hover bg-popover sm:max-w-lg">
+      <DialogHeader>
+        <DialogTitle className="font-medium">{channel.title} defaults</DialogTitle>
+        <DialogDescription>Each upload starts from these. You can still change them before publishing.</DialogDescription>
+      </DialogHeader>
+      {open && <ChannelForm channel={channel} done={() => setOpen(false)} />}
+    </DialogContent>
+  </Dialog>
+}
+
+function ChannelForm({ channel, done }: { channel: Channel; done: () => void }) {
+  const [visibility, setVisibility] = useState<Visibility>(channel.defaults.visibility ?? 'private')
+  const [routed, setRouted] = useState(() => new Set(channel.profile_ids ?? []))
+  const [filter, setFilter] = useState('')
+  const streamers = useQuery(streamersQuery)
+  const cache = useQueryClient()
+  const notify = useToast()
+  const save = useMutation({
+    mutationFn: (change: Parameters<typeof updateChannel>[1]) => updateChannel(channel.id, change),
+    onSuccess: () => { notify({ text: `Saved ${channel.title} defaults` }); done() },
+    meta: { silentErrors: true },
+    onSettled: () => cache.invalidateQueries({ queryKey: ['publishing'] }),
+  })
+  const shown = (streamers.data ?? []).filter((profile) => profile.name.toLowerCase().includes(filter.trim().toLowerCase()))
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    save.mutate({
+      defaults: {
+        visibility,
+        description_template: String(fields.get('template') ?? ''),
+        tags: tagList(String(fields.get('tags') ?? '')),
+      },
+      profile_ids: [...routed],
+    })
+  }
+
+  return <form className="grid gap-4" onSubmit={submit} aria-label={`${channel.title} defaults`}>
+    <label className="grid gap-1 text-sm">Visibility
+      <Select value={visibility} onChange={(value) => setVisibility(value as Visibility)} options={visibilityOptions} className="mt-0" />
+    </label>
+    <label className="grid gap-1 text-sm">Description
+      <Textarea name="template" maxLength={templateMaximum} defaultValue={channel.defaults.description_template ?? '{title}'} />
+      <span className="text-xs text-muted-foreground">{'{title}'}, {'{creator}'} and {'{source_url}'} are filled in. The credit line is always added at the end.</span>
+    </label>
+    <label className="grid gap-1 text-sm">Tags
+      <Input name="tags" defaultValue={(channel.defaults.tags ?? []).join(', ')} placeholder="gta rp, gaming" />
+      <span className="text-xs text-muted-foreground">Separate tags with commas.</span>
+    </label>
+    <fieldset className="grid gap-2">
+      <legend className="mb-1 text-sm font-medium">Streamers proposed for this channel</legend>
+      <ReadNotice query={streamers} what="streamers" />
+      {(streamers.data?.length ?? 0) > 8 && <Input aria-label="Filter streamers" placeholder="Filter streamers" value={filter}
+        onChange={(event) => setFilter(event.target.value)} className="h-8" />}
+      <ul className="grid max-h-48 gap-1 overflow-y-auto pr-1">
+        {shown.map((profile) => <li key={profile.id}>
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={routed.has(profile.id)} onCheckedChange={(checked) => setRouted((current) => {
+              const next = new Set(current)
+              if (checked === true) next.add(profile.id)
+              else next.delete(profile.id)
+              return next
+            })} />{profile.name}
+          </label>
+        </li>)}
+      </ul>
+      {streamers.data && !streamers.data.length && <p className="text-sm text-muted-foreground">No streamers yet.</p>}
+      <p className="text-xs text-muted-foreground">A streamer goes to one channel; choosing it here moves it from another.</p>
+    </fieldset>
+    <CommandError error={save.error} />
+    <Button type="submit" className="justify-self-start" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save defaults'}</Button>
+  </form>
+}

@@ -13,6 +13,9 @@ function toneFor(event: ActivityEvent): ToastTone | undefined {
     case 'completed': return event.data.stage === 'assess' ? 'success' : undefined
     case 'failed': return 'error'
     case 'account_state': return state === 'ready' ? 'info' : 'error'
+    case 'publication_published': return 'success'
+    case 'publication_failed': case 'publication_unconfirmed': case 'channel_reconnect_required': return 'error'
+    case 'publishing_quota_reached': return 'info'
     default: return undefined
   }
 }

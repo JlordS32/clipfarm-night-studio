@@ -84,6 +84,14 @@ export function describe(event: ActivityEvent): Entry {
       const to = providerNames[text(data.to_provider)] ?? 'another editor'
       return { text: `Moved ${count} clip job${count === 1 ? '' : 's'} to ${to}`, to: '/jobs' }
     }
+    case 'publication_queued': return { text: 'Clip queued for YouTube', to: event.run_id ? `/clips/${encodeURIComponent(event.run_id)}` : undefined }
+    case 'publication_published': return { text: 'Clip published to YouTube', to: event.run_id ? `/clips/${encodeURIComponent(event.run_id)}` : undefined }
+    case 'publication_failed': return { text: 'A YouTube upload failed', to: event.run_id ? `/clips/${encodeURIComponent(event.run_id)}` : undefined }
+    case 'publication_unconfirmed': return { text: 'Check whether an upload reached YouTube', to: event.run_id ? `/clips/${encodeURIComponent(event.run_id)}` : undefined }
+    case 'channel_connected': return { text: 'YouTube channel connected', to: '/settings/publishing' }
+    case 'channel_disconnected': return { text: 'YouTube channel disconnected', to: '/settings/publishing' }
+    case 'channel_reconnect_required': return { text: 'A YouTube channel needs you to sign in again', to: '/settings/publishing' }
+    case 'publishing_quota_reached': return { text: 'YouTube’s daily upload limit is reached; uploads continue tomorrow', to: '/settings/publishing' }
     case 'streamer_updated': {
       const profile = text(data.profile_id)
       return { text: 'Streamer profile updated', to: profile ? `/streamers/${encodeURIComponent(profile)}` : '/streamers' }

@@ -215,6 +215,77 @@ async function layouts(method: string, path: string, request: IncomingMessage, r
   return json(response, savedLayouts[index])
 }
 
+// YouTube publishing: one channel connects through a sign-in that returns straight to Night Studio's callback, and
+// each read of a clip's uploads moves them one step on, standing in for the publisher process.
+type FixtureChannel = { id: number; channel_id: string; title: string; avatar_url: null; client_mode: 'clipfarm'; state: string;
+  paused_until: null; defaults: Record<string, unknown>; profile_ids: string[]; uploads_today: number; project_uploads_today: number; connected_at: string }
+type FixturePublication = { id: number; run_id: string; revision_id: number; channel_id: number; metadata: Record<string, unknown>; state: string;
+  size_bytes: number; bytes_sent: number; video_id: string | null; applied_privacy: string | null; private_locked: boolean;
+  error_message: null; published_at: string | null; created_at: string; channel_title: string }
+const publishingChannels: FixtureChannel[] = []
+const publications: FixturePublication[] = []
+const publishSteps = ['queued', 'uploading', 'processing', 'published']
+const clipRevisions: Record<string, () => number | null> = { 'sample-run': approvedRevision, 'fixture-still': () => stillDeleted ? null : 3 }
+const credit = 'Clip from Fixture creator\'s stream: https://www.youtube.com/watch?v=iatsOnNoLiI'
+
+function advance(publication: FixturePublication) {
+  const next = publishSteps[publishSteps.indexOf(publication.state) + 1]
+  if (!next) return publication
+  Object.assign(publication, next === 'uploading' ? { state: next, bytes_sent: publication.size_bytes / 2 }
+    : next === 'published' ? { state: next, bytes_sent: publication.size_bytes, video_id: 'abcdefghijk', applied_privacy: 'private', private_locked: true, published_at: timestamp }
+      : { state: next })
+  return publication
+}
+
+async function publishing(method: string, path: string, request: IncomingMessage, response: ServerResponse) {
+  const overview = () => ({ clients: { clipfarm: true, own: false }, daily_cap: 100, resets_at: timestamp, channels: publishingChannels, unconfirmed: [] })
+  const clip = /^\/v1\/clips\/([a-z-]+)\/(publish-draft|publications)$/.exec(path)
+  if (clip && clip[2] === 'publications') return json(response, publications.filter((item) => item.run_id === clip[1]).map(advance).toReversed())
+  if (clip) {
+    const approved = clipRevisions[clip[1]]?.()
+    if (!approved) return json(response, { detail: 'Approve this clip before publishing it.' }, 409)
+    return json(response, {
+      run_id: clip[1], revision_id: approved, suggested_channel_id: null, attribution: credit,
+      drafts: publishingChannels.map((channel) => ({ channel_id: channel.id, metadata: { title: clip[1] === 'fixture-still' ? 'Fixture still' : 'Fixture clip', description: '', tags: [], visibility: 'private' } })),
+      channel_ids_used: [...new Set(publications.filter((item) => item.run_id === clip[1] && item.state !== 'cancelled').map((item) => item.channel_id))],
+    })
+  }
+  if (path === '/v1/publishing/channels') return json(response, overview())
+  if (path === '/v1/publishing/youtube/connect' && method === 'POST') {
+    const input = await body(request)
+    return json(response, { url: `${input.redirect_uri}?code=fixture-code&state=fixture-state` })
+  }
+  if (path === '/v1/publishing/youtube/callback' && method === 'POST') {
+    const input = await body(request)
+    if (input.code !== 'fixture-code' || input.state !== 'fixture-state') return json(response, { detail: 'This sign-in expired or was already used. Connect again.' }, 409)
+    const channel: FixtureChannel = { id: publishingChannels.length + 1, channel_id: 'UCfixture', title: 'Fixture Channel', avatar_url: null, client_mode: 'clipfarm',
+      state: 'connected', paused_until: null, defaults: { visibility: 'private', description_template: '{title}', tags: [] }, profile_ids: [],
+      uploads_today: 0, project_uploads_today: 0, connected_at: timestamp }
+    publishingChannels.push(channel)
+    return json(response, channel)
+  }
+  if (path === '/v1/publications' && method === 'POST') {
+    const input = await body(request)
+    const queued = []
+    const refused = []
+    for (const item of input.items) {
+      if (publications.some((existing) => existing.run_id === item.run_id && existing.channel_id === item.channel_id)) {
+        refused.push({ run_id: item.run_id, reason: 'This clip is already published or queued for that channel.' })
+        continue
+      }
+      const channel = publishingChannels.find((each) => each.id === item.channel_id)
+      const publication: FixturePublication = { id: publications.length + 1, run_id: item.run_id, revision_id: item.revision_id, channel_id: item.channel_id,
+        metadata: { ...item.metadata, description: [item.metadata.description, credit].filter(Boolean).join('\n\n') }, state: 'queued', size_bytes: media.length, bytes_sent: 0,
+        video_id: null, applied_privacy: null, private_locked: false, error_message: null, published_at: null, created_at: timestamp, channel_title: channel?.title ?? 'Channel' }
+      publications.push(publication)
+      queued.push(publication)
+    }
+    if (input.items.length === 1 && refused.length) return json(response, { detail: refused[0].reason }, 409)
+    return json(response, { queued, refused })
+  }
+  return json(response, {}, 404)
+}
+
 async function reads(path: string, request: IncomingMessage, response: ServerResponse) {
   switch (path) {
     case '/v1/clips':
@@ -226,7 +297,7 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
         { ...run, run_id: runId, current_revision_id: revision, approved_revision_id: approvedRevision(), artifact_id: artifact, profile_id: streamer.id,
           decision: { title: 'Fixture clip', layout: 'react' }, technical: { duration_ms: 8000 } },
         ...(!stillDeleted ? [{ ...run, run_id: 'fixture-still', current_revision_id: 3, approved_revision_id: 3, artifact_id: stillArtifact,
-          decision: { title: 'Fixture still', layout: 'fill' } }] : []),
+          decision: { title: 'Fixture still', layout: 'fill' }, published: publications.some((item) => item.run_id === 'fixture-still' && item.state === 'published') }] : []),
       ]
       return json(response, clips.filter(clip => clip.decision.title.toLowerCase().includes(q)
         && (!scanId || (scanId === 'recording-one' && clip.run_id === runId))))
@@ -532,6 +603,10 @@ const backend = createServer((request, response) => {
   const path = (request.url ?? '/').split('?')[0]
   if (path.startsWith('/v1/layouts')) {
     void layouts(request.method ?? 'GET', path, request, response).catch(() => json(response, {}, 500))
+    return
+  }
+  if (path.startsWith('/v1/publishing') || path.startsWith('/v1/publications') || /\/(?:publish-draft|publications)$/.test(path)) {
+    void publishing(request.method ?? 'GET', path, request, response).catch(() => json(response, {}, 500))
     return
   }
   if (request.method === 'DELETE') return deletes(path, response)

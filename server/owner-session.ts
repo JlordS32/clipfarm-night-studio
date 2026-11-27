@@ -9,9 +9,13 @@ const maximumDestinationLength = 4096
 const tokenBytes = 24
 const codePattern = /^[A-Za-z0-9_-]{32}$/
 const faviconPath = '/favicon.svg'
-const workspacePath = /^\/(?:dashboard|activity|jobs|gallery|review|(?:clips|runs|recordings|streamers|layouts)(?:\/[a-zA-Z0-9_-]+)?|settings(?:\/[a-zA-Z0-9_-]+){0,2})?\/?$/
+const oauthCallbackPath = '/oauth/youtube/callback'
+const workspacePath = /^\/(?:dashboard|activity|jobs|gallery|review|oauth\/youtube\/callback|(?:clips|runs|recordings|streamers|layouts)(?:\/[a-zA-Z0-9_-]+)?|settings(?:\/[a-zA-Z0-9_-]+){0,2})?\/?$/
 const htmlAttributeEscapes: Record<string, string> = { '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }
 const escapeAttribute = (value: string) => value.replace(/[&"<>]/g, character => htmlAttributeEscapes[character])
+// Reloads the same address from this origin: the browser then sends the session cookie it held back on the
+// cross-site arrival from Google.
+const bouncePage = (destination: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${escapeAttribute(destination)}"><title>ClipFarm</title></head><body></body></html>`
 const signInPage = (destination: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ClipFarm</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>body{color-scheme:dark;background:#09090b;color:#fafafa;font:16px system-ui;margin:10vh auto;padding:0 1rem;max-width:30rem}label,input,button{display:block;margin-top:1rem}input,button{padding:.6rem;font:inherit}input{box-sizing:border-box;width:100%}button{background:#fff;color:#09090b;border:0;border-radius:4px}button:hover{background:#e4e4e7}</style></head>
 <body><main><h1>ClipFarm Night Studio</h1><p>Enter the sign-in code shown in the Night Studio terminal.</p>
@@ -74,6 +78,17 @@ export function ownerSession(port: number, code: string) {
     // The tab icon carries nothing private, and the sign-in page shows it before there is a session.
     if (authenticated(request) || (request.method === 'GET' && path === faviconPath)) {
       next()
+      return
+    }
+    // A SameSite=Strict cookie is not sent when Google redirects here, so the first arrival is reloaded once from
+    // this origin instead of asking to sign in again.
+    if (request.method === 'GET' && path === oauthCallbackPath && request.headers['sec-fetch-site'] === 'cross-site') {
+      response.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+        'Referrer-Policy': 'no-referrer',
+      }).end(bouncePage(destination(request.url ?? null, origin)))
       return
     }
     if (request.method === 'GET' && !path.startsWith('/v1/') && !path.startsWith('/health/')) {

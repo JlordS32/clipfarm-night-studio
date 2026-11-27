@@ -20,7 +20,8 @@ const reads = [
   route(`/v1/scans/${identifier}/poster`),
   route('/v1/secrets'),
   route('/v1/editorial/api-usage'),
-  route(`/v1/clips/${identifier}/edits`),
+  route(`/v1/clips/${identifier}/(?:edits|publish-draft|publications)`),
+  route('/v1/publishing/channels'),
   route('/v1/artifacts/[a-f0-9]{64}'),
   route('/health/(?:live|ready)'),
 ]
@@ -40,11 +41,16 @@ const commands = [
   route(`/v1/jobs/${identifier}/(?:retry|cancel)`),
   route(`/v1/scans/${identifier}/(?:picks|cancel|rescan|name|webcam|layout|streamer)`),
   route(`/v1/watches/${identifier}/state`),
+  route('/v1/publishing/youtube/(?:connect|callback)'),
+  route('/v1/publishing/channels/[0-9]+'),
+  route('/v1/publications'),
+  route('/v1/publications/[0-9]+/(?:retry|cancel|confirm)'),
 ]
 const deletions = [
   route(`/v1/(?:clips|jobs|scans|layouts)/${identifier}`),
   route(`/v1/streamers/${identifier}/channels/${identifier}`),
   route(`/v1/secrets/${identifier}`),
+  route('/v1/publishing/channels/[0-9]+'),
 ]
 const forwardedHeaders = ['content-type', 'content-length', 'range', 'if-range', 'idempotency-key', 'last-event-id']
 const returnedHeaders = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'content-disposition', 'location', 'x-accel-buffering']

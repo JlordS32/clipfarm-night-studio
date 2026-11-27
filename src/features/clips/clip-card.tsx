@@ -43,7 +43,7 @@ export function ClipCard({ clip, select, selected = false, poster = false, showS
     <Thumbnail key={media} media={nearViewport ? media : undefined} duration={clip.technical?.duration_ms}
       pending={!nearViewport || detail.isPending} poster={poster} />
   </div>
-  const state = <span className="clip-status"><i className="status-dot" data-tone={status.tone} />{status.text}</span>
+  const state = <span className="clip-status"><i className="status-dot" data-tone={status.tone} />{status.text}{clip.published && ' · On YouTube'}</span>
   if (poster) {
     return <li ref={card} data-gallery-clip={gallerySearch === undefined ? undefined : clip.run_id}
       data-selecting={selection?.selecting || undefined} data-checked={selection?.checked || undefined}>

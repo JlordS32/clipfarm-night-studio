@@ -12,7 +12,8 @@ import { useToast } from '../../shared/use-toast'
 import { operationalFields, saveSettings, settingsQuery, type OperationalSettings, type Settings } from './api'
 import { EditorialProviders } from './editorial-providers'
 import { CredentialsPanel } from './credentials'
-import { editorialKeyGroups, providerKeyGroups } from './credentials-api'
+import { editorialKeyGroups, providerKeyGroups, publishingKeyGroups } from './credentials-api'
+import { PublishingSettings } from '../publishing'
 import { modelSource, useEditorialModelOptions, type EditorialSource } from './models'
 import { Select } from '../../shared/select'
 import { Button } from '@/components/ui/button'
@@ -28,10 +29,11 @@ const bytesPerMegabyte = 1024 ** 2
 const maximumSlots = 64
 // Three pages, each a group of related sections: what the editor and scanner do, how clips are made, and the
 // machine they run on.
-const pageNames = { general: 'General', clips: 'Clips', system: 'System' } as const
+const pageNames = { general: 'General', clips: 'Clips', publishing: 'Publishing', system: 'System' } as const
 const pageDescriptions = {
   general: 'Editorial accounts, models and recording scans.',
   clips: 'How clips are laid out and how many are made at once.',
+  publishing: 'YouTube channels your approved clips are uploaded to.',
   system: 'Keys, storage and the backend this workspace runs on.',
 } as const
 type PageId = keyof typeof pageNames
@@ -171,7 +173,8 @@ export function SettingsPage() {
           <div className="grid gap-6">
             {(path === 'general' ? [['Editorial', 2], ['Editorial accounts', 2], ['Find moments', 2]] as const
               : path === 'clips' ? [['Clip layout', 2], ['Worker limits', 3]] as const
-                : [['Keys', 1], ['Storage', 1], ['Environment', 6]] as const).map(([title, count]) =>
+                : path === 'publishing' ? [['YouTube channels', 2], ['Your Google project', 1]] as const
+                  : [['Keys', 1], ['Storage', 1], ['Environment', 6]] as const).map(([title, count]) =>
               <SettingsSection key={title} id={title.toLowerCase().replaceAll(' ', '-')} title={title}>
                 <SkeletonRows count={count} className="settings-rows" />
               </SettingsSection>)}
@@ -181,6 +184,16 @@ export function SettingsPage() {
           <SettingsForm current={query.data.operational} page={path}
             additionalModels={query.data.editorial_models}
             selectedRuntime={query.data.operational.editorial_runtime ?? query.data.environment.editorial_runtime} />
+          {path === 'publishing' && <>
+            <SettingsSection id="youtube-channels" title="YouTube channels"
+              description="Each channel signs in with Google once. Approved clips are uploaded in the background, one at a time.">
+              <SectionErrorBoundary what="publishing channels"><PublishingSettings /></SectionErrorBoundary>
+            </SettingsSection>
+            <SettingsSection id="google-project" title="Your Google project"
+              description="Optional. The OAuth client of a Google Cloud project you own, so your channels upload on its own daily limit. Use a Desktop app client with the YouTube Data API enabled.">
+              <SectionErrorBoundary what="your Google project"><CredentialsPanel groups={publishingKeyGroups} /></SectionErrorBoundary>
+            </SettingsSection>
+          </>}
           {path === 'system' && <>
             <SettingsSection id="keys" title="Keys" description="Stream provider credentials, checked with the provider before saving and stored encrypted on the backend. LLM API keys are under General, Editorial.">
               <SectionErrorBoundary what="keys"><CredentialsPanel groups={providerKeyGroups} /></SectionErrorBoundary>
@@ -279,7 +292,7 @@ function SettingsForm({ current, page, selectedRuntime, additionalModels }: {
   }
   const flush: Commit = (name, value) => void commit(name, value)
 
-  if (page === 'system') return null
+  if (page === 'system' || page === 'publishing') return null
 
   return (
     // A container, not a form: settings save as they change, and key forms nest inside it.

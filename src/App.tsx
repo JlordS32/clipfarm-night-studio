@@ -5,6 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { createQueryClient, reportUnexpectedError } from './shared/query-client'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useMatch } from 'react-router'
 import { AccountBanner } from './features/runs'
+import { PublishingBanner } from './features/publishing'
 import { BackendBanner, ProcessBanner, useBackendStatus } from './features/processes'
 import { BackendUnavailableContext } from './shared/backend-status'
 import { WorkspaceNotice } from './shared/feedback'
@@ -31,6 +32,7 @@ const pageLoaders = {
   streamers: () => import('./features/streamers/pages'),
   settings: () => import('./features/settings/pages'),
   layouts: () => import('./features/layouts/pages'),
+  publishing: () => import('./features/publishing/pages'),
 } satisfies Record<string, () => Promise<PageModule>>
 const loadedPages = new Map<keyof typeof pageLoaders, PageModule>()
 
@@ -66,6 +68,7 @@ const StreamerPage = routePage('streamers', 'StreamerPage')
 const SettingsPage = routePage('settings', 'SettingsPage')
 const LayoutsPage = routePage('layouts', 'LayoutsPage')
 const LayoutEditorPage = routePage('layouts', 'LayoutEditorPage')
+const OAuthCallbackPage = routePage('publishing', 'OAuthCallbackPage')
 const pageLoading = <p role="status" className="text-sm text-muted-foreground">Loading…</p>
 function Workspace() {
   const updatesDelayed = useChangeStream()
@@ -81,6 +84,7 @@ function Workspace() {
       {!backend.offline && <>
           <SectionErrorBoundary what="processing status"><ProcessBanner /></SectionErrorBoundary>
           <SectionErrorBoundary what="AI editor status"><AccountBanner /></SectionErrorBoundary>
+          <SectionErrorBoundary what="publishing status"><PublishingBanner /></SectionErrorBoundary>
           {updatesDelayed && <WorkspaceNotice tone="quiet" title="Live updates interrupted. Reconnecting…" />}
         </>}
       <SectionErrorBoundary what="activity notifications"><EventToasts /></SectionErrorBoundary>
@@ -106,6 +110,7 @@ function Workspace() {
           <Route path="layouts" element={<LayoutsPage />} />
           <Route path="layouts/new" element={<LayoutEditorPage />} />
           <Route path="layouts/:layoutId" element={<LayoutEditorPage />} />
+          <Route path="oauth/youtube/callback" element={<OAuthCallbackPage />} />
           <Route path="*" element={<section className="grid max-w-xl gap-3">
             <h1 className="text-3xl font-medium">Page not found</h1>
             <p className="text-muted-foreground">There is no page at this address. It may have moved, or the link is incomplete.</p>
