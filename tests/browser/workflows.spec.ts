@@ -456,7 +456,7 @@ test('owner connects a YouTube channel and publishes an approved clip', async ({
     await expect(page).toHaveURL(/\/settings\/publishing$/)
     await expect(channels).toContainText('Fixture Channel')
     await expect(channels).toContainText('0 of 100 uploads today.')
-    await expect(channels).toContainText('can’t be made public later')
+    await expect(channels).toContainText('Make it public afterwards in YouTube Studio')
 
     await page.goto('/clips/fixture-still')
     await page.getByRole('button', { name: 'Publish to YouTube' }).click()
