@@ -12,7 +12,7 @@ import { Select } from '../../shared/select'
 import { isTyping } from '../../shared/keyboard'
 import { useToast } from '../../shared/use-toast'
 import { runQuery } from '../runs'
-import { streamersQuery } from '../streamers'
+import { ProfileAvatar, streamersQuery } from '../streamers'
 import { DeleteButton } from '../storage'
 import { PublishPanel } from '../publishing'
 import { artifactUrl, clipCompleteState, clipEditsQuery, clipQuery, isPendingEdit, reviewClip, type ClipDetail, type EditRequest, type ReviewAction } from './api'
@@ -124,7 +124,8 @@ function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipRevie
   const scanId = run.data?.source_metadata.origin?.scan_id
   const profileId = run.data?.profile_id ?? run.data?.source_metadata.profile_id
   const profiles = useQuery({ ...streamersQuery, enabled: Boolean(profileId) })
-  const profileName = profiles.data?.find((profile) => profile.id === profileId)?.name
+  const profile = profiles.data?.find((item) => item.id === profileId)
+  const profileName = profile?.name
   const lastReview = clip.reviews.findLast((review) => review.revision_id === opened)
   const blocked = !current || clip.state !== clipCompleteState || loadedRevision !== opened || decision.isPending || unconfirmed
   const canDecide = (action: ReviewAction) => action === 'changes_requested'
@@ -167,7 +168,10 @@ function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipRevie
           <h2 className="text-2xl leading-tight font-semibold tracking-tight wrap-anywhere">{revision?.decision?.title || 'Rendered clip'}</h2>
           {(credit?.creator || source || profileId) && <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
             {profileId
-              ? <Link className="hover:text-ink hover:underline" to={`/streamers/${encodeURIComponent(profileId)}`}>{profileName ?? credit?.creator ?? 'Streamer'}</Link>
+              ? <Link className="inline-flex items-center gap-2 hover:text-ink hover:underline" to={`/streamers/${encodeURIComponent(profileId)}`}>
+                <ProfileAvatar compact name={profileName ?? credit?.creator ?? 'Streamer'} url={profile?.avatar_url} platform={profile?.provider} />
+                {profileName ?? credit?.creator ?? 'Streamer'}
+              </Link>
               : credit?.creator && <span>{credit.creator}</span>}
             {source && <a className="inline-flex items-center gap-1 hover:text-ink hover:underline" href={source} target="_blank" rel="noreferrer">
               Original source <ArrowUpRight className="size-3.5" aria-hidden="true" />
