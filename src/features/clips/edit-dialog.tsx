@@ -8,7 +8,8 @@ import { Select } from '../../shared/select'
 import { useCommandIdentity } from '../../shared/use-command-identity'
 import { useToast } from '../../shared/use-toast'
 import { runQuery } from '../runs'
-import { clipEditsQuery, reviewClip, submitEdit, type CaptionCue, type EditInputs, type EditPayload } from './api'
+import { WebcamBoxDrawer, type WebcamBox } from '../recordings'
+import { artifactUrl, clipEditsQuery, reviewClip, submitEdit, type CaptionCue, type EditInputs, type EditPayload } from './api'
 import { layoutNames } from './presentation'
 import { TrimEditor, type Range } from './trim-editor'
 import { Button } from '@/components/ui/button'
@@ -22,6 +23,12 @@ const millisecondsPerSecond = 1000
 const minimumCueMs = 10
 // The editorial duration policy caps a clip at a minute.
 const maximumClipMs = 60_000
+// Layouts that place the streamer's camera, so they need a webcam box.
+const facecamLayouts = ['react', 'stack']
+const webcamScopes: Record<string, string> = {
+  clip: 'This clip uses its own webcam box.',
+  recording: 'Uses the recording’s webcam box. Change it here if the streamer moved the camera for this clip.',
+}
 const unavailableReasons: Record<string, string> = {
   source_unavailable: 'The prepared source for this clip is no longer stored, so it cannot be re-rendered. You can still record feedback.',
 }
@@ -68,7 +75,14 @@ function EditForm({ runId, revisionId, inputs, canReview, done }: {
   const source = useQuery(runQuery(runId))
   const sourceId = source.data?.source_metadata.media_artifact_id
   const [range, setRange] = useState<Range>([decision.start_ms ?? 0, decision.end_ms ?? duration ?? 0])
+  const [webcamBox, setWebcamBox] = useState<WebcamBox | null>(inputs.webcam_box ?? null)
+  const [boxChanged, setBoxChanged] = useState(false)
+  const [drawingBox, setDrawingBox] = useState(false)
   const editable = inputs.can_edit && !stale
+  // A box drawn for this clip makes the facecam layouts available before the server has seen it.
+  const layouts = boxChanged
+    ? [...new Set([...(inputs.allowed_layouts ?? []), ...facecamLayouts])]
+    : inputs.allowed_layouts ?? []
 
   const submission = useMutation({
     mutationFn: async (payload: EditPayload) => {
@@ -105,6 +119,7 @@ function EditForm({ runId, revisionId, inputs, canReview, done }: {
     else if (cuesChanged) payload.captions = cues.filter(cue => cue.text.trim() && cue.end_ms - cue.start_ms >= minimumCueMs)
     const notes = String(fields.get('notes') ?? '').trim()
     if (notes) payload.notes = notes
+    if (boxChanged && webcamBox) payload.webcam_box = webcamBox
     if (Object.keys(payload).length === 1) return setValidation('Change something or add a note for the new version.')
     setValidation('')
     submission.mutate(payload)
@@ -122,9 +137,32 @@ function EditForm({ runId, revisionId, inputs, canReview, done }: {
         <TrimEditor sourceId={sourceId} duration={duration} range={range} setRange={setRange} />
         <ReadNotice query={source} what="the source preview" />
       </fieldset>}
-      {!!inputs.allowed_layouts?.length && <label className="grid gap-1 text-sm">Layout
-        <Select value={layout || inputs.allowed_layouts[0]} onChange={setLayout} className="mt-0"
-          options={inputs.allowed_layouts.map(value => ({ value, label: layoutNames[value] ?? value }))} />
+      <fieldset className="grid gap-2" aria-labelledby="edit-webcam">
+        <legend id="edit-webcam" className="text-sm font-medium">Webcam</legend>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">
+            {boxChanged ? 'New box for this clip only. The recording’s other clips keep theirs.'
+              : webcamScopes[inputs.webcam_box_scope ?? ''] ?? 'No webcam box yet. Draw one to use the facecam layouts.'}
+          </p>
+          <Button variant="outline" size="sm" type="button" disabled={!sourceId} onClick={() => setDrawingBox(true)}>
+            {webcamBox ? 'Adjust for this clip' : 'Draw for this clip'}
+          </Button>
+        </div>
+      </fieldset>
+      {sourceId && <Dialog open={drawingBox} onOpenChange={setDrawingBox}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto border-line-hover bg-popover sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle className="font-medium">Webcam box for this clip</DialogTitle>
+            <DialogDescription>Drag over the streamer’s camera as it appears in this clip. Only this clip uses it.</DialogDescription>
+          </DialogHeader>
+          <WebcamBoxDrawer source={artifactUrl(sourceId)} initial={webcamBox} pending={false} saveLabel="Use this box"
+            onCancel={() => setDrawingBox(false)}
+            onSave={(box) => { setWebcamBox(box); setBoxChanged(true); setDrawingBox(false) }} />
+        </DialogContent>
+      </Dialog>}
+      {layouts.length > 0 && <label className="grid gap-1 text-sm">Layout
+        <Select value={layout || layouts[0]} onChange={setLayout} className="mt-0"
+          options={layouts.map(value => ({ value, label: layoutNames[value] ?? value }))} />
       </label>}
       <label className="grid gap-1 text-sm">Title<Input name="title" maxLength={100} defaultValue={decision.title ?? ''} /></label>
       <label className="grid gap-1 text-sm">Post caption<Textarea name="caption" maxLength={1000} defaultValue={decision.caption ?? ''} /></label>

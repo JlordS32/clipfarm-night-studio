@@ -331,6 +331,7 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
       current_revision_id: revision, can_edit: true, source_duration_ms: 30000, allowed_layouts: ['blur', 'fill', 'react'],
       current_decision: { start_ms: 2000, end_ms: 12000, title: 'Fixture clip', caption: 'Fixture caption', layout: 'react' },
       captions: [{ start_ms: 2000, end_ms: 2600, text: 'Chat' }, { start_ms: 2600, end_ms: 3400, text: 'watch this' }],
+      webcam_box: { x: 0.6, y: 0.05, width: 0.3, height: 0.3 }, webcam_box_scope: 'recording',
       requests: editRequests.toReversed(),
     })
     case '/v1/events/stream': {

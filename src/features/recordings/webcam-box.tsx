@@ -81,7 +81,7 @@ export function WebcamBoxPanel({ scan, embedded = false }: { scan: ScanDetail; e
             <DialogTitle className="font-medium">Draw the webcam box</DialogTitle>
             <DialogDescription>Drag over the streamer's camera. Move the slider to a frame where it is easy to see. Every clip of this recording uses this box.</DialogDescription>
           </DialogHeader>
-          <BoxDrawer source={artifactUrl(preview)} initial={scan.webcam_box ?? null} pending={save.isPending}
+          <WebcamBoxDrawer source={artifactUrl(preview)} initial={scan.webcam_box ?? null} pending={save.isPending}
             onSave={(box) => save.mutate(box)} onCancel={() => setDrawing(false)} />
           <CommandError error={save.error} />
         </DialogContent>
@@ -90,9 +90,10 @@ export function WebcamBoxPanel({ scan, embedded = false }: { scan: ScanDetail; e
   )
 }
 
-function BoxDrawer({ source, initial, pending, onSave, onCancel }: {
+// Draw or adjust a webcam box over a video: a recording's newest clip source, or one clip's own source.
+export function WebcamBoxDrawer({ source, initial, pending, onSave, onCancel, saveLabel = 'Save webcam box' }: {
   source: string; initial: WebcamBox | null; pending: boolean;
-  onSave: (box: WebcamBox) => void; onCancel: () => void;
+  onSave: (box: WebcamBox) => void; onCancel: () => void; saveLabel?: string
 }) {
   const video = useRef<HTMLVideoElement>(null)
   const gesture = useRef<Gesture | null>(null)
@@ -203,7 +204,7 @@ function BoxDrawer({ source, initial, pending, onSave, onCancel }: {
         <p className="text-sm text-muted-foreground">Drag the box to move it or a corner to resize it.</p>
         <div className="flex gap-2">
           <Button variant="outline" type="button" disabled={pending} onClick={onCancel}>Cancel</Button>
-          <Button type="button" disabled={pending || !usable} onClick={() => { if (box) onSave(box) }}>{pending ? 'Saving…' : 'Save webcam box'}</Button>
+          <Button type="button" disabled={pending || !usable} onClick={() => { if (box) onSave(box) }}>{pending ? 'Saving…' : saveLabel}</Button>
         </div>
       </div>
     </div>

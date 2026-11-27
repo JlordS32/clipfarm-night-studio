@@ -145,6 +145,9 @@ const editInputs = z.object({
     title: z.string().optional(),
   }).nullish(),
   captions: z.array(captionCue).optional(),
+  // The box this clip uses: its own when the owner set one for it, else its recording's.
+  webcam_box: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).nullish(),
+  webcam_box_scope: z.enum(['clip', 'recording']).nullish(),
   requests: z.array(editRequest),
 })
 const pendingEditStates = new Set(['queued', 'running'])
@@ -161,6 +164,7 @@ export type EditPayload = {
   caption?: string
   captions?: CaptionCue[]
   notes?: string
+  webcam_box?: { x: number; y: number; width: number; height: number }
 }
 
 export const isPendingEdit = (request: EditRequest) => pendingEditStates.has(request.state)
