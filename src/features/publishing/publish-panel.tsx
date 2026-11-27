@@ -1,15 +1,17 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, Plus } from 'lucide-react'
 import { CommandError, FieldError, QueryError, ReadNotice } from '../../shared/feedback'
+import { PlatformMark } from '../../shared/platform-mark'
 import { dateLabel } from '../../shared/presentation'
 import { Select } from '../../shared/select'
 import { useToast } from '../../shared/use-toast'
 import {
   cancelPublication, confirmPublication, publicationsQuery, publishDraftQuery, publishingQuery, queuePublications, retryPublication,
-  type Publication, type PublishDraft, type Visibility,
+  activePublicationStates, type Channel, type Publication, type PublishDraft, type Visibility,
 } from './api'
+import { ChannelPicker } from './channel-picker'
 import { liveChannels, publicationStatus, shortUrl, tagList, visibilityOptions } from './presentation'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -34,14 +36,17 @@ export function PublishPanel({ runId, approved }: { runId: string; approved: boo
   return <div className="grid gap-3">
     <h3 className="font-medium">Publish</h3>
     <ReadNotice query={publications} what="uploads" />
-    {shown.length > 0 && <ol className="grid gap-2">
+    {shown.length > 0 && <ol className="publish-list">
       {shown.map((publication) => <PublicationRow key={publication.id} publication={publication} />)}
     </ol>}
     {approved && channels.data && !live.length && <p className="text-sm text-muted-foreground">
       <Link className="text-ink hover:underline" to="/settings/publishing">Connect a YouTube channel</Link> to publish this clip.
     </p>}
-    {approved && unusedChannel && <Button type="button" size="sm" variant={shown.length ? 'outline' : 'default'} className="justify-self-start"
-      onClick={() => setOpen(true)}>{shown.length ? 'Publish to another channel' : 'Publish to YouTube'}</Button>}
+    {approved && unusedChannel && (shown.length
+      ? <Button type="button" size="sm" variant="ghost" className="justify-self-start px-2 text-muted-foreground hover:text-ink"
+        onClick={() => setOpen(true)}><Plus aria-hidden="true" />Publish to another channel</Button>
+      : <Button type="button" size="sm" className="justify-self-start" onClick={() => setOpen(true)}>
+        <PlatformMark platform="youtube" size={16} />Publish to YouTube</Button>)}
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto border-line-hover bg-popover sm:max-w-lg">
         <DialogHeader>
@@ -60,11 +65,11 @@ function DraftLoader({ runId, done }: { runId: string; done: () => void }) {
   return <>
     {draft.isPending && <p role="status" className="text-sm text-muted-foreground">Preparing the upload…</p>}
     <QueryError query={draft} what="the upload details" />
-    {draft.data && channels.data && <PublishForm draft={draft.data} channelNames={new Map(liveChannels(channels.data).map((item) => [item.id, item.title]))} done={done} />}
+    {draft.data && channels.data && <PublishForm draft={draft.data} channels={liveChannels(channels.data)} done={done} />}
   </>
 }
 
-function PublishForm({ draft, channelNames, done }: { draft: PublishDraft; channelNames: Map<number, string>; done: () => void }) {
+function PublishForm({ draft, channels, done }: { draft: PublishDraft; channels: Channel[]; done: () => void }) {
   const firstChannel = draft.suggested_channel_id ?? draft.drafts.find((item) => !draft.channel_ids_used.includes(item.channel_id))?.channel_id ?? draft.drafts[0]?.channel_id
   const [channelId, setChannelId] = useState(firstChannel)
   const proposed = draft.drafts.find((item) => item.channel_id === channelId)?.metadata
@@ -78,7 +83,7 @@ function PublishForm({ draft, channelNames, done }: { draft: PublishDraft; chann
   const elsewhere = draft.channel_ids_used.some((id) => id !== channelId)
   const publish = useMutation({
     mutationFn: (request: Parameters<typeof queuePublications>) => queuePublications(...request),
-    onSuccess: () => { notify({ text: `Queued for ${channelNames.get(channelId ?? 0) ?? 'YouTube'}` }); done() },
+    onSuccess: () => { notify({ text: `Queued for ${channels.find((item) => item.id === channelId)?.title ?? 'YouTube'}` }); done() },
     meta: { silentErrors: true },
     onSettled: () => cache.invalidateQueries({ queryKey: ['publishing'] }),
   })
@@ -107,13 +112,12 @@ function PublishForm({ draft, channelNames, done }: { draft: PublishDraft; chann
 
   if (!proposed) return <p className="text-sm text-muted-foreground">Connect a YouTube channel first.</p>
   return <form className="grid gap-4" onSubmit={submit} aria-label="Publish to YouTube" key={channelId}>
-    <label className="grid gap-1 text-sm">Channel
-      <Select value={String(channelId)} className="mt-0" onChange={(value) => { setChannelId(Number(value)); setVisibility(undefined); setAlsoHere(false) }}
-        options={draft.drafts.map((item) => ({
-          value: String(item.channel_id),
-          label: `${channelNames.get(item.channel_id) ?? 'Channel'}${item.channel_id === draft.suggested_channel_id ? ' (this streamer’s channel)' : ''}`,
-        }))} />
-    </label>
+    <div className="grid gap-1 text-sm">
+      <span>Channel</span>
+      <ChannelPicker channels={channels.filter((channel) => draft.drafts.some((item) => item.channel_id === channel.id))}
+        value={channelId} suggested={draft.suggested_channel_id} used={draft.channel_ids_used}
+        onChange={(id) => { setChannelId(id); setVisibility(undefined); setAlsoHere(false) }} />
+    </div>
     {alreadyThere && <p className="text-sm text-muted-foreground">This clip is already on this channel or on its way there.</p>}
     <label className="grid gap-1 text-sm">Title<Input name="title" maxLength={titleMaximum} required defaultValue={proposed.title} /></label>
     <label className="grid gap-1 text-sm">Description<Textarea name="description" maxLength={descriptionMaximum} defaultValue={proposed.description} rows={4} /></label>
@@ -135,6 +139,16 @@ function PublishForm({ draft, channelNames, done }: { draft: PublishDraft; chann
   </form>
 }
 
+// How far an upload has got: a filling bar while bytes go out, a moving one while it waits or YouTube processes.
+function UploadProgress({ publication }: { publication: Publication }) {
+  const size = publication.size_bytes
+  const share = publication.state === 'uploading' && size ? Math.floor(publication.bytes_sent / size * 100) : undefined
+  return <div className="publish-progress" role="progressbar" aria-label="Upload progress" aria-valuemin={0} aria-valuemax={100}
+    aria-valuenow={share} data-indeterminate={share === undefined || undefined}>
+    <span style={share === undefined ? undefined : { width: `${share}%` }} />
+  </div>
+}
+
 function PublicationRow({ publication }: { publication: Publication }) {
   const [videoUrl, setVideoUrl] = useState('')
   const cache = useQueryClient()
@@ -145,31 +159,36 @@ function PublicationRow({ publication }: { publication: Publication }) {
     meta: { silentErrors: true },
     onSettled: () => cache.invalidateQueries({ queryKey: ['publishing'] }),
   })
-  const tone = publication.state === 'published' ? 'live' : publication.state === 'failed' || publication.state === 'unconfirmed' ? 'alert' : 'wait'
-  return <li className="grid gap-2 rounded-md border border-line px-3 py-2 text-sm">
-    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <span className="flex items-center gap-2 font-medium"><i className="status-dot" data-tone={tone} aria-hidden="true" />{publication.channel_title ?? 'YouTube'}</span>
-      <span className="text-xs text-muted-foreground">{dateLabel(publication.published_at ?? publication.created_at)}</span>
-    </div>
-    <p role="status" className="text-muted-foreground">{publicationStatus(publication)}</p>
-    {publication.state === 'published' && publication.video_id && <a className="inline-flex items-center gap-1 justify-self-start hover:underline"
-      href={shortUrl(publication.video_id)} target="_blank" rel="noreferrer">Open on YouTube <ArrowUpRight className="size-3.5" aria-hidden="true" /></a>}
-    {publication.state === 'unconfirmed' && <div className="grid gap-2">
-      <Input aria-label="Link to the Short, if it is on your channel" placeholder="Link to the Short, if it’s there" value={videoUrl}
-        onChange={(event) => setVideoUrl(event.target.value)} className="h-8" />
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" type="button" disabled={action.isPending}
-          onClick={() => action.mutate(() => confirmPublication(publication.id, true, videoUrl.trim()))}>It’s on my channel</Button>
-        <Button size="sm" variant="outline" type="button" disabled={action.isPending}
-          onClick={() => action.mutate(() => confirmPublication(publication.id, false))}>It isn’t, upload again</Button>
+  const problem = publication.state === 'failed' || publication.state === 'unconfirmed'
+  return <li className="publish-row">
+    <PlatformMark platform="youtube" size={18} />
+    <div className="grid min-w-0 gap-1.5">
+      <div className="flex items-center justify-between gap-3">
+        <span className="truncate text-sm font-medium">{publication.channel_title ?? 'YouTube'}</span>
+        {publication.state === 'published' && publication.video_id && <a className="publish-open" href={shortUrl(publication.video_id)}
+          target="_blank" rel="noreferrer" aria-label="Open on YouTube" title="Open on YouTube"><ArrowUpRight aria-hidden="true" /></a>}
       </div>
-    </div>}
-    {(publication.state === 'failed' || publication.state === 'queued') && <div className="flex flex-wrap gap-2">
-      {publication.state === 'failed' && <Button size="sm" variant="outline" type="button" disabled={action.isPending}
-        onClick={() => action.mutate(() => retryPublication(publication.id))}>Try again</Button>}
-      <Button size="sm" variant="ghost" type="button" disabled={action.isPending}
-        onClick={() => action.mutate(() => cancelPublication(publication.id))}>Cancel upload</Button>
-    </div>}
-    <CommandError error={action.error} />
+      <p role="status" className={problem ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
+        {publicationStatus(publication)}<span className="text-muted-foreground"> · {dateLabel(publication.published_at ?? publication.created_at)}</span>
+      </p>
+      {activePublicationStates.has(publication.state) && <UploadProgress publication={publication} />}
+      {publication.state === 'unconfirmed' && <div className="grid gap-2 pt-1">
+        <Input aria-label="Link to the Short, if it is on your channel" placeholder="Link to the Short, if it’s there" value={videoUrl}
+          onChange={(event) => setVideoUrl(event.target.value)} className="h-8" />
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" type="button" disabled={action.isPending}
+            onClick={() => action.mutate(() => confirmPublication(publication.id, true, videoUrl.trim()))}>It’s on my channel</Button>
+          <Button size="sm" variant="outline" type="button" disabled={action.isPending}
+            onClick={() => action.mutate(() => confirmPublication(publication.id, false))}>It isn’t, upload again</Button>
+        </div>
+      </div>}
+      {(publication.state === 'failed' || publication.state === 'queued') && <div className="flex flex-wrap gap-1">
+        {publication.state === 'failed' && <Button size="sm" variant="ghost" type="button" className="h-7 px-2" disabled={action.isPending}
+          onClick={() => action.mutate(() => retryPublication(publication.id))}>Try again</Button>}
+        <Button size="sm" variant="ghost" type="button" className="h-7 px-2 text-muted-foreground" disabled={action.isPending}
+          onClick={() => action.mutate(() => cancelPublication(publication.id))}>Cancel upload</Button>
+      </div>}
+      <CommandError error={action.error} />
+    </div>
   </li>
 }

@@ -18,13 +18,13 @@ export function liveChannels(overview: PublishingOverview | undefined) {
 // One line for where an upload is, in the words of the clip page.
 export function publicationStatus(publication: Publication) {
   switch (publication.state) {
-    case 'queued': return 'Queued'
+    case 'queued': return 'Waiting to upload'
     case 'uploading': {
       const size = publication.size_bytes
       return size ? `Uploading ${Math.floor(publication.bytes_sent / size * percent)}%` : 'Uploading'
     }
     case 'processing': return 'Processing on YouTube'
-    case 'published': return publication.private_locked ? 'Published, kept private by YouTube' : `Published${publication.applied_privacy ? ` as ${publication.applied_privacy}` : ''}`
+    case 'published': return publication.private_locked ? 'Published, kept private by YouTube' : `Published${publication.applied_privacy ? `, ${publication.applied_privacy}` : ''}`
     case 'failed': return publication.error_message ?? 'Upload failed'
     case 'cancelled': return 'Cancelled'
     case 'unconfirmed': return 'Check your channel: ClipFarm couldn’t tell whether this upload finished'

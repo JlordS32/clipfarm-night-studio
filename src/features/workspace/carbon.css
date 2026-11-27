@@ -425,6 +425,18 @@
 }
 .layout-text-section {display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--color-line)}
 .layout-text-section h3 {font-size:12px;font-weight:500;color:var(--color-muted-foreground)}
+/* Publishing on the clip page: one row per channel, the platform's mark as its only colour. */
+.publish-list {display:grid;gap:14px}
+.publish-row {display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;align-items:start}
+.publish-row > svg {margin-top:1px}
+.publish-open {display:grid;place-items:center;width:24px;height:24px;border-radius:6px;color:var(--color-muted-foreground)}
+.publish-open:hover {background:var(--color-panel);color:var(--color-ink)}
+.publish-open svg {width:15px;height:15px}
+.publish-progress {position:relative;height:3px;overflow:hidden;border-radius:999px;background:color-mix(in srgb,var(--color-ink) 10%,transparent)}
+.publish-progress span {position:absolute;inset-block:0;left:0;border-radius:inherit;background:var(--color-ink);transition:width .4s ease}
+.publish-progress[data-indeterminate] span {width:35%;animation:publish-indeterminate 1.4s ease-in-out infinite}
+@keyframes publish-indeterminate {from {transform:translateX(-100%)} to {transform:translateX(300%)}}
+@media (prefers-reduced-motion:reduce) {.publish-progress[data-indeterminate] span {animation:none;width:100%;opacity:.35}}
 .layout-text-row {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px}
 .layout-inline-number {display:flex;align-items:center;gap:8px;font-size:13px;color:var(--color-muted-foreground)}
 .layout-inline-number input {width:64px;height:32px;padding:0 8px;border:1px solid var(--color-line);border-radius:8px;background:var(--color-ground);color:var(--color-ink);font-variant-numeric:tabular-nums;text-align:right}
