@@ -50,18 +50,26 @@ export function AccountBanner() {
   const chosenReady = Boolean(data && accountStates(data).find(account => account.provider === chosen)?.state === 'ready')
   return <>
     {query.isError && <div className="px-4 py-2 sm:px-8"><ReadNotice query={query} what="AI editor status" /></div>}
-    {data?.editorial_enabled && accountStates(data).filter(account => resumableStates.has(account.state)).map(account =>
-    <ProviderAccountBanner key={account.provider ?? 'default'} data={account}
-      moveTo={chosenReady && chosen && chosen !== account.provider ? chosen : undefined} />,
-    )}
+    {data?.editorial_enabled && accountStates(data)
+      // An editor the owner is not using matters only while clip jobs still wait on it.
+      .filter(account => resumableStates.has(account.state) && (!chosen || account.provider === chosen || (account.waiting_runs ?? 1) > 0))
+      .map(account => <ProviderAccountBanner key={account.provider ?? 'default'} data={account}
+        inUse={!chosen || account.provider === chosen} chosenName={providerName(chosen)}
+        moveTo={chosenReady && chosen && chosen !== account.provider ? chosen : undefined} />)}
   </>
 }
 
-function ProviderAccountBanner({ data, moveTo }: { data: ProviderAccountState; moveTo?: string }) {
+function ProviderAccountBanner({ data, moveTo, inUse, chosenName }: {
+  data: ProviderAccountState; moveTo?: string; inUse: boolean; chosenName: string
+}) {
   const cache = useQueryClient()
   const notify = useToast()
   const name = providerName(data.provider)
   const unresolved = data.unresolved_invocations ?? 0
+  const waiting = data.waiting_runs
+  // Waiting jobs lead the banner only for an editor the owner is not using, and only when the backend counts them.
+  const aboutWaitingJobs = !inUse && waiting !== undefined
+  const jobs = `${waiting} clip job${waiting === 1 ? '' : 's'} ${waiting === 1 ? 'is' : 'are'} waiting for ${name}.`
   const running = data.active_invocations - unresolved
   const refresh = () => Promise.all(['account', 'runs', 'activity'].map(key => cache.invalidateQueries({ queryKey: [key] })))
   const resume = useMutation({
@@ -88,13 +96,14 @@ function ProviderAccountBanner({ data, moveTo }: { data: ProviderAccountState; m
   })
   return (
     <WorkspaceNotice label={data.provider ? `${name} editorial account` : 'Editorial account'}
-      title={`${name} ${accountProblems[data.state]}.`} action={<div className="flex flex-wrap gap-2">
+      title={aboutWaitingJobs ? jobs : `${name} ${accountProblems[data.state]}.`} action={<div className="flex flex-wrap gap-2">
         {moveTo && data.provider && <Button size="sm" variant="outline" type="button" disabled={move.isPending}
           onClick={() => move.mutate()}>{move.isPending ? 'Moving…' : `Use ${providerName(moveTo)} instead`}</Button>}
         <Button size="sm" variant="outline" type="button" disabled={resume.isPending || running > 0} onClick={() => resume.mutate()}>
           {resume.isPending ? 'Resuming…' : unresolved ? 'Retry and resume' : 'Resume'}
         </Button>
       </div>}>
+      {aboutWaitingJobs && <>{name} {accountProblems[data.state]}, and you’re using {chosenName} now. </>}
       {pauseReason(data.reason) && <>{pauseReason(data.reason)} </>}
       {unresolved > 0 ? 'Retry to send it again and carry on.' : accountFixes[data.state]}
       {data.reset_at && <> Expected to reset {dateLabel(data.reset_at)}.</>}

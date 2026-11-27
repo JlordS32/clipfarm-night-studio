@@ -13,8 +13,7 @@ import { operationalFields, saveSettings, settingsQuery, type OperationalSetting
 import { EditorialProviders } from './editorial-providers'
 import { CredentialsPanel } from './credentials'
 import { editorialKeyGroups, providerKeyGroups } from './credentials-api'
-import { apiModelPrefix } from '../../shared/model-identifier'
-import { useEditorialModelOptions } from './models'
+import { modelSource, useEditorialModelOptions, type EditorialSource } from './models'
 import { Select } from '../../shared/select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -85,19 +84,13 @@ function SettingsNavigation() {
 }
 
 type FieldName = keyof OperationalSettings
-// The editor runs on one source at a time: a Codex or Claude Code subscription, or the owner's LLM API keys.
-type EditorialAccess = 'codex' | 'claude' | 'api'
+type EditorialAccess = EditorialSource
 const editorialAccessOptions: { value: EditorialAccess; label: string; hint: string }[] = [
   { value: 'codex', label: 'Codex', hint: 'Codex, signed in with your ChatGPT subscription.' },
   { value: 'claude', label: 'Claude Code', hint: 'Claude Code, signed in with your Claude subscription.' },
   { value: 'api', label: 'API keys', hint: 'Your own LLM API keys, billed per token to each key.' },
 ]
 
-// Which source a model belongs to, from its identifier alone.
-function modelSource(model: string): EditorialAccess {
-  if (model.startsWith(apiModelPrefix)) return 'api'
-  return model.startsWith('claude-') ? 'claude' : 'codex'
-}
 // The choice is kept per browser, so it survives a reload before any model exists on the chosen side.
 const editorialAccessKey = 'night-studio:editorial-access'
 

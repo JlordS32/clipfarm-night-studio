@@ -91,7 +91,7 @@ export function ScanForm() {
         <Button disabled={creation.isPending || !submissionModel}>{creation.isPending ? 'Submitting…' : 'Find moments'} <span aria-hidden="true">→</span></Button>
       </div>
       <div className="composer-options"><label title={editorOff ? 'Turn the AI editor on in Settings to choose a model' : undefined}>Editorial model<Select compact value={editorOff ? '' : selectedModel} onChange={setSelection}
-        disabled={editorOff || !settings || !models.options.length} options={models.options} placeholder={editorOff ? 'AI editor off' : modelPlaceholder} /></label>
+        disabled={editorOff || !settings || !models.editorOptions.length} options={models.editorOptions} placeholder={editorOff ? 'AI editor off' : modelPlaceholder} /></label>
       <label>Name (optional)<input name="name" maxLength={maximumNameLength} placeholder="Add name" /></label></div>
       <div className="grid gap-2 px-4 pb-3 empty:hidden">
         <ReadNotice query={settingsRead} what="scan defaults" />

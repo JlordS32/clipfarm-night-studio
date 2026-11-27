@@ -39,6 +39,8 @@ const accountState = z.object({
   state: z.string(), reason: maybeText, reset_at: maybeText, active_invocations: z.number(),
   // Requests whose outcome is unknown; counted inside active_invocations. Older backends omit it.
   unresolved_invocations: z.number().optional(),
+  // Clip jobs still bound to this editor. Older backends omit it.
+  waiting_runs: z.number().optional(),
 })
 const providerAccount = accountState.extend({ provider: id })
 const account = accountState.extend({

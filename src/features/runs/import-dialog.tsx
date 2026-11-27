@@ -83,7 +83,7 @@ function ImportForm({ done }: { done: () => void }) {
         <label className="grid gap-1 text-sm">End (seconds)<Input name="end" type="number" min="0" step="0.001" placeholder="Automatic" /></label>
       </div>
       <label className="grid gap-1 text-sm" title={editorOff ? 'Turn the AI editor on in Settings to choose a model' : undefined}>Editorial model<Select value={editorOff ? '' : selectedModel} onChange={setSelection}
-        disabled={editorOff || !models.options.length} options={models.options} placeholder={editorOff ? 'AI editor off' : models.placeholder} className="mt-0" /></label>
+        disabled={editorOff || !models.editorOptions.length} options={models.editorOptions} placeholder={editorOff ? 'AI editor off' : models.placeholder} className="mt-0" /></label>
       <p className="text-sm text-muted-foreground">A blank end uses up to 120 seconds from the start.</p>
       <FieldError message={validation} />
       <ReadNotice query={settingsRead} what="clip defaults" />

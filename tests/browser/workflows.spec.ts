@@ -575,7 +575,7 @@ test('all editorial pickers hide models from signed-out accounts', async ({ brow
 
     claudeSignedIn = false
     await page.goto('/')
-    await expect(scanModel).toHaveText('Sign in to choose')
+    await expect(scanModel).toHaveText('Sign in to Claude Code in Settings')
     await expect(scanModel).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Find moments' })).toBeDisabled()
   } finally {
@@ -946,11 +946,12 @@ test('a paused editor offers to move waiting jobs to the chosen one and to retry
   const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 1440, height: 1000 } })
   try {
     const page = await context.newPage()
+    let codexWaiting = 3
     await page.route('**/v1/agent/status', route => route.fulfill({ json: {
       state: 'ready', reason: null, reset_at: null, active_invocations: 0, editorial_enabled: true, default_provider: 'claude',
       providers: [
-        { provider: 'codex', state: 'blocked', reason: 'ambiguous_invocation', reset_at: null, active_invocations: 1, unresolved_invocations: 1 },
-        { provider: 'claude', state: 'ready', reason: null, reset_at: null, active_invocations: 0, unresolved_invocations: 0 },
+        { provider: 'codex', state: 'blocked', reason: 'ambiguous_invocation', reset_at: null, active_invocations: 1, unresolved_invocations: 1, waiting_runs: codexWaiting },
+        { provider: 'claude', state: 'ready', reason: null, reset_at: null, active_invocations: 0, unresolved_invocations: 0, waiting_runs: 0 },
       ],
     } }))
     const moves: string[] = []
@@ -966,7 +967,9 @@ test('a paused editor offers to move waiting jobs to the chosen one and to retry
 
     await page.goto('/jobs')
     const codex = page.getByRole('alert', { name: 'Codex editorial account' })
-    await expect(codex).toContainText('Codex paused your clip jobs.')
+    // Claude Code is the chosen editor, so the banner is about the jobs still waiting on Codex.
+    await expect(codex).toContainText('3 clip jobs are waiting for Codex.')
+    await expect(codex).toContainText('Codex paused your clip jobs, and you’re using Claude Code now.')
     await expect(codex).toContainText('ended without a clear result')
     // An unclear request is not a running one, so the owner is never told to wait for it.
     await expect(codex).not.toContainText('once the current request finishes')
@@ -976,6 +979,11 @@ test('a paused editor offers to move waiting jobs to the chosen one and to retry
     await codex.getByRole('button', { name: 'Retry and resume' }).click()
     await expect(page.getByText('Clip jobs resumed')).toBeVisible()
     expect(resumes).toEqual(['?provider=codex&retry_unresolved=true'])
+    // With nothing left waiting on it, an editor the owner is not using stays out of sight.
+    codexWaiting = 0
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Clip jobs' })).toBeVisible()
+    await expect(codex).toHaveCount(0)
   } finally {
     await context.close()
   }

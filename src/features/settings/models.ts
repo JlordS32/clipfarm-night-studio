@@ -11,6 +11,15 @@ const codexModels = [
   { value: 'gpt-5.2', label: 'GPT-5.2', hint: 'Earlier model for cuts and captions' },
 ] as const
 export const defaultEditorialModel = codexModels[0].value
+// The editor runs on one source at a time: a Codex or Claude Code subscription, or the owner's LLM API keys.
+export type EditorialSource = 'codex' | 'claude' | 'api'
+const sourceNames: Record<EditorialSource, string> = { codex: 'Codex', claude: 'Claude Code', api: 'an API key' }
+
+// Which source a model belongs to, from its identifier alone.
+export function modelSource(model: string): EditorialSource {
+  if (model.startsWith(apiModelPrefix)) return 'api'
+  return model.startsWith('claude-') ? 'claude' : 'codex'
+}
 const claudeHints: Readonly<Record<string, string>> = {
   'claude-sonnet-5-5': 'Balanced for everyday edits',
   'claude-opus-5-5': 'For nuanced editorial calls',
@@ -42,14 +51,17 @@ export function useEditorialModelOptions(
     && !codexModels.some(option => option.value === configured)) {
     options.unshift({ value: configured, label: configured, hint: 'Saved editorial model' })
   }
-  const available = (model: string | null) => options.some(option => option.value === model)
+  // Pickers outside Settings offer only the editor chosen there, so a scan never drifts to another editor's model.
+  const source = modelSource(configured)
+  const editorOptions = options.filter(option => modelSource(option.value) === source)
+  const available = (model: string | null) => editorOptions.some(option => option.value === model)
   const placeholder = query.isPending ? 'Checking accounts…'
-    : query.isError || providers.some(provider => provider.signed_in !== false && !usable(provider)) && !options.length
-      ? 'Check account status'
-      : options.length ? 'Choose a model' : 'Sign in to choose'
+    : query.isError ? 'Check account status'
+      : editorOptions.length ? 'Choose a model'
+        : source === 'api' ? 'Add an API key in Settings' : `Sign in to ${sourceNames[source]} in Settings`
 
   return {
-    options, available, placeholder, status: query,
-    preferredModel: available(configured) ? configured : options[0]?.value ?? '',
+    options, editorOptions, available, placeholder, status: query,
+    preferredModel: available(configured) ? configured : editorOptions[0]?.value ?? '',
   }
 }
