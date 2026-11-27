@@ -26,6 +26,7 @@ const reasons: Record<string, string> = {
   'Cancel the recording scan before removal': 'Stop the scan first, then delete the recording.',
   'Matching clips changed. Review the updated selection before clearing': 'The clips in this range changed. Check them again, then clear.',
   'Choose two different streamers to merge': 'Choose two different streamers to merge.',
+  'Choose a different editor to move waiting clip jobs to': 'Choose a different editor in Settings first.',
   'Configured watch capacity is exhausted': 'You’re already watching as many channels as ClipFarm can record at once.',
   'Artifact storage byte budget exhausted': 'Storage is full. Delete clips or recordings to make space.',
   'Source exceeds upload byte limit': 'This file is too large to upload.',

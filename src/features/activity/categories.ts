@@ -19,7 +19,7 @@ const kindCategories: Record<string, Category> = {
   reviewed: 'review', clip_edit_queued: 'review',
   failed: 'problem', expired: 'problem', cancelled: 'problem',
   clip_deleted: 'deletion', clips_cleared: 'deletion', run_deleted: 'deletion', recording_deleted: 'deletion', storage_cleaned: 'deletion',
-  settings_updated: 'workspace', account_state: 'workspace', account_resumed: 'workspace',
+  settings_updated: 'workspace', account_state: 'workspace', account_resumed: 'workspace', runs_moved: 'production',
   streamer_updated: 'workspace', streamer_merged: 'workspace',
 }
 const failedScanStates = new Set(['failed', 'cancelled'])

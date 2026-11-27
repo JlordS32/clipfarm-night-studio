@@ -79,6 +79,11 @@ export function describe(event: ActivityEvent): Entry {
       return { text: `${name} ${accountStates[text(data.state)] ?? 'changed state'}`, to: '/settings' }
     }
     case 'account_resumed': return { text: 'Clip jobs resumed' }
+    case 'runs_moved': {
+      const count = typeof data.count === 'number' ? data.count : 0
+      const to = providerNames[text(data.to_provider)] ?? 'another editor'
+      return { text: `Moved ${count} clip job${count === 1 ? '' : 's'} to ${to}`, to: '/jobs' }
+    }
     case 'streamer_updated': {
       const profile = text(data.profile_id)
       return { text: 'Streamer profile updated', to: profile ? `/streamers/${encodeURIComponent(profile)}` : '/streamers' }

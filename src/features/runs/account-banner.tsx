@@ -3,7 +3,9 @@ import { ApiError, apiErrorMessage } from '../../shared/api'
 import { ReadNotice, WorkspaceNotice } from '../../shared/feedback'
 import { dateLabel, sentence } from '../../shared/presentation'
 import { useToast } from '../../shared/use-toast'
-import { accountQuery, accountStates, resumableStates, resumeAccount, type ProviderAccountState } from './api'
+import {
+  accountQuery, accountStates, moveWaitingRuns, resumableStates, resumeAccount, type ProviderAccountState,
+} from './api'
 import { Button } from '@/components/ui/button'
 
 const accountProblems: Record<string, string> = {
@@ -18,12 +20,13 @@ const accountFixes: Record<string, string> = {
 }
 // Why an account paused, for the reasons the queue records as codes. Provider messages are already sentences.
 const pauseReasons: Record<string, string> = {
-  ambiguous_invocation: 'A request was interrupted before it finished, so nothing was sent twice.',
+  ambiguous_invocation: 'A request ended without a clear result, so ClipFarm stopped rather than risk sending it twice.',
   cancelled_invocation: 'A request was cancelled before it finished.',
 }
 const accountNames: Record<string, string> = {
   codex: 'Codex', claude: 'Claude Code', anthropic: 'Anthropic', openai: 'OpenAI', openrouter: 'OpenRouter', compatible: 'Your API server',
 }
+const providerName = (provider?: string) => provider ? accountNames[provider] ?? provider : 'The AI editor'
 
 const loggedReasons = new Set<string>()
 
@@ -42,46 +45,60 @@ function pauseReason(reason: string | null | undefined) {
 export function AccountBanner() {
   const query = useQuery(accountQuery)
   const { data } = query
+  // The editor chosen in Settings, when it can take work that is stuck on another one.
+  const chosen = data?.default_provider
+  const chosenReady = Boolean(data && accountStates(data).find(account => account.provider === chosen)?.state === 'ready')
   return <>
     {query.isError && <div className="px-4 py-2 sm:px-8"><ReadNotice query={query} what="AI editor status" /></div>}
     {data?.editorial_enabled && accountStates(data).filter(account => resumableStates.has(account.state)).map(account =>
-    <ProviderAccountBanner key={account.provider ?? 'default'} data={account} />,
+    <ProviderAccountBanner key={account.provider ?? 'default'} data={account}
+      moveTo={chosenReady && chosen && chosen !== account.provider ? chosen : undefined} />,
     )}
   </>
 }
 
-function ProviderAccountBanner({ data }: { data: ProviderAccountState }) {
+function ProviderAccountBanner({ data, moveTo }: { data: ProviderAccountState; moveTo?: string }) {
   const cache = useQueryClient()
   const notify = useToast()
-  const name = data.provider ? accountNames[data.provider] ?? data.provider : 'The AI editor'
+  const name = providerName(data.provider)
+  const unresolved = data.unresolved_invocations ?? 0
+  const running = data.active_invocations - unresolved
+  const refresh = () => Promise.all(['account', 'runs', 'activity'].map(key => cache.invalidateQueries({ queryKey: [key] })))
   const resume = useMutation({
     mutationFn: async () => {
       const latest = await cache.fetchQuery({ ...accountQuery, staleTime: 0 })
       const account = accountStates(latest).find(item => item.provider === data.provider)
-      if (!latest.editorial_enabled || !account || !resumableStates.has(account.state) || account.active_invocations) throw new ApiError(409)
-      await resumeAccount(account.provider)
+      const stillRunning = account ? account.active_invocations - (account.unresolved_invocations ?? 0) : 0
+      if (!latest.editorial_enabled || !account || !resumableStates.has(account.state) || stillRunning) throw new ApiError(409)
+      await resumeAccount(account.provider, (account.unresolved_invocations ?? 0) > 0)
     },
     onSuccess: () => notify({ text: 'Clip jobs resumed', tone: 'info' }),
     meta: { silentErrors: true },
     onError: (error) => notify({ text: `Couldn’t resume. ${apiErrorMessage(error)}`, tone: 'error' }),
-    onSettled: () => Promise.all([
-      cache.invalidateQueries({ queryKey: ['account'] }),
-      cache.invalidateQueries({ queryKey: ['runs'] }),
-      cache.invalidateQueries({ queryKey: ['activity'] }),
-    ]),
+    onSettled: refresh,
   })
-  const busy = data.active_invocations > 0
+  const move = useMutation({
+    mutationFn: () => moveWaitingRuns(data.provider ?? ''),
+    onSuccess: ({ moved }) => notify(moved
+      ? { text: `Moved ${moved} clip job${moved === 1 ? '' : 's'} to ${providerName(moveTo)}`, tone: 'info' }
+      : { text: `No clip jobs could move. Jobs ${name} already started stay with it.`, tone: 'info' }),
+    meta: { silentErrors: true },
+    onError: (error) => notify({ text: `Couldn’t move clip jobs. ${apiErrorMessage(error)}`, tone: 'error' }),
+    onSettled: refresh,
+  })
   return (
     <WorkspaceNotice label={data.provider ? `${name} editorial account` : 'Editorial account'}
-      title={`${name} ${accountProblems[data.state]}.`} action={
-        <Button size="sm" variant="outline" type="button" disabled={resume.isPending || busy} onClick={() => resume.mutate()}>
-          {resume.isPending ? 'Resuming…' : 'Resume'}
+      title={`${name} ${accountProblems[data.state]}.`} action={<div className="flex flex-wrap gap-2">
+        {moveTo && data.provider && <Button size="sm" variant="outline" type="button" disabled={move.isPending}
+          onClick={() => move.mutate()}>{move.isPending ? 'Moving…' : `Use ${providerName(moveTo)} instead`}</Button>}
+        <Button size="sm" variant="outline" type="button" disabled={resume.isPending || running > 0} onClick={() => resume.mutate()}>
+          {resume.isPending ? 'Resuming…' : unresolved ? 'Retry and resume' : 'Resume'}
         </Button>
-      }>
+      </div>}>
       {pauseReason(data.reason) && <>{pauseReason(data.reason)} </>}
-      {accountFixes[data.state]}
+      {unresolved > 0 ? 'Retry to send it again and carry on.' : accountFixes[data.state]}
       {data.reset_at && <> Expected to reset {dateLabel(data.reset_at)}.</>}
-      {busy && <> You can resume once the current request finishes.</>}
+      {running > 0 && <> You can resume once the current request finishes.</>}
     </WorkspaceNotice>
   )
 }

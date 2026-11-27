@@ -924,6 +924,45 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   await context.close()
 })
 
+test('a paused editor offers to move waiting jobs to the chosen one and to retry an unclear request', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 1440, height: 1000 } })
+  try {
+    const page = await context.newPage()
+    await page.route('**/v1/agent/status', route => route.fulfill({ json: {
+      state: 'ready', reason: null, reset_at: null, active_invocations: 0, editorial_enabled: true, default_provider: 'claude',
+      providers: [
+        { provider: 'codex', state: 'blocked', reason: 'ambiguous_invocation', reset_at: null, active_invocations: 1, unresolved_invocations: 1 },
+        { provider: 'claude', state: 'ready', reason: null, reset_at: null, active_invocations: 0, unresolved_invocations: 0 },
+      ],
+    } }))
+    const moves: string[] = []
+    await page.route('**/v1/operations/move-waiting-runs*', route => {
+      moves.push(new URL(route.request().url()).searchParams.get('provider') ?? '')
+      return route.fulfill({ json: { moved: 3, provider: 'claude' } })
+    })
+    const resumes: string[] = []
+    await page.route('**/v1/operations/resume-account*', route => {
+      resumes.push(new URL(route.request().url()).search)
+      return route.fulfill({ json: { provider: 'codex', state: 'ready' } })
+    })
+
+    await page.goto('/jobs')
+    const codex = page.getByRole('alert', { name: 'Codex editorial account' })
+    await expect(codex).toContainText('Codex paused your clip jobs.')
+    await expect(codex).toContainText('ended without a clear result')
+    // An unclear request is not a running one, so the owner is never told to wait for it.
+    await expect(codex).not.toContainText('once the current request finishes')
+    await codex.getByRole('button', { name: 'Use Claude Code instead' }).click()
+    await expect(page.getByText('Moved 3 clip jobs to Claude Code')).toBeVisible()
+    expect(moves).toEqual(['codex'])
+    await codex.getByRole('button', { name: 'Retry and resume' }).click()
+    await expect(page.getByText('Clip jobs resumed')).toBeVisible()
+    expect(resumes).toEqual(['?provider=codex&retry_unresolved=true'])
+  } finally {
+    await context.close()
+  }
+})
+
 test('owner selects several gallery clips and deletes them together', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 1440, height: 1000 } })
   try {

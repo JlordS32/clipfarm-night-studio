@@ -27,7 +27,7 @@ const reads = [
 const commands = [
   clipClearPath,
   route(`${editorialProvidersPath}/(?:codex|claude)/(?:check|profile)`),
-  route('/v1/(?:imports|scans|watches|settings|layouts|layouts/preview|operations/resume-account)'),
+  route('/v1/(?:imports|scans|watches|settings|layouts|layouts/preview|operations/resume-account|operations/move-waiting-runs)'),
   route(`/v1/layouts/${identifier}`),
   route('/v1/streamers/merge'),
   route(`/v1/secrets/${identifier}`),

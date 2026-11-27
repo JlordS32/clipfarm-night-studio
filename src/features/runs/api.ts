@@ -37,6 +37,8 @@ const runDetail = run.extend({
 })
 const accountState = z.object({
   state: z.string(), reason: maybeText, reset_at: maybeText, active_invocations: z.number(),
+  // Requests whose outcome is unknown; counted inside active_invocations. Older backends omit it.
+  unresolved_invocations: z.number().optional(),
 })
 const providerAccount = accountState.extend({ provider: id })
 const account = accountState.extend({
@@ -108,8 +110,19 @@ export function changeRun(runId: string, action: 'retry' | 'cancel') {
   return postJson(`${jobUrl(runId)}/${action}`, z.object({ id }))
 }
 
-export function resumeAccount(provider?: string) {
-  return postJson(provider ? `${resumePath}?provider=${encodeURIComponent(provider)}` : resumePath, z.unknown())
+// With `retryUnresolved` the owner accepts that a request with an unknown outcome may run again.
+export function resumeAccount(provider?: string, retryUnresolved = false) {
+  const params = new URLSearchParams()
+  if (provider) params.set('provider', provider)
+  if (retryUnresolved) params.set('retry_unresolved', 'true')
+  const query = params.toString()
+  return postJson(query ? `${resumePath}?${query}` : resumePath, z.unknown())
+}
+
+// Waiting clip jobs on `provider` move to the editor chosen in Settings.
+export function moveWaitingRuns(provider: string) {
+  return postJson(`/v1/operations/move-waiting-runs?provider=${encodeURIComponent(provider)}`,
+    z.object({ moved: z.number(), provider: z.string() }))
 }
 
 const importsPath = '/v1/imports'
