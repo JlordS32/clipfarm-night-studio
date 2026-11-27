@@ -207,7 +207,7 @@ export function SettingsPage() {
 }
 
 const fieldNames: Record<FieldName, string> = {
-  editorial_enabled: 'AI editor', default_model: 'Default model', default_clip_layout: 'Default clip layout',
+  editorial_enabled: 'AI editor', editorial_naming: 'Recording names', default_model: 'Default model', default_clip_layout: 'Default clip layout',
   manual_max_clips: 'Moments kept per recording',
   max_running_scans: 'Recordings scanned at once', max_running_prepare: 'Preparing at once',
   max_running_render: 'Rendering at once', max_running_media: 'Media jobs in total',
@@ -319,6 +319,16 @@ function SettingsForm({ current, page, selectedRuntime, additionalModels }: {
             disabled={!current.editorial_enabled || states.default_model === 'saving' || !accessModels.length}
             options={accessModels} placeholder={accessModels.length ? 'Choose a model' : models.placeholder}
             onChange={(value) => flush('default_model', value)} className="mt-0" />
+        </SettingRow>
+        <SettingRow compact label={<label htmlFor="editorial_naming">Name recordings</label>} state={states.editorial_naming}
+          hint={!current.editorial_enabled ? 'Recordings keep the stream’s own title while the AI editor is off.'
+            : (current.editorial_naming ?? true)
+              ? 'When a scan finishes, the editor names the recording from its stream title and best moments. One request per recording; names you type are kept.'
+              : 'Recordings keep the stream’s own title.'}>
+          <Switch id="editorial_naming" name="editorial_naming"
+            checked={current.editorial_enabled && (current.editorial_naming ?? true)}
+            disabled={!current.editorial_enabled || states.editorial_naming === 'saving'}
+            onCheckedChange={(checked) => flush('editorial_naming', checked)} />
         </SettingRow>
       </SettingsSection>}
 

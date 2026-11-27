@@ -9,6 +9,8 @@ const slots = z.number().int().min(1).max(64)
 
 export const operationalFields = z.object({
   editorial_enabled: z.boolean(),
+  // Older backends do not send it; naming is on unless the owner turned it off.
+  editorial_naming: z.boolean().optional(),
   default_model: z.string().regex(modelIdentifier, 'Choose a model.'),
   default_clip_layout: clipLayoutPreference.optional(),
   manual_max_clips: z.number().int().min(1, 'Keep at least 1 moment.').max(200, 'Keep at most 200 moments.'),

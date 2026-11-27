@@ -69,7 +69,7 @@ let extraWatch: typeof watch | undefined
 let operational = {
   default_clip_layout: 'auto',
   editorial_runtime: 'codex-tool-free-v1',
-  editorial_enabled: true, default_model: 'gpt-5.6-sol', manual_max_clips: 20, max_running_scans: 1,
+  editorial_enabled: true, editorial_naming: true, default_model: 'gpt-5.6-sol', manual_max_clips: 20, max_running_scans: 1,
   max_running_prepare: 1, max_running_render: 1, max_running_media: 2,
 }
 const environment = {
