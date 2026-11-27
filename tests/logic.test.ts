@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { friendlyReason } from '../src/shared/error-messages'
 import type { Candidate, ScanDetail } from '../src/features/recordings/api'
 import { embedUrl, isRanking, orderMoments, production, scanStatusLabel, signalsAgree, youtubeVideoId } from '../src/features/recordings/presentation'
 import { momentReason, reading, relativeScore, topShare } from '../src/features/recordings/signal-readings'
@@ -225,5 +226,13 @@ describe('streamer filters', () => {
     expect(ids('sort=recordings')).toEqual(['b', 'a', 'c'])
     expect(ids('sort=updated')).toEqual(['c', 'a', 'b'])
     expect(readStreamerFilters(new URLSearchParams('platform=myspace&sort=bogus'))).toMatchObject({ platform: '', sort: 'name' })
+  })
+})
+
+describe('publishing reasons', () => {
+  it('shows why a YouTube sign-in was refused instead of a generic error', () => {
+    expect(friendlyReason('This Google account has no YouTube channel.')).toBe('This Google account has no YouTube channel.')
+    expect(friendlyReason('Allow ClipFarm to upload videos on Google\'s page to connect a channel.')).toMatch(/^Allow ClipFarm/)
+    expect(friendlyReason('Some internal check failed.')).toBeUndefined()
   })
 })

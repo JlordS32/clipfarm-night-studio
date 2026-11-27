@@ -80,6 +80,34 @@ const reasons: Record<string, string> = {
   'Native Claude Code CLI unavailable': sameAs.editorOffline,
 }
 
+// Publishing refusals are written for the owner already (a Google account with no channel, a sign-in that expired),
+// so they pass through as they are.
+const publishingReasons = new Set([
+  'Allow ClipFarm to upload videos on Google\'s page to connect a channel',
+  'Approve this clip before publishing it',
+  'Connect this channel again before publishing to it',
+  'Could not reach YouTube',
+  'Google did not accept this sign-in. Try connecting again',
+  'Google did not allow ClipFarm to stay signed in. Try connecting again',
+  'Google does not recognise this client ID and secret',
+  'Google gave an unexpected answer',
+  'Only the approved version of a clip can be published',
+  'Paste the link of the Short on YouTube',
+  'Sign-in must return to Night Studio on this computer',
+  'That upload was cancelled. Publish the clip again to send it',
+  'The description is too long once the credit line is added',
+  'This channel needs to be connected again',
+  'This clip is already going to another channel',
+  'This clip is already published or queued for that channel',
+  'This Google account has no YouTube channel',
+  'This sign-in expired or was already used. Connect again',
+  'This upload has already moved on',
+  'This upload may already be on YouTube. Check your channel first',
+  'ClipFarm\'s YouTube sign-in is not set up on this install',
+  'Add your Google project\'s OAuth client under Keys first',
+  'YouTube is busy right now',
+  'YouTube\'s daily upload limit has been reached',
+])
 const credentialsMissing = /^(.+) credentials are not saved$/
 // A provider's own answer to a key check or a paid call (Twitch refused this client ID, Anthropic credit is low)
 // tells the person exactly what to fix, so those sentences pass through as they are.
@@ -94,6 +122,8 @@ export function friendlyReason(detail: string | undefined): string | undefined {
   if (!detail) return undefined
   const known = reasons[detail]
   if (known) return known
+  // The backend ends each reason with a full stop.
+  if (publishingReasons.has(detail.replace(/\.$/, ''))) return asSentence(detail)
   const missing = credentialsMissing.exec(detail)
   if (missing) return `No ${missing[1]} keys are saved yet.`
   return providerAnswer.test(detail) ? asSentence(detail) : undefined
