@@ -11,6 +11,9 @@ const codexModels = [
   { value: 'gpt-5.2', label: 'GPT-5.2', hint: 'Earlier model for cuts and captions' },
 ] as const
 export const defaultEditorialModel = codexModels[0].value
+// The choice that means no AI editor for this scan or import: picks render exactly as chosen, with no model call.
+export const noEditorModel = 'as-picked'
+const noEditorOption = { value: noEditorModel, label: 'No AI editor', hint: 'Picks render exactly as you chose them, with no model call' }
 // The editor runs on one source at a time: a Codex or Claude Code subscription, or the owner's LLM API keys.
 export type EditorialSource = 'codex' | 'claude' | 'api'
 const sourceNames: Record<EditorialSource, string> = { codex: 'Codex', claude: 'Claude Code', api: 'an API key' }
@@ -48,20 +51,22 @@ export function useEditorialModelOptions(
   ]
   // Codex validates custom catalog IDs at runtime. Claude and API models require an advertised ID.
   if (signedIn('codex') && !configured.toLowerCase().startsWith('claude-') && !configured.startsWith(apiModelPrefix)
-    && !codexModels.some(option => option.value === configured)) {
+    && configured !== noEditorModel && !codexModels.some(option => option.value === configured)) {
     options.unshift({ value: configured, label: configured, hint: 'Saved editorial model' })
   }
   // Pickers outside Settings offer only the editor chosen there, so a scan never drifts to another editor's model.
   const source = modelSource(configured)
-  const editorOptions = options.filter(option => modelSource(option.value) === source)
+  const editorModels = options.filter(option => modelSource(option.value) === source)
+  // No AI editor is always on offer, last, so a scan can skip the editor whatever its account's state.
+  const editorOptions = [...editorModels, noEditorOption]
   const available = (model: string | null) => editorOptions.some(option => option.value === model)
   const placeholder = query.isPending ? 'Checking accounts…'
     : query.isError ? 'Check account status'
-      : editorOptions.length ? 'Choose a model'
+      : editorModels.length ? 'Choose a model'
         : source === 'api' ? 'Add an API key in Settings' : `Sign in to ${sourceNames[source]} in Settings`
 
   return {
     options, editorOptions, available, placeholder, status: query,
-    preferredModel: available(configured) ? configured : editorOptions[0]?.value ?? '',
+    preferredModel: editorModels.some(option => option.value === configured) ? configured : editorModels[0]?.value ?? '',
   }
 }

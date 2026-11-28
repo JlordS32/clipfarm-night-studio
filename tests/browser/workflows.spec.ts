@@ -632,13 +632,19 @@ test('all editorial pickers hide models from signed-out accounts', async ({ brow
     const range = page.getByRole('dialog', { name: 'Clip a time range' })
     await expect(range.getByRole('combobox', { name: 'Editorial model' })).toHaveText('Claude Sonnet 5.5')
     await range.getByRole('combobox', { name: 'Editorial model' }).click()
-    await expect(options.getByRole('option')).toHaveCount(3)
+    // The three Claude models, then the choice to skip the editor.
+    await expect(options.getByRole('option')).toHaveCount(4)
+    await expect(options.getByRole('option').last()).toHaveText(/No AI editor/)
 
     claudeSignedIn = false
     await page.goto('/')
     await expect(scanModel).toHaveText('Sign in to Claude Code in Settings')
-    await expect(scanModel).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Find moments' })).toBeDisabled()
+    // Signed out, a scan can still go ahead with no editor at all.
+    await scanModel.click()
+    await expect(options.getByRole('option')).toHaveCount(1)
+    await options.getByRole('option', { name: /No AI editor/ }).click()
+    await expect(scanModel).toHaveText('No AI editor')
   } finally {
     await context.close()
   }

@@ -15,7 +15,8 @@ export function RescanDialog({ model, disabled, pending, error, onOpen, onRescan
   const [selection, setSelection] = useState<string | null>(null)
   const settingsRead = useQuery({ ...settingsQuery, enabled: open })
   const settings = settingsRead.data
-  const models = useEditorialModelOptions(model, settings?.editorial_models, open)
+  // The choices follow the editor chosen in Settings, not the one this recording was first scanned with.
+  const models = useEditorialModelOptions(settings?.operational.default_model ?? model, settings?.editorial_models, open)
   const requestedModel = selection ?? model
   const selectedModel = models.available(requestedModel) ? requestedModel : ''
   const canSubmit = !disabled && !pending && (selection === null || !!selectedModel)
@@ -49,8 +50,8 @@ export function RescanDialog({ model, disabled, pending, error, onOpen, onRescan
               : 'Rank this recording again and choose the editorial model for clips from new picks.'}</DialogDescription>
           </DialogHeader>
           <label className="grid gap-1 text-sm" title={editorOff ? 'Turn the AI editor on in Settings to choose a model' : undefined}>Editorial model
-            <Select value={editorOff ? '' : selectedModel} onChange={setSelection} options={models.options}
-              disabled={editorOff || pending || !models.options.length} placeholder={placeholder} className="mt-0" />
+            <Select value={editorOff ? '' : selectedModel} onChange={setSelection} options={models.editorOptions}
+              disabled={editorOff || pending} placeholder={placeholder} className="mt-0" />
           </label>
           <CommandError error={error} />
           <ReadNotice query={settingsRead} what="AI editor models" />
