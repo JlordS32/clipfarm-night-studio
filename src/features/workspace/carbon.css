@@ -425,6 +425,13 @@
 }
 .layout-text-section {display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--color-line)}
 .layout-text-section h3 {font-size:12px;font-weight:500;color:var(--color-muted-foreground)}
+.tag-field {display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:40px;padding:6px 8px;border:1px solid var(--color-line);border-radius:8px;background:var(--color-ground)}
+.tag-field:focus-within {border-color:var(--color-line-hover);outline:2px solid var(--color-ring);outline-offset:1px}
+.tag-field input {flex:1 1 8rem;min-width:8rem;height:26px;border:0;background:transparent;color:var(--color-ink);font-size:14px;outline:none}
+.tag-chip {display:inline-flex;align-items:center;gap:2px;height:26px;padding:0 4px 0 9px;border-radius:6px;background:var(--color-panel);border:1px solid var(--color-line);font-size:13px;color:var(--color-ink)}
+.tag-chip button {display:grid;place-items:center;width:20px;height:20px;border-radius:4px;color:var(--color-muted-foreground);cursor:pointer}
+.tag-chip button:hover {color:var(--color-ink);background:var(--color-line)}
+.tag-chip button svg {width:13px;height:13px}
 /* Publishing on the clip page: one row per channel, the platform's mark as its only colour. */
 .publish-list {display:grid;gap:14px}
 .publish-row {display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;align-items:start}

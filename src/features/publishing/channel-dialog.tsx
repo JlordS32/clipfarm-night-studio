@@ -60,12 +60,12 @@ function ChannelForm({ channel, done }: { channel: Channel; done: () => void }) 
       <Select value={visibility} onChange={(value) => setVisibility(value as Visibility)} options={visibilityOptions} className="mt-0" />
     </label>
     <label className="grid gap-1 text-sm">Description
-      <Textarea name="template" maxLength={templateMaximum} defaultValue={channel.defaults.description_template ?? '{title}'} />
-      <span className="text-xs text-muted-foreground">{'{title}'}, {'{creator}'} and {'{source_url}'} are filled in. The credit line is always added at the end.</span>
+      <Textarea name="template" maxLength={templateMaximum} defaultValue={channel.defaults.description_template ?? '{caption}\n\n{hashtags}'} />
+      <span className="text-xs text-muted-foreground">{'{caption}'} is the AI editor’s description of the clip, {'{hashtags}'} its hashtags; {'{title}'}, {'{creator}'} and {'{source_url}'} work too. The credit line follows, and you can edit all of it before publishing.</span>
     </label>
-    <label className="grid gap-1 text-sm">Tags
+    <label className="grid gap-1 text-sm">Tags every upload starts with
       <Input name="tags" defaultValue={(channel.defaults.tags ?? []).join(', ')} placeholder="gta rp, gaming" />
-      <span className="text-xs text-muted-foreground">Separate tags with commas.</span>
+      <span className="text-xs text-muted-foreground">Separate tags with commas. The streamer’s name and the AI editor’s tags are added after these.</span>
     </label>
     <fieldset className="grid gap-2">
       <legend className="mb-1 text-sm font-medium">Streamers proposed for this channel</legend>

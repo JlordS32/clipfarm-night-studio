@@ -12,7 +12,8 @@ import {
   activePublicationStates, type Channel, type Publication, type PublishDraft, type Visibility,
 } from './api'
 import { ChannelPicker } from './channel-picker'
-import { liveChannels, publicationStatus, shortUrl, tagList, visibilityOptions } from './presentation'
+import { TagEditor } from './tag-editor'
+import { liveChannels, publicationStatus, shortUrl, visibilityOptions } from './presentation'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -74,6 +75,7 @@ function PublishForm({ draft, channels, done }: { draft: PublishDraft; channels:
   const [channelId, setChannelId] = useState(firstChannel)
   const proposed = draft.drafts.find((item) => item.channel_id === channelId)?.metadata
   const [visibility, setVisibility] = useState<Visibility | undefined>(undefined)
+  const [tags, setTags] = useState<string[]>(proposed?.tags ?? [])
   const [alsoHere, setAlsoHere] = useState(false)
   const [validation, setValidation] = useState('')
   const [requestKey] = useState(() => crypto.randomUUID())
@@ -104,7 +106,7 @@ function PublishForm({ draft, channels, done }: { draft: PublishDraft; channels:
       metadata: {
         title,
         description: String(fields.get('description') ?? '').trim(),
-        tags: tagList(String(fields.get('tags') ?? '')),
+        tags,
         visibility: visibility ?? proposed?.visibility ?? 'private',
       },
     }], `${requestKey}-${channelId}`, elsewhere])
@@ -116,16 +118,19 @@ function PublishForm({ draft, channels, done }: { draft: PublishDraft; channels:
       <span>Channel</span>
       <ChannelPicker channels={channels.filter((channel) => draft.drafts.some((item) => item.channel_id === channel.id))}
         value={channelId} suggested={draft.suggested_channel_id} used={draft.channel_ids_used}
-        onChange={(id) => { setChannelId(id); setVisibility(undefined); setAlsoHere(false) }} />
+        onChange={(id) => {
+          setChannelId(id)
+          setVisibility(undefined)
+          setAlsoHere(false)
+          setTags(draft.drafts.find((item) => item.channel_id === id)?.metadata.tags ?? [])
+        }} />
     </div>
     {alreadyThere && <p className="text-sm text-muted-foreground">This clip is already on this channel or on its way there.</p>}
     <label className="grid gap-1 text-sm">Title<Input name="title" maxLength={titleMaximum} required defaultValue={proposed.title} /></label>
-    <label className="grid gap-1 text-sm">Description<Textarea name="description" maxLength={descriptionMaximum} defaultValue={proposed.description} rows={4} /></label>
-    <div className="grid gap-1 text-sm">
-      <span>Credit, added at the end</span>
-      <p className="text-muted-foreground wrap-anywhere">{draft.attribution}</p>
-    </div>
-    <label className="grid gap-1 text-sm">Tags<Input name="tags" defaultValue={proposed.tags.join(', ')} placeholder="gta rp, gaming" /></label>
+    <label className="grid gap-1 text-sm">Description<Textarea name="description" maxLength={descriptionMaximum} defaultValue={proposed.description} rows={6} />
+      <span className="text-xs text-muted-foreground">Written from the AI editor’s notes. The last line credits the streamer and links the stream; keep it when you edit.</span>
+    </label>
+    <TagEditor tags={tags} suggested={proposed.tags} onChange={setTags} />
     <label className="grid gap-1 text-sm">Visibility
       <Select value={visibility ?? proposed.visibility} onChange={(value) => setVisibility(value as Visibility)} options={visibilityOptions} className="mt-0" />
     </label>

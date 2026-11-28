@@ -14,7 +14,7 @@ export function ChannelPicker({ channels, value, suggested, used, onChange }: {
   const chosen = channels.find((channel) => channel.id === value)
   return <Popover.Root open={open} onOpenChange={setOpen}>
     <Popover.Trigger asChild>
-      <button type="button" role="combobox" aria-label="Channel" aria-expanded={open} className="streamer-picker-trigger w-full max-w-none">
+      <button type="button" role="combobox" aria-label="Channel" aria-expanded={open} className="streamer-picker-trigger" style={{ width: "100%", maxWidth: "none" }}>
         {chosen && <ProfileAvatar name={chosen.title} url={chosen.avatar_url} tiny />}
         <span className="truncate">{chosen?.title ?? 'Choose a channel'}</span>
         <ChevronDown aria-hidden="true" className="streamer-picker-chevron" />

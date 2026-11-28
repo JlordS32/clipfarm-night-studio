@@ -259,7 +259,10 @@ async function publishing(method: string, path: string, request: IncomingMessage
     if (!approved) return json(response, { detail: 'Approve this clip before publishing it.' }, 409)
     return json(response, {
       run_id: clip[1], revision_id: approved, suggested_channel_id: null, attribution: credit,
-      drafts: publishingChannels.map((channel) => ({ channel_id: channel.id, metadata: { title: clip[1] === 'fixture-still' ? 'Fixture still' : 'Fixture clip', description: '', tags: [], visibility: 'private' } })),
+      drafts: publishingChannels.map((channel) => ({ channel_id: channel.id, metadata: {
+        title: clip[1] === 'fixture-still' ? 'Fixture still' : 'Fixture clip',
+        description: `A clean landing after a long chase.\n\n#gtarp\n\n${credit}`,
+        tags: ['gaming', 'Fixture creator', 'GTA RP'], visibility: 'private' } })),
       channel_ids_used: [...new Set(publications.filter((item) => item.run_id === clip[1] && item.state !== 'cancelled').map((item) => item.channel_id))],
     })
   }
@@ -288,7 +291,7 @@ async function publishing(method: string, path: string, request: IncomingMessage
       }
       const channel = publishingChannels.find((each) => each.id === item.channel_id)
       const publication: FixturePublication = { id: publications.length + 1, run_id: item.run_id, revision_id: item.revision_id, channel_id: item.channel_id,
-        metadata: { ...item.metadata, description: [item.metadata.description, credit].filter(Boolean).join('\n\n') }, state: 'queued', size_bytes: media.length, bytes_sent: 0,
+        metadata: item.metadata, state: 'queued', size_bytes: media.length, bytes_sent: 0,
         video_id: null, applied_privacy: null, private_locked: false, error_message: null, published_at: null, created_at: timestamp, channel_title: channel?.title ?? 'Channel' }
       publications.push(publication)
       queued.push(publication)
