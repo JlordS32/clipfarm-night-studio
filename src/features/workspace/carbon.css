@@ -240,7 +240,7 @@
  .workspace-header-search :is(span,kbd) {display:none}
  .workspace-bar {padding:0 16px}
  .workspace-main {padding:22px 16px 60px}.workspace-main h1 {font-size:24px}
- .composer-entry {padding:9px;gap:6px}.composer-entry input {font-size:13px}.composer-entry button {white-space:nowrap}.composer-entry button span {display:none}
+ .composer-entry {padding:9px;gap:6px}.scan-composer .composer-error {padding:0 9px 9px 15px}.composer-entry input {font-size:13px}.composer-entry button {white-space:nowrap}.composer-entry button span {display:none}
  .composer-options {display:grid;gap:3px}.composer-options label {justify-content:space-between}.composer-options input,.composer-options [data-slot=select-trigger] {width:140px}
  .carbon-overview {grid-template-columns:1fr;gap:18px}
  .carbon-overview section[aria-labelledby=recent-clips] {grid-column:auto;grid-row:auto}
@@ -299,6 +299,10 @@
 .composer-entry input:focus-visible {outline:none}
 .scan-composer {transition:border-color .15s cubic-bezier(.22,1,.36,1)}
 .scan-composer:has(.composer-entry input:focus-visible) {border-color:var(--color-primary)}
+/* An invalid link tints the card's edge; the line under it says what to do, with only its icon in red. */
+.scan-composer:has(.composer-entry input[aria-invalid=true]) {border-color:color-mix(in srgb,var(--color-destructive) 55%,var(--color-line-hover))}
+.composer-error {display:flex;align-items:center;gap:8px;margin:-4px 0 0;padding:0 16px 12px 22px;font-size:13px;color:var(--color-ink)}
+.composer-error svg {flex:none;width:14px;height:14px;color:var(--color-destructive)}
 
 /* Settings: each section is a row, its name and purpose on the left and its settings in one panel on the right.
    Each setting is a row inside the panel, so adding one never reflows its neighbours. */

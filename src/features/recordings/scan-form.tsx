@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
+import { CircleAlert } from 'lucide-react'
 import { CommandError, FieldError, ReadNotice } from '../../shared/feedback'
 import { useCommandIdentity } from '../../shared/use-command-identity'
 import { defaultEditorialModel, settingsQuery, useEditorialModelOptions } from '../settings'
@@ -46,6 +47,8 @@ export function ScanForm() {
   const navigate = useNavigate()
   const identity = useCommandIdentity('scan')
   const [validation, setValidation] = useState('')
+  const [linkError, setLinkError] = useState('')
+  const link = useRef<HTMLInputElement>(null)
   const [waitingScan, setWaitingScan] = useState<Parameters<typeof startScan>[0]>()
   const notify = useToast()
   const creation = useMutation({
@@ -63,9 +66,18 @@ export function ScanForm() {
     if (creation.isPending || !submissionModel) return
     const fields = new FormData(event.currentTarget)
     const name = String(fields.get('name') ?? '').trim()
-    const result = scanFields.safeParse({
-      url: String(fields.get('url')).trim(), model: submissionModel, name: name || undefined,
-    })
+    const url = String(fields.get('url')).trim()
+    // Link problems are shown on the link itself, in the card, instead of the browser's own bubble.
+    const problem = url ? undefined : 'Paste a YouTube or Twitch recording link first'
+    const result = scanFields.safeParse({ url, model: submissionModel, name: name || undefined })
+    const urlIssue = result.success ? undefined : result.error.issues.find((issue) => issue.path[0] === 'url')
+    if (problem || urlIssue) {
+      setLinkError(problem ?? 'That link isn’t a public YouTube recording or Twitch VOD')
+      setValidation('')
+      link.current?.focus()
+      return
+    }
+    setLinkError('')
     if (!result.success) {
       setValidation(result.error.issues[0].message)
       return
@@ -85,11 +97,14 @@ export function ScanForm() {
   }
 
   return (
-    <form className="scan-composer" onSubmit={submit}>
+    <form className="scan-composer" noValidate onSubmit={submit}>
       <div className="composer-entry">
-        <label className="grow min-w-0"><span className="sr-only">Recording link</span><input className="w-full" name="url" type="url" required placeholder="Paste a recording link…" /></label>
+        <label className="grow min-w-0"><span className="sr-only">Recording link</span><input ref={link} className="w-full" name="url" type="url" required placeholder="Paste a recording link…"
+          aria-invalid={linkError ? true : undefined} aria-describedby={linkError ? 'scan-link-error' : undefined}
+          onChange={() => { if (linkError) setLinkError('') }} /></label>
         <Button disabled={creation.isPending || !submissionModel}>{creation.isPending ? 'Submitting…' : 'Find moments'} <span aria-hidden="true">→</span></Button>
       </div>
+      {linkError && <p id="scan-link-error" role="alert" className="composer-error"><CircleAlert aria-hidden="true" />{linkError}</p>}
       <div className="composer-options"><label title={editorOff ? 'Turn the AI editor on in Settings to choose a model' : undefined}>Editorial model<Select compact value={editorOff ? '' : selectedModel} onChange={setSelection}
         disabled={editorOff || !settings || !models.editorOptions.length} options={models.editorOptions} placeholder={editorOff ? 'AI editor off' : modelPlaceholder} /></label>
       <label>Name (optional)<input name="name" maxLength={maximumNameLength} placeholder="Add name" /></label></div>
