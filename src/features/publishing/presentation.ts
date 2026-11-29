@@ -1,3 +1,4 @@
+import { dateLabel } from '../../shared/presentation'
 import type { Channel, Publication, PublishingOverview, Visibility } from './api'
 
 export const visibilityLabels: Record<Visibility, string> = { private: 'Private', unlisted: 'Unlisted', public: 'Public' }
@@ -43,7 +44,7 @@ export function liveChannels(overview: PublishingOverview | undefined) {
 // One line for where an upload is, in the words of the clip page.
 export function publicationStatus(publication: Publication) {
   switch (publication.state) {
-    case 'queued': return 'Waiting to upload'
+    case 'queued': return isScheduled(publication) ? `Scheduled for ${dateLabel(publication.scheduled_for)}` : 'Waiting to upload'
     case 'uploading': {
       const size = publication.size_bytes
       return size ? `Uploading ${Math.floor(publication.bytes_sent / size * percent)}%` : 'Uploading'
@@ -54,6 +55,17 @@ export function publicationStatus(publication: Publication) {
     case 'cancelled': return 'Cancelled'
     case 'unconfirmed': return 'Check your channel: ClipFarm couldn’t tell whether this upload finished'
   }
+}
+
+// Waiting for a time the owner chose, rather than for its turn in the queue.
+export function isScheduled(publication: Publication, now = Date.now()) {
+  return publication.state === 'queued' && !!publication.scheduled_for && new Date(publication.scheduled_for).getTime() > now
+}
+
+// A datetime-local value for a moment, in the browser's own time zone.
+export function localInputValue(date: Date) {
+  const shifted = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+  return shifted.toISOString().slice(0, 16)
 }
 
 export function shortUrl(videoId: string) {

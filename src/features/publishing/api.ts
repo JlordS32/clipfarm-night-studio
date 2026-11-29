@@ -30,6 +30,7 @@ const channel = z.object({
   project_uploads_today: z.number().optional(),
   connected_at: z.string(),
   sign_in_expires_at: z.string().nullish(),
+  auto_publish_since: z.string().nullish(),
 })
 const overview = z.object({
   clients: z.object({ clipfarm: z.boolean(), own: z.boolean() }),
@@ -65,6 +66,7 @@ const publication = z.object({
   private_locked: z.boolean(),
   error_message: z.string().nullable(),
   published_at: z.string().nullable(),
+  scheduled_for: z.string().nullish(),
   created_at: z.string(),
   channel_title: z.string().optional(),
   channel_avatar_url: z.string().nullable().optional(),
@@ -113,7 +115,7 @@ export function finishConnect(code: string, state: string) {
   return postJson('/v1/publishing/youtube/callback', channel, { code, state })
 }
 
-export function updateChannel(id: number, change: { defaults?: ChannelDefaults; profile_ids?: string[] }) {
+export function updateChannel(id: number, change: { defaults?: ChannelDefaults; profile_ids?: string[]; auto_publish?: boolean }) {
   return postJson(`${channelsPath}/${id}`, channel, change)
 }
 
@@ -121,7 +123,7 @@ export function disconnectChannel(id: number) {
   return deleteJson(`${channelsPath}/${id}`, channel)
 }
 
-export type PublicationItem = { run_id: string; revision_id: number; channel_id: number; metadata: VideoMetadata }
+export type PublicationItem = { run_id: string; revision_id: number; channel_id: number; metadata: VideoMetadata; publish_at?: string }
 
 export function queuePublications(items: PublicationItem[], key: string, allowOtherChannel = false) {
   return postJson('/v1/publications', queued, { idempotency_key: key, allow_other_channel: allowOtherChannel, items })
@@ -129,6 +131,11 @@ export function queuePublications(items: PublicationItem[], key: string, allowOt
 
 export function retryPublication(id: number) {
   return postJson(`/v1/publications/${id}/retry`, publication)
+}
+
+// A queued upload's new time, or null to send it as soon as possible.
+export function schedulePublication(id: number, publishAt: string | null) {
+  return postJson(`/v1/publications/${id}/schedule`, publication, { publish_at: publishAt })
 }
 
 export function cancelPublication(id: number) {

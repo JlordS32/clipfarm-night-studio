@@ -87,7 +87,8 @@ export function GalleryPage() {
       </header>
 
       <GalleryToolbar filters={filters} filtered={filtered} update={update} clear={clear} grouping={grouping} />
-      <GallerySelectionBar selection={selection} shownCount={clips.length} />
+      <GallerySelectionBar selection={selection} shownCount={clips.length}
+        publishedCount={clips.filter((clip) => clip.published && selection.chosen.includes(clip.run_id)).length} />
       {query.isPending && !filters.invalidRange && <PosterSkeletons gallery density={density} />}
       <QueryError query={query} what="gallery clips" />
       {query.isSuccess && clips.length === 0 && (

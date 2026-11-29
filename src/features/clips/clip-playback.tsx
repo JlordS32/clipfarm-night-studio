@@ -14,7 +14,7 @@ import { useToast } from '../../shared/use-toast'
 import { runQuery } from '../runs'
 import { ProfileAvatar, streamersQuery } from '../streamers'
 import { DeleteButton } from '../storage'
-import { PublishPanel } from '../publishing'
+import { PublishPanel, usePublishedChannels } from '../publishing'
 import { artifactUrl, clipCompleteState, clipEditsQuery, clipQuery, isPendingEdit, reviewClip, type ClipDetail, type EditRequest, type ReviewAction } from './api'
 import { EditDialog } from './edit-dialog'
 import { revisionNumber } from './presentation'
@@ -127,6 +127,11 @@ function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipRevie
   const profile = profiles.data?.find((item) => item.id === profileId)
   const profileName = profile?.name
   const lastReview = clip.reviews.findLast((review) => review.revision_id === opened)
+  const publishedOn = usePublishedChannels(runId)
+  // Deleting here never touches YouTube, so a clip that is already there says so before it goes.
+  const consequence = publishedOn.length
+    ? `${deleteConsequence} It stays on YouTube (${publishedOn.join(', ')}); delete it there yourself if you want it gone.`
+    : deleteConsequence
   const blocked = !current || clip.state !== clipCompleteState || loadedRevision !== opened || decision.isPending || unconfirmed
   const canDecide = (action: ReviewAction) => action === 'changes_requested'
     ? current && !decision.isPending && !unconfirmed
@@ -185,7 +190,7 @@ function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipRevie
           {revision && <Button asChild variant="outline" size="sm">
             <a href={artifactUrl(revision.artifact_id)} download={downloadName(revision)}><Download aria-hidden="true" />Download</a>
           </Button>}
-          {onDeleted && <DeleteButton kind="clip" id={runId} name={clipName} consequence={deleteConsequence} menuLabel="More clip actions"
+          {onDeleted && <DeleteButton kind="clip" id={runId} name={clipName} consequence={consequence} menuLabel="More clip actions"
             onDeleted={() => onDeleted(runId)} />}
         </div>
       </header>
@@ -272,7 +277,7 @@ function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipRevie
             </CollapsibleContent>
           </Collapsible>
           {!inQueue && <div className="clip-inspector-section"><DeleteButton kind="clip" id={runId} name={clipName} size="sm"
-            consequence={deleteConsequence}
+            consequence={consequence}
             onDeleted={() => void navigate('/clips')} /></div>}
         </div>
       </div>

@@ -9,11 +9,12 @@ import { Select } from '../../shared/select'
 import { useToast } from '../../shared/use-toast'
 import {
   cancelPublication, confirmPublication, publicationsQuery, publishDraftQuery, publishingQuery, queuePublications, retryPublication,
+  schedulePublication,
   activePublicationStates, type Channel, type Publication, type PublishDraft, type Visibility,
 } from './api'
 import { ChannelPicker } from './channel-picker'
 import { TagEditor } from './tag-editor'
-import { liveChannels, publicationStatus, shortUrl, visibilityOptions } from './presentation'
+import { isScheduled, liveChannels, localInputValue, publicationStatus, shortUrl, visibilityOptions } from './presentation'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -77,6 +78,9 @@ function PublishForm({ draft, channels, done }: { draft: PublishDraft; channels:
   const [visibility, setVisibility] = useState<Visibility | undefined>(undefined)
   const [tags, setTags] = useState<string[]>(proposed?.tags ?? [])
   const [alsoHere, setAlsoHere] = useState(false)
+  const [scheduling, setScheduling] = useState(false)
+  const [earliest] = useState(() => localInputValue(new Date()))
+  const [publishAt, setPublishAt] = useState(() => localInputValue(new Date(Date.now() + 60 * 60 * 1000)))
   const [validation, setValidation] = useState('')
   const [requestKey] = useState(() => crypto.randomUUID())
   const cache = useQueryClient()
@@ -85,7 +89,11 @@ function PublishForm({ draft, channels, done }: { draft: PublishDraft; channels:
   const elsewhere = draft.channel_ids_used.some((id) => id !== channelId)
   const publish = useMutation({
     mutationFn: (request: Parameters<typeof queuePublications>) => queuePublications(...request),
-    onSuccess: () => { notify({ text: `Queued for ${channels.find((item) => item.id === channelId)?.title ?? 'YouTube'}` }); done() },
+    onSuccess: () => {
+      const channel = channels.find((item) => item.id === channelId)?.title ?? 'YouTube'
+      notify({ text: scheduling ? `Scheduled for ${channel}` : `Queued for ${channel}` })
+      done()
+    },
     meta: { silentErrors: true },
     onSettled: () => cache.invalidateQueries({ queryKey: ['publishing'] }),
   })
@@ -98,6 +106,8 @@ function PublishForm({ draft, channels, done }: { draft: PublishDraft; channels:
     if (!title) return setValidation('Add a title.')
     if (/[<>]/.test(title + String(fields.get('description') ?? ''))) return setValidation('YouTube doesn’t allow < or > in the title or description.')
     if (elsewhere && !alsoHere) return setValidation('Confirm that this clip should go to a second channel.')
+    const scheduledAt = scheduling ? new Date(publishAt) : undefined
+    if (scheduledAt && (Number.isNaN(scheduledAt.getTime()) || scheduledAt.getTime() <= Date.now())) return setValidation('Choose a time in the future.')
     setValidation('')
     publish.mutate([[{
       run_id: draft.run_id,
@@ -109,6 +119,7 @@ function PublishForm({ draft, channels, done }: { draft: PublishDraft; channels:
         tags,
         visibility: visibility ?? proposed?.visibility ?? 'private',
       },
+      ...(scheduledAt ? { publish_at: scheduledAt.toISOString() } : {}),
     }], `${requestKey}-${channelId}`, elsewhere])
   }
 
@@ -138,9 +149,21 @@ function PublishForm({ draft, channels, done }: { draft: PublishDraft; channels:
       <Checkbox checked={alsoHere} onCheckedChange={(checked) => setAlsoHere(checked === true)} className="mt-0.5" />
       <span>Also post it here. YouTube may treat the same clip on several channels as reused content.</span>
     </label>}
+    <fieldset className="grid gap-2">
+      <legend className="mb-1 text-sm">When</legend>
+      <div className="layout-segmented justify-self-start" role="radiogroup" aria-label="When">
+        <button type="button" role="radio" className="layout-toggle px-3" aria-checked={!scheduling} aria-pressed={!scheduling} onClick={() => setScheduling(false)}>Now</button>
+        <button type="button" role="radio" className="layout-toggle px-3" aria-checked={scheduling} aria-pressed={scheduling} onClick={() => setScheduling(true)}>Schedule</button>
+      </div>
+      {scheduling && <label className="grid gap-1 text-sm"><span className="text-muted-foreground">Publish at</span>
+        <Input type="datetime-local" value={publishAt} min={earliest} onChange={(event) => setPublishAt(event.target.value)} className="justify-self-start" />
+        <span className="text-xs text-muted-foreground">ClipFarm uploads it then, in your time zone. Keep ClipFarm running until it goes out.</span>
+      </label>}
+    </fieldset>
     <FieldError message={validation} />
     <CommandError error={publish.error} />
-    <Button type="submit" className="justify-self-start" disabled={publish.isPending || alreadyThere}>{publish.isPending ? 'Queueing…' : 'Publish'}</Button>
+    <Button type="submit" className="justify-self-start" disabled={publish.isPending || alreadyThere}>
+      {publish.isPending ? 'Queueing…' : scheduling ? 'Schedule' : 'Publish'}</Button>
   </form>
 }
 
@@ -176,7 +199,7 @@ function PublicationRow({ publication }: { publication: Publication }) {
       <p role="status" className={problem ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
         {publicationStatus(publication)}<span className="text-muted-foreground"> · {dateLabel(publication.published_at ?? publication.created_at)}</span>
       </p>
-      {activePublicationStates.has(publication.state) && <UploadProgress publication={publication} />}
+      {activePublicationStates.has(publication.state) && !isScheduled(publication) && <UploadProgress publication={publication} />}
       {publication.state === 'unconfirmed' && <div className="grid gap-2 pt-1">
         <Input aria-label="Link to the Short, if it is on your channel" placeholder="Link to the Short, if it’s there" value={videoUrl}
           onChange={(event) => setVideoUrl(event.target.value)} className="h-8" />
@@ -190,6 +213,8 @@ function PublicationRow({ publication }: { publication: Publication }) {
       {(publication.state === 'failed' || publication.state === 'queued') && <div className="flex flex-wrap gap-1">
         {publication.state === 'failed' && <Button size="sm" variant="ghost" type="button" className="h-7 px-2" disabled={action.isPending}
           onClick={() => action.mutate(() => retryPublication(publication.id))}>Try again</Button>}
+        {isScheduled(publication) && <Button size="sm" variant="ghost" type="button" className="h-7 px-2" disabled={action.isPending}
+          onClick={() => action.mutate(() => schedulePublication(publication.id, null))}>Publish now</Button>}
         <Button size="sm" variant="ghost" type="button" className="h-7 px-2 text-muted-foreground" disabled={action.isPending}
           onClick={() => action.mutate(() => cancelPublication(publication.id))}>Cancel upload</Button>
       </div>}

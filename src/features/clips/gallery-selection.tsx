@@ -8,7 +8,7 @@ import { byteLabel, deleteEach } from '../storage'
 import { BulkPublishDialog } from '../publishing'
 import type { GallerySelection } from './use-gallery-selection'
 
-export function GallerySelectionBar({ selection, shownCount }: { selection: GallerySelection; shownCount: number }) {
+export function GallerySelectionBar({ selection, shownCount, publishedCount = 0 }: { selection: GallerySelection; shownCount: number; publishedCount?: number }) {
   const [confirming, setConfirming] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [done, setDone] = useState(0)
@@ -55,6 +55,7 @@ export function GallerySelectionBar({ selection, shownCount }: { selection: Gall
           <DialogTitle className="font-medium">Delete {clipsLabel(count)}?</DialogTitle>
           <DialogDescription>
             Removes every rendered version of {count === 1 ? 'this clip' : 'these clips'} from the library. Their sources and clip job history stay. This cannot be undone.
+            {publishedCount > 0 && <> {publishedCount === count ? (count === 1 ? 'It is' : 'They are') : `${publishedCount} of them ${publishedCount === 1 ? 'is' : 'are'}`} on YouTube and stay there; delete {publishedCount === 1 ? 'it' : 'them'} in YouTube Studio if you want {publishedCount === 1 ? 'it' : 'them'} gone.</>}
           </DialogDescription>
         </DialogHeader>
         {removal.isPending && <p role="status" className="text-sm text-muted-foreground">Deleting {done + 1 > count ? count : done + 1} of {count}…</p>}

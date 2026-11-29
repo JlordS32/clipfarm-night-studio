@@ -235,7 +235,7 @@ type FixtureChannel = { id: number; channel_id: string; title: string; avatar_ur
   sign_in_expires_at: string }
 type FixturePublication = { id: number; run_id: string; revision_id: number; channel_id: number; metadata: Record<string, unknown>; state: string;
   size_bytes: number; bytes_sent: number; video_id: string | null; applied_privacy: string | null; private_locked: boolean;
-  error_message: null; published_at: string | null; created_at: string; channel_title: string }
+  error_message: null; published_at: string | null; created_at: string; channel_title: string; scheduled_for: string | null }
 const publishingChannels: FixtureChannel[] = []
 const publications: FixturePublication[] = []
 const publishSteps = ['queued', 'uploading', 'processing', 'published']
@@ -243,6 +243,8 @@ const clipRevisions: Record<string, () => number | null> = { 'sample-run': appro
 const credit = 'Clip from Fixture creator\'s stream: https://www.youtube.com/watch?v=iatsOnNoLiI'
 
 function advance(publication: FixturePublication) {
+  // A scheduled upload waits for its time, as the publisher does.
+  if (publication.scheduled_for && new Date(publication.scheduled_for).getTime() > Date.now()) return publication
   const next = publishSteps[publishSteps.indexOf(publication.state) + 1]
   if (!next) return publication
   Object.assign(publication, next === 'uploading' ? { state: next, bytes_sent: publication.size_bytes / 2 }
@@ -295,12 +297,21 @@ async function publishing(method: string, path: string, request: IncomingMessage
       const channel = publishingChannels.find((each) => each.id === item.channel_id)
       const publication: FixturePublication = { id: publications.length + 1, run_id: item.run_id, revision_id: item.revision_id, channel_id: item.channel_id,
         metadata: item.metadata, state: 'queued', size_bytes: media.length, bytes_sent: 0,
-        video_id: null, applied_privacy: null, private_locked: false, error_message: null, published_at: null, created_at: timestamp, channel_title: channel?.title ?? 'Channel' }
+        video_id: null, applied_privacy: null, private_locked: false, error_message: null, published_at: null, created_at: timestamp, channel_title: channel?.title ?? 'Channel',
+        scheduled_for: item.publish_at ?? null }
       publications.push(publication)
       queued.push(publication)
     }
     if (input.items.length === 1 && refused.length) return json(response, { detail: refused[0].reason }, 409)
     return json(response, { queued, refused })
+  }
+  const scheduled = /^\/v1\/publications\/(\d+)\/schedule$/.exec(path)
+  if (scheduled && method === 'POST') {
+    const input = await body(request)
+    const publication = publications.find((item) => item.id === Number(scheduled[1]))
+    if (!publication) return json(response, {}, 404)
+    publication.scheduled_for = input.publish_at ?? null
+    return json(response, publication)
   }
   return json(response, {}, 404)
 }

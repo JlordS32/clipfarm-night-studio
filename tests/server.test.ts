@@ -96,10 +96,11 @@ describe('API gateway', () => {
     await call(front.port, '/v1/clips/run-1/publications')
     await call(front.port, '/v1/publications', { method: 'POST', headers, body: '{}' })
     await call(front.port, '/v1/publications/7/confirm', { method: 'POST', headers, body: '{}' })
+    await call(front.port, '/v1/publications/7/schedule', { method: 'POST', headers, body: '{}' })
     expect(received.map(({ method, url }) => `${method} ${url}`)).toEqual([
       'GET /v1/publishing/channels', 'POST /v1/publishing/youtube/connect', 'POST /v1/publishing/youtube/callback',
       'POST /v1/publishing/channels/3', 'DELETE /v1/publishing/channels/3', 'GET /v1/clips/run-1/publish-draft',
-      'GET /v1/clips/run-1/publications', 'POST /v1/publications', 'POST /v1/publications/7/confirm',
+      'GET /v1/clips/run-1/publications', 'POST /v1/publications', 'POST /v1/publications/7/confirm', 'POST /v1/publications/7/schedule',
     ])
     for (const [method, path] of [['POST', '/v1/publishing/channels/abc'], ['POST', '/v1/publications/7/publish'], ['GET', '/v1/publishing/youtube/connect']]) {
       expect((await call(front.port, path, { method, headers })).status, `${method} ${path}`).toBe(404)

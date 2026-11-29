@@ -8,6 +8,7 @@ import { updateChannel, type Channel, type Visibility } from './api'
 import { tagList, visibilityOptions } from './presentation'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Switch } from '@/components/ui/switch'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -30,6 +31,7 @@ export function ChannelDialog({ channel, open, setOpen }: { channel: Channel; op
 function ChannelForm({ channel, done }: { channel: Channel; done: () => void }) {
   const [visibility, setVisibility] = useState<Visibility>(channel.defaults.visibility ?? 'private')
   const [routed, setRouted] = useState(() => new Set(channel.profile_ids ?? []))
+  const [automatic, setAutomatic] = useState(Boolean(channel.auto_publish_since))
   const [filter, setFilter] = useState('')
   const streamers = useQuery(streamersQuery)
   const cache = useQueryClient()
@@ -52,6 +54,7 @@ function ChannelForm({ channel, done }: { channel: Channel; done: () => void }) 
         tags: tagList(String(fields.get('tags') ?? '')),
       },
       profile_ids: [...routed],
+      auto_publish: automatic,
     })
   }
 
@@ -87,6 +90,13 @@ function ChannelForm({ channel, done }: { channel: Channel; done: () => void }) 
       {streamers.data && !streamers.data.length && <p className="text-sm text-muted-foreground">No streamers yet.</p>}
       <p className="text-xs text-muted-foreground">A streamer goes to one channel; choosing it here moves it from another.</p>
     </fieldset>
+    <label className="flex items-start justify-between gap-4 text-sm">
+      <span className="grid gap-1">
+        <span>Publish approved clips automatically</span>
+        <span className="text-xs text-muted-foreground">Clips of the streamers above upload with these details as soon as you approve them. Only clips approved after you turn this on.</span>
+      </span>
+      <Switch checked={automatic} onCheckedChange={setAutomatic} aria-label="Publish approved clips automatically" />
+    </label>
     <CommandError error={save.error} />
     <Button type="submit" className="justify-self-start" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save defaults'}</Button>
   </form>

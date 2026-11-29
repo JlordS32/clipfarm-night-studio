@@ -104,7 +104,7 @@ function ChannelRow({ channel, overview }: { channel: Channel; overview: Publish
           <i className="status-dot" data-tone={channel.state === 'connected' && !isPaused(channel) ? 'live' : 'wait'} aria-hidden="true" />
           {channel.title}
         </span>
-        <p>{status}{streamers ? ` Proposed for ${streamers} ${streamers === 1 ? 'streamer' : 'streamers'}.` : ''}</p>
+        <p>{status}{streamers ? ` Proposed for ${streamers} ${streamers === 1 ? 'streamer' : 'streamers'}.` : ''}{channel.auto_publish_since ? ' Publishes approved clips automatically.' : ''}</p>
         {channel.state === 'connected' && signInNote(channel) && <p className={signInEndingSoon(channel) ? 'text-status-wait' : undefined}>{signInNote(channel)}</p>}
         <CommandError error={removal.error ?? connect.error} />
       </div>

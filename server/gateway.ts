@@ -44,7 +44,7 @@ const commands = [
   route('/v1/publishing/youtube/(?:connect|callback)'),
   route('/v1/publishing/channels/[0-9]+'),
   route('/v1/publications'),
-  route('/v1/publications/[0-9]+/(?:retry|cancel|confirm)'),
+  route('/v1/publications/[0-9]+/(?:retry|cancel|confirm|schedule)'),
 ]
 const deletions = [
   route(`/v1/(?:clips|jobs|scans|layouts)/${identifier}`),

@@ -492,10 +492,18 @@ test('owner connects a YouTube channel and publishes an approved clip', async ({
     await form.getByRole('button', { name: 'Publish', exact: true }).click()
     await expect(form.getByRole('alert')).toContainText('YouTube doesn’t allow < or >')
     await form.getByLabel('Title').fill('The heist goes wrong')
+    // Scheduled for later, then sent straight away from the clip page.
+    await form.getByRole('radio', { name: 'Schedule' }).click()
+    await expect(form.getByLabel('Publish at')).toBeVisible()
     const queued = page.waitForRequest((request) => request.method() === 'POST' && new URL(request.url()).pathname === '/v1/publications')
-    await form.getByRole('button', { name: 'Publish', exact: true }).click()
-    expect((await queued).postDataJSON().items[0].metadata.tags).toEqual(['gaming', 'Fixture creator', 'heist'])
-    await expect(page.getByText('Queued for Fixture Channel')).toBeVisible()
+    await form.getByRole('button', { name: 'Schedule', exact: true }).click()
+    const sent = (await queued).postDataJSON().items[0]
+    expect(sent.metadata.tags).toEqual(['gaming', 'Fixture creator', 'heist'])
+    expect(new Date(sent.publish_at).getTime()).toBeGreaterThan(Date.now())
+    await expect(page.getByText('Scheduled for Fixture Channel')).toBeVisible()
+    // The row waits with the chosen time and no progress bar until it is sent.
+    await expect(page.getByRole('progressbar')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Publish now' }).click()
     // Each refresh of the clip's uploads moves the fixture's upload one step on.
     await expect(page.getByText('Published, kept private by YouTube')).toBeVisible({ timeout: 20_000 })
     await expect(page.getByRole('link', { name: 'Open on YouTube' })).toHaveAttribute('href', 'https://youtube.com/shorts/abcdefghijk')
