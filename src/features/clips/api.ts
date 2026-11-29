@@ -145,6 +145,7 @@ const editInputs = z.object({
   can_edit: z.boolean(),
   reason: z.string().nullish(),
   source_duration_ms: z.number().optional(),
+  max_duration_ms: z.number().int().positive().optional(),
   allowed_layouts: z.array(z.string()).optional(),
   current_decision: z.object({
     start_ms: z.number().optional(), end_ms: z.number().optional(), caption: z.string().optional(), layout: z.string().optional(),

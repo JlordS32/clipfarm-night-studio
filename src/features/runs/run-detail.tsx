@@ -3,18 +3,14 @@ import { Loading, SkeletonRows } from '../../shared/skeleton'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../../shared/api'
 import { CommandError, QueryError } from '../../shared/feedback'
+import { artifactUrl } from '../../shared/artifact-url'
 import { dateLabel, externalUrl, label, offset, sentence } from '../../shared/presentation'
 import { busyStates, changeRun, retryStates, runQuery } from './api'
+import { isPassed, jobOutcome } from './job-outcome'
+import { PassActions } from './pass-actions'
 import { useToast } from '../../shared/use-toast'
 import { Button } from '@/components/ui/button'
 import { EditorVerdict } from '../../shared/editor-verdict'
-
-const outcomeLabels: Record<string, string> = {
-  reject: 'Skipped by the editor',
-  needs_review: 'Needs your review',
-  ready_for_review: 'Clip ready for review',
-  keep: 'Kept by the editor',
-}
 
 export function RunDetailPage() {
   const { runId } = useParams()
@@ -44,17 +40,30 @@ function RunDetail({ runId }: { runId: string }) {
   const capture = run?.source_metadata.capture_context
   const window = run?.source_metadata.video_link
   const recording = run?.source_metadata.origin?.scan_id
+  const passed = run && isPassed(run)
+  const moment = run?.passed_moment
+  const outcome = run && jobOutcome(run)
   return (
     <section className="grid gap-4">
-      <Link className="text-sm text-muted-foreground hover:text-ink" to={run?.source_metadata.origin?.scan_id ? `/recordings/${encodeURIComponent(run.source_metadata.origin.scan_id)}` : '/jobs'}>{run?.source_metadata.origin?.scan_id ? '← Back to recording' : '← All clip jobs'}</Link>
+      <Link className="text-sm text-muted-foreground hover:text-ink" to={passed ? '/jobs?show=passed' : recording ? `/recordings/${encodeURIComponent(recording)}` : '/jobs'}>
+        {passed ? '← Passed jobs' : recording ? '← Back to recording' : '← All clip jobs'}
+      </Link>
       <h1 className="text-3xl font-medium">{credit?.creator ?? 'Clip job'}</h1>
       {query.isPending && <Loading label="Loading clip job…"><SkeletonRows count={4} className="rounded-lg border border-line bg-panel" /></Loading>}
       <QueryError query={query} what="this clip job" />
+      {passed && <section className="panel grid gap-3" aria-labelledby="recorded-moment-heading">
+        <h2 id="recorded-moment-heading" className="font-medium">Recorded moment</h2>
+        {moment?.source_artifact_id
+          ? <video className="aspect-video max-h-[60vh] w-full rounded-md bg-ground" controls playsInline preload="metadata"
+            aria-labelledby="recorded-moment-heading" src={artifactUrl(moment.source_artifact_id)} />
+          : <p className="text-sm text-muted-foreground">The recorded video is unavailable.</p>}
+        {run.editorial && <EditorVerdict verdict={run.editorial} />}
+        {moment?.pass_job_id && <PassActions key={moment.pass_job_id} runId={runId} passJobId={moment.pass_job_id} />}
+      </section>}
       {run && <div className="grid gap-5 lg:grid-cols-2 lg:items-start"><div className="panel grid gap-3">
         <p className="wrap-anywhere font-mono text-xs text-muted-foreground">{run.id}</p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-          <dt>Status</dt><dd className="text-muted-foreground">{sentence(run.state)}</dd>
-          <dt>Outcome</dt><dd>{run.disposition ? outcomeLabels[run.disposition] ?? sentence(run.disposition) : 'Not decided yet'}</dd>
+          <dt>Outcome</dt><dd className={passed ? 'text-status-wait' : 'text-muted-foreground'}>{outcome?.label}</dd>
           <dt>Created</dt><dd>{dateLabel(run.created_at)}</dd>
           {window && <><dt>Requested range</dt><dd>{offset(window.start_ms ?? 0)} to {window.end_ms == null ? 'automatic end' : offset(window.end_ms)}</dd></>}
           {capture && <><dt>Capture window</dt><dd>{offset(capture.start_ms)} to {offset(capture.end_ms)} (capture-relative)</dd></>}
@@ -67,7 +76,9 @@ function RunDetail({ runId }: { runId: string }) {
           {busyStates.has(run.state) && <Button variant="outline" type="button" disabled={command.isPending} onClick={() => command.mutate('cancel')}>Cancel job</Button>}
         </div>
         <CommandError error={command.error} />
-        {run.editorial && <div className="border-t border-line pt-3"><EditorVerdict verdict={run.editorial} /></div>}
+        {run.pass_recovery?.action === 'make_clip' && run.current_revision_id &&
+          <p className="text-sm text-status-wait">Made over the editor’s pass</p>}
+        {run.editorial && !passed && <div className="border-t border-line pt-3"><EditorVerdict verdict={run.editorial} /></div>}
         </div><div className="panel grid gap-3"><h2 className="font-medium">Processing stages</h2>
         {run.jobs.length === 0 && <p className="text-muted-foreground">No stages recorded yet.</p>}
         <ol className="divide-y divide-line">

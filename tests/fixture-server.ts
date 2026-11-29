@@ -449,14 +449,32 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
         id: index + 1, revision: index, artifact_id: artifact, decision: { title: 'Fixture clip', disposition: 'keep' },
       })),
     })
-    case '/v1/jobs': return json(response, [
+    case '/v1/jobs/counts':
+    case '/v1/jobs': {
+      const jobs = [
       ...Object.entries(jobStates).map(([id, state]) => ({
         ...run, id, state, current_revision_id: null,
         source_metadata: id === 'fixture-running' ? {
           credit: null, origin: { scan_id: scan.id, candidate_id: 2 }, video_link: { url, start_ms: 30000, end_ms: 45000 },
         } : { ...run.source_metadata, origin: null },
       })), run,
-    ])
+      ]
+      const states: Record<string, string> = {
+        queued: 'active', running: 'active', waiting_quota: 'waiting', auth_required: 'waiting',
+        blocked: 'waiting', failed: 'failed', expired: 'failed', succeeded: 'done', cancelled: 'done',
+      }
+      const groupOf = ({ state }: (typeof jobs)[number]) => states[state]
+      if (path.endsWith('/counts')) {
+        const counts: Record<string, number> = {}
+        for (const job of jobs) {
+          const group = groupOf(job)
+          counts[group] = (counts[group] ?? 0) + 1
+        }
+        return json(response, counts)
+      }
+      const group = new URL(request.url ?? '/', 'http://localhost').searchParams.get('group')
+      return json(response, group ? jobs.filter((job) => groupOf(job) === group) : jobs)
+    }
     case '/v1/jobs/sample-run': return json(response, run)
     case '/v1/agent/status': return json(response, { state: accountState, reason: accountState === 'ready' ? null : 'usage_limit', active_invocations: 0, editorial_enabled: true })
     case '/v1/editorial/providers': return json(response, { providers: [editorialProvider('codex'), editorialProvider('claude')] })

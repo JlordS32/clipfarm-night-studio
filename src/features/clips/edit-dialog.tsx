@@ -21,7 +21,7 @@ import { Textarea } from '@/components/ui/textarea'
 
 const millisecondsPerSecond = 1000
 const minimumCueMs = 10
-// The editorial duration policy caps a clip at a minute.
+// Older backends omit the edit duration limit.
 const maximumClipMs = 60_000
 // Layouts that place the streamer's camera, so they need a webcam box.
 const facecamLayouts = ['react', 'stack']
@@ -107,7 +107,8 @@ function EditForm({ runId, revisionId, inputs, canReview, done }: {
     const [start, end] = range
     if (start !== decision.start_ms) payload.start_ms = start
     if (end !== decision.end_ms) payload.end_ms = end
-    if (end - start > maximumClipMs) return setValidation('Keep the clip to 60 seconds or less.')
+    const maxDuration = inputs.max_duration_ms ?? maximumClipMs
+    if (end - start > maxDuration) return setValidation(`Keep the clip to ${maxDuration / millisecondsPerSecond} seconds or less.`)
     if (layout && layout !== decision.layout) payload.layout = layout
     // A clip keeps its title unless the owner types a new one; clearing it is not a title.
     const title = String(fields.get('title') ?? '').trim()

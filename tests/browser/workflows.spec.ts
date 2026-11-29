@@ -1365,7 +1365,20 @@ test('owner sees why the editor skipped a picked moment and which jobs were dele
     const run = { id: 'skipped-run', state: 'succeeded', disposition: 'reject', current_revision_id: null, created_at: '2026-11-24',
       source_metadata: { credit: { creator: 'Fixture creator', original_url: url }, video_link: { start_ms: 1000, end_ms: 10000, url },
         origin: { scan_id: 'skipped-scan' } },
-      jobs: [{ id: 1, stage: 'select', status: 'succeeded', attempts: 1, revision: 0 }], invocations: [], editorial: verdict }
+      jobs: [{ id: 1, stage: 'select', status: 'succeeded', attempts: 1, revision: 0 }], invocations: [], editorial: verdict,
+      passed_moment: { source_artifact_id: 'b'.repeat(64), pass_job_id: 1 } }
+    let passJobId = run.passed_moment.pass_job_id
+    let queued = false
+    const recoveryCommands: unknown[] = []
+    await page.route('**/v1/jobs/counts*', route => route.fulfill({ json: { passed: queued ? 0 : 1 } }))
+    await page.route(/\/v1\/jobs\?.*\bgroup=passed\b/, route => route.fulfill({ json: queued ? [] : [run] }))
+    await page.route('**/v1/jobs/skipped-run/recover-pass', async (route) => {
+      const command = route.request().postDataJSON()
+      recoveryCommands.push(command)
+      if (command.action === 'make_clip') queued = true
+      else passJobId += 1
+      await route.fulfill({ status: 202, json: { id: run.id } })
+    })
     await page.route('**/v1/scans/skipped-scan', route => route.fulfill({ json: {
       id: 'skipped-scan', url, model: 'fixture-model', name: 'Skipped fixture', created_at: '2026-11-24',
       state: 'ready', coverage: [[0, 120000]], gaps: [], scanned_through_ms: 120000, scan_end_ms: 120000,
@@ -1376,7 +1389,9 @@ test('owner sees why the editor skipped a picked moment and which jobs were dele
         evidence: { summary: 'Loud moment' }, preview_url: url, run_id: 'deleted-run',
         run: { state: 'failed', disposition: null, current_revision_id: null, deleted_at: '2026-11-23', clip_deleted_at: '2026-11-23' } }],
     } }))
-    await page.route('**/v1/jobs/skipped-run', route => route.fulfill({ json: run }))
+    await page.route('**/v1/jobs/skipped-run', route => route.fulfill({ json: queued
+      ? { ...run, state: 'queued', disposition: null, passed_moment: null }
+      : { ...run, passed_moment: { ...run.passed_moment, pass_job_id: passJobId } } }))
     await page.goto('/recordings/skipped-scan')
     if (!ownerSession) {
       await page.getByLabel('Sign-in code').fill('clipfarmTestCode0123456789abcdef')
@@ -1393,9 +1408,28 @@ test('owner sees why the editor skipped a picked moment and which jobs were dele
     await expect(player.getByText('Why the editor skipped it')).toBeVisible()
     await expect(player.getByText('Streamer reaction is too subdued')).toBeVisible()
     await row.getByRole('link', { name: 'Details' }).click()
-    await expect(page.getByText('Skipped by the editor')).toBeVisible()
+    await expect(page.getByText('Editor passed · no clip')).toBeVisible()
     await expect(page.getByText('Why the editor skipped it')).toBeVisible()
     await expect(page.getByText('No complete setup-payoff arc')).toBeVisible()
+    const video = page.getByRole('region', { name: 'Recorded moment' }).locator('video')
+    await expect(video).toHaveAttribute('src', `/v1/artifacts/${run.passed_moment.source_artifact_id}`)
+    await expect.poll(() => video.evaluate((player) => (player as HTMLVideoElement).readyState)).toBeGreaterThan(0)
+    await page.getByRole('link', { name: 'Passed jobs' }).click()
+    await expect(page.getByRole('tab', { name: /Passed\s*1/ })).toBeVisible()
+    const passedRow = page.getByRole('row').filter({ hasText: verdict.reason })
+    await expect(passedRow.getByText('Editor passed · no clip')).toBeVisible()
+    await passedRow.getByRole('link', { name: 'Skipped fixture' }).click()
+    await page.getByRole('button', { name: 'Ask the editor again' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Ask the editor again' })
+    await expect(dialog.getByText(/one editor call/)).toBeVisible()
+    await dialog.getByLabel('Note for the editor').fill('The joke at 0:42 is the clip')
+    await dialog.getByRole('button', { name: 'Ask again' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Make clip anyway' })).toBeEnabled()
+    await expect.poll(() => recoveryCommands).toEqual([{ action: 'ask_again', pass_job_id: 1, note: 'The joke at 0:42 is the clip' }])
+    await page.getByRole('button', { name: 'Make clip anyway' }).click()
+    await expect(page.getByText('Queued', { exact: true }).first()).toBeVisible()
+    expect(recoveryCommands.at(-1)).toEqual({ action: 'make_clip', pass_job_id: 2 })
   } finally {
     await context.close()
   }

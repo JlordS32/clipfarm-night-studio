@@ -179,6 +179,8 @@ function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipRevie
       <header className="clip-review-header">
         <div className="min-w-0">
           <h2 className="text-2xl leading-tight font-semibold tracking-tight wrap-anywhere">{revision?.decision?.title || 'Rendered clip'}</h2>
+          {run.data?.pass_recovery?.action === 'make_clip' &&
+            <p className="mt-1 text-sm text-status-wait">Made over the editor’s pass</p>}
           {(credit?.creator || source || profileId) && <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
             {profileId
               ? <Link className="inline-flex items-center gap-2 hover:text-ink hover:underline" to={`/streamers/${encodeURIComponent(profileId)}`}>

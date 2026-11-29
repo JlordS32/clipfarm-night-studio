@@ -14,11 +14,16 @@ const resumePath = '/v1/operations/resume-account'
 const pageSize = 30
 const id = z.string().min(1)
 const maybeText = z.string().nullish()
+const artifactId = z.string().regex(/^[a-f0-9]{64}$/)
+const jobGroups = z.enum(['active', 'waiting', 'failed', 'passed', 'done'])
+const passAction = z.enum(['make_clip', 'ask_again'])
 const run = z.object({
   id,
   state: z.string(),
   disposition: maybeText,
   current_revision_id: z.number().nullable(),
+  approved_revision_id: z.number().nullish(),
+  editorial: editorialVerdict.nullish(),
   profile_id: id.nullish(),
   created_at: z.string(),
   source_metadata: z.object({
@@ -26,14 +31,15 @@ const run = z.object({
     video_link: z.object({ start_ms: z.number().nullish(), end_ms: z.number().nullish(), url: maybeText }).nullish(),
     origin: z.object({ scan_id: id.optional(), candidate_id: z.number().int().positive().nullish() }).nullish(),
     capture_context: z.object({ start_ms: z.number(), end_ms: z.number() }).nullish(),
-    media_artifact_id: z.string().regex(/^[a-f0-9]{64}$/).nullish(),
+    media_artifact_id: artifactId.nullish(),
     profile_id: id.nullish(),
   }),
 })
 const runDetail = run.extend({
   jobs: z.array(z.object({ id: z.number(), stage: z.string(), status: z.string(), attempts: z.number(), revision: z.number() })),
   invocations: z.array(z.object({ id: z.number(), state: z.string() })),
-  editorial: editorialVerdict.nullish(),
+  passed_moment: z.object({ source_artifact_id: artifactId.nullish(), pass_job_id: z.number().int().positive().nullish() }).nullish(),
+  pass_recovery: z.object({ action: passAction, note: maybeText }).nullish(),
 })
 const accountState = z.object({
   state: z.string(), reason: maybeText, reset_at: maybeText, active_invocations: z.number(),
@@ -51,6 +57,8 @@ const account = accountState.extend({
 const jobUrl = (runId: string) => `${jobsPath}/${encodeURIComponent(runId)}`
 
 export type Run = z.infer<typeof run>
+export type JobGroup = z.infer<typeof jobGroups>
+export type PassAction = z.infer<typeof passAction>
 export type ProviderAccountState = z.infer<typeof accountState> & { provider?: string }
 export const busyStates = new Set(['queued', 'running'])
 export const retryStates = new Set(['failed', 'blocked', 'waiting_quota', 'auth_required'])
@@ -60,14 +68,15 @@ export function loadedRuns(pages: Run[][] | undefined) {
   return [...new Map(pages?.flat().map(run => [run.id, run])).values()]
 }
 
-export function runListQuery(profileId?: string | null) {
+export function runListQuery(profileId?: string | null, group?: JobGroup) {
   return infiniteQueryOptions({
-    queryKey: ['runs', 'pages', profileId ?? ''],
+    queryKey: ['runs', 'pages', profileId ?? '', group ?? ''],
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) => {
       const params = new URLSearchParams({ limit: String(pageSize) })
       if (pageParam) params.set('before', pageParam)
       if (profileId) params.set('profile_id', profileId)
+      if (group) params.set('group', group)
       return readJson(`${jobsPath}?${params}`, z.array(run), signal)
     },
     getNextPageParam: (page) => page.length === pageSize ? page.at(-1)?.created_at : undefined,
@@ -76,6 +85,15 @@ export function runListQuery(profileId?: string | null) {
 }
 
 export const runPages = runListQuery()
+
+export function jobCountsQuery(profileId?: string | null) {
+  const query = profileId ? `?profile_id=${encodeURIComponent(profileId)}` : ''
+  return queryOptions({
+    queryKey: ['runs', 'counts', profileId ?? ''],
+    queryFn: ({ signal }) => readJson(`${jobsPath}/counts${query}`, z.partialRecord(jobGroups, z.number().int().nonnegative()), signal),
+    refetchInterval: liveRefreshMs,
+  })
+}
 
 export function runQuery(runId: string) {
   return queryOptions({
@@ -110,6 +128,10 @@ export function accountStates(data: z.infer<typeof account>): ProviderAccountSta
 
 export function changeRun(runId: string, action: 'retry' | 'cancel') {
   return postJson(`${jobUrl(runId)}/${action}`, z.object({ id }))
+}
+
+export function recoverPass(runId: string, passJobId: number, action: PassAction, note?: string) {
+  return postJson(`${jobUrl(runId)}/recover-pass`, z.object({ id }), { pass_job_id: passJobId, action, note })
 }
 
 // With `retryUnresolved` the owner accepts that a request with an unknown outcome may run again.
