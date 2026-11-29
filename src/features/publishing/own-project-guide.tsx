@@ -1,5 +1,4 @@
-import { ArrowUpRight, ChevronDown } from 'lucide-react'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { ArrowUpRight } from 'lucide-react'
 import { callbackAddress, type SignInProvider } from './api'
 
 type Step = { text: string; link?: { href: string; label: string } }
@@ -12,7 +11,7 @@ const meta = 'https://developers.facebook.com'
 // Each step with the page it happens on, so the owner never hunts through a developer console's menus.
 const guides: Record<SignInProvider, Guide> = {
   youtube: {
-    title: 'How to set up your own Google project',
+    title: 'Set up your own Google project',
     steps: () => [
       { text: 'Create a project in Google Cloud.', link: { href: `${google}/projectcreate`, label: 'New project' } },
       { text: 'Enable the YouTube Data API v3 for it.', link: { href: `${google}/apis/library/youtube.googleapis.com`, label: 'YouTube Data API v3' } },
@@ -25,7 +24,7 @@ const guides: Record<SignInProvider, Guide> = {
     note: 'About ten minutes, and free. Your project gets its own 100 uploads a day. Uploads keep the visibility you choose; the audit is only needed for more than 100 a day.',
   },
   tiktok: {
-    title: 'How to set up your TikTok app',
+    title: 'Set up your TikTok app',
     steps: (address) => [
       { text: 'Create an app in TikTok for Developers.', link: { href: `${tiktok}/apps`, label: 'Manage apps' } },
       { text: 'Add Login Kit with the platform Desktop, and the Content Posting API with Direct Post turned on.' },
@@ -36,7 +35,7 @@ const guides: Record<SignInProvider, Guide> = {
     note: 'Until TikTok audits your app, it only takes posts set to Only me, while your TikTok account is private. Request the audit from the app’s Content Posting API page to post publicly.',
   },
   meta: {
-    title: 'How to set up your Meta app',
+    title: 'Set up your Meta app',
     steps: (address) => [
       { text: 'Create an app of type Business in Meta for Developers, and add Facebook Login for Business.', link: { href: `${meta}/apps/creation/`, label: 'Create app' } },
       { text: `Under Facebook Login settings, add this to Valid OAuth Redirect URIs: ${address}. If Meta refuses an http address, turn off Enforce HTTPS while the app is in Development mode.` },
@@ -48,27 +47,18 @@ const guides: Record<SignInProvider, Guide> = {
   },
 }
 
-// How to bring your own app for a platform, so its posts use your own allowance.
-export function SetupGuide({ provider }: { provider: SignInProvider }) {
+// How to bring your own app for a platform, step by step with the page each step happens on.
+export function SetupSteps({ provider }: { provider: SignInProvider }) {
   const guide = guides[provider]
-  return <Collapsible className="px-5 py-3">
-    <CollapsibleTrigger className="group inline-flex cursor-pointer items-center gap-1 text-sm font-medium">
-      {guide.title}
-      <ChevronDown className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
-    </CollapsibleTrigger>
-    <CollapsibleContent>
-      <ol className="mt-3 grid list-decimal gap-2 pl-5 text-sm">
-        {guide.steps(callbackAddress(provider)).map((step) => <li key={step.text} className="wrap-anywhere">
-          {step.text}
-          {step.link && <> <a className="inline-flex items-center gap-0.5 text-primary hover:underline" href={step.link.href} target="_blank" rel="noreferrer">
-            {step.link.label}<ArrowUpRight className="size-3.5" aria-hidden="true" /></a></>}
-        </li>)}
-      </ol>
-      <p className="mt-3 text-sm text-muted-foreground">{guide.note}</p>
-    </CollapsibleContent>
-  </Collapsible>
-}
-
-export function OwnProjectGuide() {
-  return <SetupGuide provider="youtube" />
+  return <div className="grid gap-3">
+    <h3 className="text-sm font-medium">{guide.title}</h3>
+    <ol className="grid list-decimal gap-2 pl-5 text-sm">
+      {guide.steps(callbackAddress(provider)).map((step) => <li key={step.text} className="wrap-anywhere">
+        {step.text}
+        {step.link && <> <a className="inline-flex items-center gap-0.5 text-primary hover:underline" href={step.link.href} target="_blank" rel="noreferrer">
+          {step.link.label}<ArrowUpRight className="size-3.5" aria-hidden="true" /></a></>}
+      </li>)}
+    </ol>
+    <p className="text-sm text-muted-foreground">{guide.note}</p>
+  </div>
 }

@@ -467,9 +467,12 @@ test('owner connects a YouTube channel and publishes an approved clip', async ({
   try {
     const page = await context.newPage()
     await page.goto('/settings/publishing')
-    const channels = page.getByRole('region', { name: 'YouTube channels' })
+    // Connected channels from every platform share one list; each platform has one row to connect it.
+    const channels = page.getByRole('region', { name: 'Channels' })
+    const youtubeRow = page.getByRole('group', { name: 'YouTube' })
     await expect(channels).toContainText('No channels yet')
-    await channels.getByRole('button', { name: 'Connect YouTube' }).click()
+    await expect(youtubeRow).toContainText('Ready · Uploads keep the visibility you choose.')
+    await youtubeRow.getByRole('button', { name: 'Connect', exact: true }).click()
     const connect = page.getByRole('dialog', { name: 'Connect a YouTube channel' })
     await expect(connect).toContainText('You’re responsible for what you publish.')
     // The fixture's sign-in returns straight to the callback page, as Google would after consent.
@@ -491,9 +494,10 @@ test('owner connects a YouTube channel and publishes an approved clip', async ({
     await page.unroute('**/v1/publishing/channels')
     await page.reload()
     // Bringing your own project is explained step by step.
-    await page.getByRole('button', { name: 'How to set up your own Google project' }).click()
+    // Its keys and the steps to make your own Google project open in the platform's row.
+    await youtubeRow.getByRole('button', { name: 'Keys' }).click()
     await expect(page.getByRole('link', { name: /YouTube Data API v3/ })).toHaveAttribute('href', /youtube\.googleapis\.com/)
-    await expect(channels).toContainText('YouTube posts each upload with the visibility you choose.')
+    await expect(youtubeRow).toContainText('Your Google project')
 
     await page.goto('/clips/fixture-still')
     await page.getByRole('button', { name: 'Publish to YouTube' }).click()
@@ -533,19 +537,21 @@ test('owner connects a YouTube channel and publishes an approved clip', async ({
 
     // One Meta sign-in connects a Facebook Page and the Instagram account linked to it, each on its own limit.
     await page.goto('/settings/publishing')
-    const meta = page.getByRole('region', { name: 'Instagram and Facebook' })
-    await expect(meta).toContainText('No channels yet')
-    await page.getByRole('button', { name: 'How to set up your Meta app' }).click()
+    const meta = page.getByRole('group', { name: 'Instagram and Facebook' })
+    await expect(meta).toContainText('Ready · Reels are always public.')
+    await meta.getByRole('button', { name: 'Keys' }).click()
     await expect(meta).toContainText('/oauth/meta/callback')
-    await meta.getByRole('button', { name: 'Connect Instagram and Facebook' }).click()
+    await expect(meta).toContainText('Your Meta app')
+    await meta.getByRole('button', { name: 'Connect', exact: true }).click()
     const metaConnect = page.getByRole('dialog', { name: 'Connect Instagram and Facebook' })
     await metaConnect.getByRole('button', { name: 'Continue to Facebook' }).click()
     await expect(page.getByText('Connected 2 Meta channels')).toBeVisible()
-    await expect(meta).toContainText('Fixture Page')
-    await expect(meta).toContainText('@fixtureclips')
-    await expect(meta).toContainText('0 of 50 posts today.')
-    await expect(page.getByRole('region', { name: 'YouTube channels' })).not.toContainText('Fixture Page')
-    await expect(page.getByRole('region', { name: 'TikTok' })).toContainText('No channels yet')
+    const allChannels = page.getByRole('region', { name: 'Channels' })
+    await expect(allChannels).toContainText('Fixture Page')
+    await expect(allChannels).toContainText('@fixtureclips')
+    await expect(allChannels).toContainText('0 of 50 posts today.')
+    await expect(page.getByRole('group', { name: 'Instagram and Facebook' })).toContainText('2 connected')
+    await expect(page.getByRole('group', { name: 'TikTok' })).toContainText('Ready · Only me until TikTok audits your app.')
 
     // Instagram takes a caption, no title or tags, and is always public; posting there needs no second-channel check.
     await page.goto('/clips/fixture-still')

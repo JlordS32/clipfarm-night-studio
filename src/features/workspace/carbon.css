@@ -498,3 +498,14 @@
 .schedule-choice button:hover {color:var(--color-ink)}
 .schedule-choice button[aria-checked=true] {background:var(--workspace-selected);color:var(--color-ink);box-shadow:inset 0 0 0 1px var(--color-line-hover)}
 .schedule-choice button:focus-visible {outline:2px solid var(--color-ring);outline-offset:1px}
+
+/* Publishing platforms: one row each, the same anatomy, with keys and steps opening inline underneath. */
+.platform-row + .platform-row {border-top:1px solid var(--color-line)}
+.platform-row-mark {display:flex;justify-content:center;gap:2px;width:38px;flex:none;padding-top:2px}
+.platform-row-status {color:var(--color-muted-foreground)}
+.platform-row-status[data-ready] {color:var(--color-ink)}
+.platform-row-chevron {transition:transform .15s ease}
+.platform-row button[aria-expanded=true] .platform-row-chevron {transform:rotate(180deg)}
+.platform-setup {display:grid;gap:20px;margin:0 20px 20px;padding:16px;border:1px solid var(--color-line);border-radius:8px;background:var(--workspace-inset)}
+.platform-setup-keys {margin:0 -16px -16px;border-top:1px solid var(--color-line)}
+.platform-setup-keys .settings-row {padding:14px 16px}

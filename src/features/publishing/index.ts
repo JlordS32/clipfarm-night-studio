@@ -1,6 +1,5 @@
 export { BulkPublishDialog } from './bulk-publish-dialog'
 export { PublishingBanner } from './publishing-banner'
-export { PublishingSettings } from './publishing-settings'
+export { PublishingChannels, PublishingPlatforms } from './publishing-settings'
 export { PublishPanel } from './publish-panel'
-export { OwnProjectGuide, SetupGuide } from './own-project-guide'
 export { usePublishedChannels } from './use-published-channels'

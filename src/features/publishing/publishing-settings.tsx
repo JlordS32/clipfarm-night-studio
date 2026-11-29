@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ChevronDown } from 'lucide-react'
 import { CommandError, QueryError } from '../../shared/feedback'
 import { PlatformMark } from '../../shared/platform-mark'
 import { dateLabel } from '../../shared/presentation'
@@ -8,91 +9,127 @@ import { SkeletonRows } from '../../shared/skeleton'
 import { useToast } from '../../shared/use-toast'
 import { disconnectChannel, publishingQuery, signInFor, type Channel, type ClientMode, type PublishingOverview, type SignInProvider } from './api'
 import { ChannelDialog } from './channel-dialog'
-import { isPaused, liveChannels, privateUploadsNote, providerLabels, rightsNote, signInEndingSoon, signInNote } from './presentation'
+import { SetupSteps } from './own-project-guide'
+import { isPaused, liveChannels, providerLabels, rightsNote, signInEndingSoon, signInNote } from './presentation'
 import { reconnectRequest, useConnect } from './use-connect'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
-const modeOptions: { value: ClientMode; label: string; hint: string }[] = [
-  { value: 'clipfarm', label: 'ClipFarm', hint: 'Sign in through ClipFarm’s Google project. Its daily upload limit is shared.' },
-  { value: 'own', label: 'Your Google project', hint: 'Sign in through the Google project saved below, on its own upload limit.' },
+const signIns: readonly SignInProvider[] = ['youtube', 'tiktok', 'meta']
+const modeOptions: { value: ClientMode; label: string }[] = [
+  { value: 'clipfarm', label: 'ClipFarm’s Google project' },
+  { value: 'own', label: 'Your Google project' },
 ]
-// What each sign-in connects and what the owner sees on the platform's page.
-const platformCopy: Record<SignInProvider, { empty: string; connect: string; dialog: string; continueLabel: string; keysMissing: string; privacy: string }> = {
+// How each platform is named on its row, what its sign-in connects, and what the owner sees on its page.
+const platformCopy: Record<SignInProvider, { name: string; reach: string; connect: string; dialog: string; continueLabel: string; needs: string; rule: string }> = {
   youtube: {
-    empty: 'Connect a YouTube channel to publish approved clips from the clip page or the gallery.',
+    name: 'YouTube',
+    reach: 'Shorts on your channels',
     connect: 'Connect YouTube',
     dialog: 'Google asks you to choose the channel and allow uploads. ClipFarm never sees your password.',
     continueLabel: 'Continue to Google',
-    keysMissing: 'YouTube sign-in isn’t set up yet. Save your Google project’s OAuth client under Your Google project below.',
-    privacy: privateUploadsNote,
+    needs: 'Needs a Google project’s keys',
+    rule: 'Uploads keep the visibility you choose.',
   },
   tiktok: {
-    empty: 'Connect a TikTok account to post approved clips to it.',
+    name: 'TikTok',
+    reach: 'Videos on your account',
     connect: 'Connect TikTok',
     dialog: 'TikTok asks you to allow ClipFarm to post videos to your account. ClipFarm never sees your password.',
     continueLabel: 'Continue to TikTok',
-    keysMissing: 'Save your TikTok app’s client key and secret below first.',
-    privacy: 'Until TikTok audits your app, posts can only be Only me, and your account must be private.',
+    needs: 'Needs your TikTok app’s keys',
+    rule: 'Only me until TikTok audits your app.',
   },
   meta: {
-    empty: 'Connect your Facebook Pages and the Instagram professional accounts linked to them.',
+    name: 'Instagram and Facebook',
+    reach: 'Reels on your Pages and their linked Instagram accounts',
     connect: 'Connect Instagram and Facebook',
     dialog: 'Facebook asks which Pages to share with ClipFarm. Each Page and the Instagram account linked to it become channels. ClipFarm never sees your password.',
     continueLabel: 'Continue to Facebook',
-    keysMissing: 'Save your Meta app’s ID and secret below first.',
-    privacy: 'Facebook and Instagram Reels are always public.',
+    needs: 'Needs your Meta app’s keys',
+    rule: 'Reels are always public.',
   },
 }
 
-// Connected channels of one sign-in with their limits and defaults, and a way to connect another.
-export function PublishingSettings({ provider = 'youtube' }: { provider?: SignInProvider }) {
+// Every connected channel on every platform, in one list.
+export function PublishingChannels() {
   const query = useQuery(publishingQuery)
+  const channels = liveChannels(query.data)
   return <>
     <QueryError query={query} what="publishing channels" />
     {query.isPending && <SkeletonRows count={2} className="settings-rows" />}
-    {query.data && <Channels overview={query.data} provider={provider} />}
+    {query.data && channels.map((channel) => <ChannelRow key={channel.id} channel={channel} overview={query.data} />)}
+    {query.data && !channels.length && <div className="settings-row">
+      <div><span className="settings-label">No channels yet</span><p>Connect a platform below to publish approved clips from the clip page or the gallery.</p></div>
+    </div>}
   </>
 }
 
-function Channels({ overview, provider }: { overview: PublishingOverview; provider: SignInProvider }) {
+// Each platform the same way: what it reaches, whether it is ready, a way to connect, and its keys and steps.
+export function PublishingPlatforms({ keys }: { keys: (provider: SignInProvider) => ReactNode }) {
+  const query = useQuery(publishingQuery)
+  return <>
+    <QueryError query={query} what="publishing platforms" />
+    {query.isPending && <SkeletonRows count={3} className="settings-rows" />}
+    {query.data && signIns.map((provider) => <PlatformRow key={provider} provider={provider} overview={query.data} keys={keys(provider)} />)}
+  </>
+}
+
+function PlatformRow({ provider, overview, keys }: { provider: SignInProvider; overview: PublishingOverview; keys: ReactNode }) {
   const youtube = provider === 'youtube'
-  const available = youtube ? modeOptions.filter((option) => overview.clients[option.value])
+  const copy = platformCopy[provider]
+  const modes = youtube ? modeOptions.filter((option) => overview.clients[option.value])
     : overview.platforms[provider] ? [modeOptions[1]] : []
+  const ready = modes.length > 0
   const [mode, setMode] = useState<ClientMode | undefined>(undefined)
-  const chosen = available.find((option) => option.value === mode) ?? available[0]
+  const chosen = modes.find((option) => option.value === mode) ?? modes[0]
+  const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const connect = useConnect()
-  const copy = platformCopy[provider]
-  const channels = liveChannels(overview).filter((channel) => signInFor[channel.provider] === provider)
+  const connected = liveChannels(overview).filter((channel) => signInFor[channel.provider] === provider).length
+  const status = ready ? `${connected ? `${connected} connected` : 'Ready'} · ${copy.rule}` : copy.needs
+  const panelId = `platform-${provider}-setup`
 
-  return <>
-    {channels.map((channel) => <ChannelRow key={channel.id} channel={channel} overview={overview} />)}
-    {!channels.length && <div className="settings-row">
-      <div><span className="settings-label">No channels yet</span><p>{copy.empty}</p></div>
-    </div>}
+  return <div className="platform-row" data-open={open || undefined} role="group" aria-label={copy.name}>
     <div className="settings-row">
-      <div>
-        <span className="settings-label">{youtube ? 'Connect a channel' : 'Connect'}</span>
-        <p>{available.length ? youtube ? chosen?.hint : copy.privacy : copy.keysMissing}</p>
+      <div className="flex min-w-0 items-start gap-3">
+        <span className="platform-row-mark">{provider === 'meta'
+          ? <><PlatformMark platform="instagram" size={18} /><PlatformMark platform="facebook" size={18} /></>
+          : <PlatformMark platform={provider} size={18} />}</span>
+        <div className="min-w-0">
+          <span className="settings-label">{copy.name}</span>
+          <p>{copy.reach}</p>
+          <p className="platform-row-status" data-ready={ready || undefined}>{status}</p>
+        </div>
       </div>
-      <div className="settings-control wide">
-        {available.length > 1 && <Select aria-label="Sign in through" value={chosen?.value} className="mt-0"
-          options={available.map(({ value, label }) => ({ value, label }))} onChange={(value) => setMode(value as ClientMode)} />}
-        <Button type="button" disabled={!chosen || connect.isPending} onClick={() => setConfirming(true)}>
-          {connect.isPending ? 'Opening sign-in…' : channels.length ? youtube ? 'Connect another channel' : 'Connect again' : copy.connect}
+      <div className="settings-control">
+        <Button type="button" variant={ready ? 'ghost' : 'outline'} size="sm" aria-expanded={open} aria-controls={panelId}
+          onClick={() => setOpen(!open)}>
+          {ready ? 'Keys' : 'Set up'}<ChevronDown className="platform-row-chevron" aria-hidden="true" />
+        </Button>
+        {/* The bright button marks only a platform waiting for its first connection. */}
+        <Button type="button" size="sm" variant={connected ? 'outline' : 'default'} disabled={!ready || connect.isPending} onClick={() => setConfirming(true)}>
+          {connected ? 'Connect another' : 'Connect'}
         </Button>
       </div>
     </div>
-    {youtube && channels.length > 0 && <p className="px-5 py-3 text-sm text-muted-foreground">{privateUploadsNote}</p>}
-    <Dialog open={confirming} onOpenChange={(open) => { if (!connect.isPending) setConfirming(open) }}>
+    {open && <div id={panelId} className="platform-setup">
+      {youtube && modes.length > 1 && <label className="grid max-w-sm gap-2 text-sm">Sign in through
+        <Select aria-label="Sign in through" value={chosen?.value} className="mt-0" options={modes}
+          onChange={(value) => setMode(value as ClientMode)} />
+        <span className="text-xs text-muted-foreground">ClipFarm’s project shares its 100 uploads a day; your own project has its own.</span>
+      </label>}
+      <SetupSteps provider={provider} />
+      <div className="platform-setup-keys">{keys}</div>
+    </div>}
+    <Dialog open={confirming} onOpenChange={(next) => { if (!connect.isPending) setConfirming(next) }}>
       <DialogContent className="border-line-hover bg-popover sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="font-medium">{youtube ? 'Connect a YouTube channel' : copy.connect}</DialogTitle>
           <DialogDescription>{copy.dialog}</DialogDescription>
         </DialogHeader>
         <p className="text-sm">{rightsNote}</p>
-        <p className="text-sm text-muted-foreground">{copy.privacy}</p>
+        <p className="text-sm text-muted-foreground">{copy.rule}</p>
         <CommandError error={connect.error} />
         <DialogFooter>
           <DialogClose asChild><Button variant="outline" type="button" disabled={connect.isPending}>Not now</Button></DialogClose>
@@ -102,7 +139,7 @@ function Channels({ overview, provider }: { overview: PublishingOverview; provid
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  </>
+  </div>
 }
 
 function ChannelRow({ channel, overview }: { channel: Channel; overview: PublishingOverview }) {

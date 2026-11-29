@@ -106,6 +106,5 @@ export function managedModels(group: CredentialGroup, name: string): { id: strin
 // Credential groups by where Settings shows them: provider keys under Keys, LLM API keys under Editorial.
 export const editorialKeyGroups = ['anthropic', 'openai', 'openrouter', 'compatible'] as const
 export const providerKeyGroups = ['twitch'] as const
-export const publishingKeyGroups = ['youtube'] as const
-export const tiktokKeyGroups = ['tiktok'] as const
-export const metaKeyGroups = ['meta'] as const
+// The keys of each publishing platform's app, shown inside that platform's row.
+export const platformKeyGroups = { youtube: ['youtube'], tiktok: ['tiktok'], meta: ['meta'] } as const

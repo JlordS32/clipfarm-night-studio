@@ -13,8 +13,8 @@ import { useToast } from '../../shared/use-toast'
 import { operationalFields, saveSettings, settingsQuery, type OperationalSettings, type Settings } from './api'
 import { EditorialProviders } from './editorial-providers'
 import { CredentialsPanel } from './credentials'
-import { editorialKeyGroups, metaKeyGroups, providerKeyGroups, publishingKeyGroups, tiktokKeyGroups } from './credentials-api'
-import { OwnProjectGuide, PublishingSettings, SetupGuide } from '../publishing'
+import { editorialKeyGroups, platformKeyGroups, providerKeyGroups } from './credentials-api'
+import { PublishingChannels, PublishingPlatforms } from '../publishing'
 import { modelSource, useEditorialModelOptions, type EditorialSource } from './models'
 import { Select } from '../../shared/select'
 import { Button } from '@/components/ui/button'
@@ -186,26 +186,15 @@ export function SettingsPage() {
             additionalModels={query.data.editorial_models}
             selectedRuntime={query.data.operational.editorial_runtime ?? query.data.environment.editorial_runtime} />
           {path === 'publishing' && <>
-            <SettingsSection id="youtube-channels" title="YouTube channels"
-              description="Each channel signs in with Google once. Approved clips are uploaded in the background, one at a time.">
-              <SectionErrorBoundary what="publishing channels"><PublishingSettings /></SectionErrorBoundary>
+            <SettingsSection id="channels" title="Channels"
+              description="Where approved clips go. Each uploads in the background, one at a time.">
+              <SectionErrorBoundary what="publishing channels"><PublishingChannels /></SectionErrorBoundary>
             </SettingsSection>
-            <SettingsSection id="google-project" title="Your Google project"
-              description="Optional. The OAuth client of a Google Cloud project you own, so your channels upload on its own daily limit. Use a Desktop app client with the YouTube Data API enabled.">
-              <OwnProjectGuide />
-              <SectionErrorBoundary what="your Google project"><CredentialsPanel groups={publishingKeyGroups} /></SectionErrorBoundary>
-            </SettingsSection>
-            <SettingsSection id="tiktok" title="TikTok"
-              description="Post approved clips to your TikTok account through your own TikTok developer app.">
-              <SectionErrorBoundary what="TikTok accounts"><PublishingSettings provider="tiktok" /></SectionErrorBoundary>
-              <SetupGuide provider="tiktok" />
-              <SectionErrorBoundary what="your TikTok app"><CredentialsPanel groups={tiktokKeyGroups} /></SectionErrorBoundary>
-            </SettingsSection>
-            <SettingsSection id="meta" title="Instagram and Facebook"
-              description="Post approved clips as Reels to your Facebook Pages and the Instagram professional accounts linked to them, through your own Meta app.">
-              <SectionErrorBoundary what="Instagram and Facebook channels"><PublishingSettings provider="meta" /></SectionErrorBoundary>
-              <SetupGuide provider="meta" />
-              <SectionErrorBoundary what="your Meta app"><CredentialsPanel groups={metaKeyGroups} /></SectionErrorBoundary>
+            <SettingsSection id="platforms" title="Platforms"
+              description="Each platform signs in through a developer app: ClipFarm’s Google project, or apps you own. Keys are checked with the platform and stored encrypted.">
+              <SectionErrorBoundary what="publishing platforms">
+                <PublishingPlatforms keys={(provider) => <CredentialsPanel groups={platformKeyGroups[provider]} />} />
+              </SectionErrorBoundary>
             </SettingsSection>
           </>}
           {path === 'system' && <>

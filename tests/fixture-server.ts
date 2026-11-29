@@ -444,6 +444,7 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
     })
     case '/v1/settings': return json(response, { operational, environment: { ...environment, twitch_credentials_configured: twitchKeys !== null }, editorial_models: [...editorialModels, ...(anthropicKeyLastFour ? anthropicModels : []), ...(compatibleTested ? [compatibleModel] : [])] })
     case '/v1/secrets': return json(response, { key_state: twitchKeys ? 'ready' : 'uninitialized', key_message: 'Secrets key ready', groups: [twitchGroup(), anthropicGroup(), compatibleGroup(),
+      appGroup('youtube', 'Your Google project', ['client_id', 'OAuth client ID'], ['client_secret', 'OAuth client secret']),
       appGroup('tiktok', 'Your TikTok app', ['client_key', 'Client key'], ['client_secret', 'Client secret']),
       appGroup('meta', 'Your Meta app', ['app_id', 'App ID'], ['app_secret', 'App secret'])] })
     case '/v1/editorial/api-usage': return json(response, apiUsage())
