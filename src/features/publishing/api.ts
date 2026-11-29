@@ -29,6 +29,7 @@ const channel = z.object({
   uploads_today: z.number().optional(),
   project_uploads_today: z.number().optional(),
   connected_at: z.string(),
+  sign_in_expires_at: z.string().nullish(),
 })
 const overview = z.object({
   clients: z.object({ clipfarm: z.boolean(), own: z.boolean() }),

@@ -7,7 +7,7 @@ import { SkeletonRows } from '../../shared/skeleton'
 import { useToast } from '../../shared/use-toast'
 import { disconnectChannel, publishingQuery, type Channel, type ClientMode, type PublishingOverview } from './api'
 import { ChannelDialog } from './channel-dialog'
-import { isPaused, liveChannels, privateUploadsNote, rightsNote } from './presentation'
+import { isPaused, liveChannels, privateUploadsNote, rightsNote, signInEndingSoon, signInNote } from './presentation'
 import { useConnectYouTube } from './use-connect'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -105,11 +105,12 @@ function ChannelRow({ channel, overview }: { channel: Channel; overview: Publish
           {channel.title}
         </span>
         <p>{status}{streamers ? ` Proposed for ${streamers} ${streamers === 1 ? 'streamer' : 'streamers'}.` : ''}</p>
+        {channel.state === 'connected' && signInNote(channel) && <p className={signInEndingSoon(channel) ? 'text-status-wait' : undefined}>{signInNote(channel)}</p>}
         <CommandError error={removal.error ?? connect.error} />
       </div>
     </div>
     <div className="settings-control">
-      {channel.state === 'reconnect_required' && <Button size="sm" type="button" disabled={connect.isPending}
+      {(channel.state === 'reconnect_required' || signInEndingSoon(channel)) && <Button size="sm" type="button" disabled={connect.isPending}
         onClick={() => connect.mutate(channel.client_mode)}>Sign in again</Button>}
       <Button size="sm" variant="outline" type="button" onClick={() => setEditing(true)}>Defaults</Button>
       <Button size="sm" variant="ghost" type="button" className="text-destructive hover:text-destructive" onClick={() => setRemoving(true)}>Disconnect</Button>

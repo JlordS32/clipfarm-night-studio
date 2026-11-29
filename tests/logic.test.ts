@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { friendlyReason } from '../src/shared/error-messages'
+import { signInDaysLeft, signInEndingSoon, signInNote } from '../src/features/publishing/presentation'
 import type { Candidate, ScanDetail } from '../src/features/recordings/api'
 import { embedUrl, isRanking, orderMoments, production, scanStatusLabel, signalsAgree, youtubeVideoId } from '../src/features/recordings/presentation'
 import { momentReason, reading, relativeScore, topShare } from '../src/features/recordings/signal-readings'
@@ -226,6 +227,23 @@ describe('streamer filters', () => {
     expect(ids('sort=recordings')).toEqual(['b', 'a', 'c'])
     expect(ids('sort=updated')).toEqual(['c', 'a', 'b'])
     expect(readStreamerFilters(new URLSearchParams('platform=myspace&sort=bogus'))).toMatchObject({ platform: '', sort: 'name' })
+  })
+})
+
+describe('channel sign-in reminders', () => {
+  const channel = (hours: number | null, mode: 'clipfarm' | 'own' = 'own') => ({
+    id: 1, channel_id: 'UC1', title: 'Night', avatar_url: null, client_mode: mode, state: 'connected' as const,
+    paused_until: null, defaults: {}, connected_at: '2026-11-28T00:00:00Z',
+    sign_in_expires_at: hours === null ? null : new Date(Date.UTC(2026, 10, 29) + hours * 3_600_000).toISOString(),
+  })
+  const now = Date.UTC(2026, 10, 29)
+  it('counts the days left and warns only near the end', () => {
+    expect(signInDaysLeft(channel(null), now)).toBeUndefined()
+    expect(signInDaysLeft(channel(5 * 24), now)).toBe(5)
+    expect(signInEndingSoon(channel(5 * 24), now)).toBe(false)
+    expect(signInEndingSoon(channel(20), now)).toBe(true)
+    expect(signInNote(channel(20), now)).toBe('Sign-in ends tomorrow. Set your Google project to In production to stop this.')
+    expect(signInNote(channel(-1, 'clipfarm'), now)).toMatch(/^Sign-in ends today\. ClipFarm’s Google app is in testing/)
   })
 })
 

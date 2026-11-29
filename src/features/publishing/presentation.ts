@@ -11,6 +11,31 @@ export function isPaused(channel: Channel, now = Date.now()) {
   return channel.paused_until !== null && new Date(channel.paused_until).getTime() > now
 }
 
+const dayMs = 24 * 60 * 60 * 1000
+// Two days' notice is enough to sign in again before uploads stop.
+const signInWarningDays = 2
+
+// Whole days until a channel's Google sign-in ends by itself, or undefined when it has no limit.
+export function signInDaysLeft(channel: Channel, now = Date.now()) {
+  if (!channel.sign_in_expires_at) return undefined
+  return Math.max(0, Math.ceil((new Date(channel.sign_in_expires_at).getTime() - now) / dayMs))
+}
+
+export function signInEndingSoon(channel: Channel, now = Date.now()) {
+  const days = signInDaysLeft(channel, now)
+  return channel.state === 'connected' && days !== undefined && days <= signInWarningDays
+}
+
+export function signInNote(channel: Channel, now = Date.now()) {
+  const days = signInDaysLeft(channel, now)
+  if (days === undefined) return ''
+  const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`
+  const fix = channel.client_mode === 'own'
+    ? 'Set your Google project to In production to stop this.'
+    : 'ClipFarm’s Google app is in testing, so sign-ins last 7 days.'
+  return `Sign-in ends ${when}. ${fix}`
+}
+
 export function liveChannels(overview: PublishingOverview | undefined) {
   return overview?.channels.filter((channel) => channel.state !== 'disconnected') ?? []
 }

@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { WorkspaceNotice } from '../../shared/feedback'
 import { dateLabel } from '../../shared/presentation'
 import { publishingQuery } from './api'
-import { isPaused, liveChannels } from './presentation'
+import { isPaused, liveChannels, signInDaysLeft, signInEndingSoon } from './presentation'
 import { useConnectYouTube } from './use-connect'
 import { Button } from '@/components/ui/button'
 
@@ -15,7 +15,16 @@ export function PublishingBanner() {
   const reconnect = channels.filter((channel) => channel.state === 'reconnect_required')
   const paused = channels.find((channel) => channel.state === 'connected' && isPaused(channel))
   const unconfirmed = data?.unconfirmed ?? []
+  const ending = channels.filter((channel) => signInEndingSoon(channel))
   return <>
+    {ending.map((channel) => {
+      const days = signInDaysLeft(channel) ?? 0
+      return <WorkspaceNotice key={`ending-${channel.id}`} tone="quiet" label={`${channel.title} sign-in`}
+        title={`${channel.title}’s YouTube sign-in ends ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`}.`}
+        action={<Button size="sm" variant="outline" type="button" disabled={connect.isPending} onClick={() => connect.mutate(channel.client_mode)}>Sign in again</Button>}>
+        {channel.client_mode === 'own' ? 'Set your Google project to In production so sign-ins stop expiring.' : 'Sign in again to keep uploading.'}
+      </WorkspaceNotice>
+    })}
     {reconnect.map((channel) => <WorkspaceNotice key={channel.id} label={`${channel.title} YouTube channel`}
       title={`${channel.title} needs you to sign in to YouTube again.`}
       action={<Button size="sm" variant="outline" type="button" disabled={connect.isPending} onClick={() => connect.mutate(channel.client_mode)}>Sign in again</Button>}>

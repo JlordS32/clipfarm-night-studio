@@ -231,7 +231,8 @@ async function layouts(method: string, path: string, request: IncomingMessage, r
 // YouTube publishing: one channel connects through a sign-in that returns straight to Night Studio's callback, and
 // each read of a clip's uploads moves them one step on, standing in for the publisher process.
 type FixtureChannel = { id: number; channel_id: string; title: string; avatar_url: null; client_mode: 'clipfarm'; state: string;
-  paused_until: null; defaults: Record<string, unknown>; profile_ids: string[]; uploads_today: number; project_uploads_today: number; connected_at: string }
+  paused_until: null; defaults: Record<string, unknown>; profile_ids: string[]; uploads_today: number; project_uploads_today: number; connected_at: string
+  sign_in_expires_at: string }
 type FixturePublication = { id: number; run_id: string; revision_id: number; channel_id: number; metadata: Record<string, unknown>; state: string;
   size_bytes: number; bytes_sent: number; video_id: string | null; applied_privacy: string | null; private_locked: boolean;
   error_message: null; published_at: string | null; created_at: string; channel_title: string }
@@ -276,7 +277,9 @@ async function publishing(method: string, path: string, request: IncomingMessage
     if (input.code !== 'fixture-code' || input.state !== 'fixture-state') return json(response, { detail: 'This sign-in expired or was already used. Connect again.' }, 409)
     const channel: FixtureChannel = { id: publishingChannels.length + 1, channel_id: 'UCfixture', title: 'Fixture Channel', avatar_url: null, client_mode: 'clipfarm',
       state: 'connected', paused_until: null, defaults: { visibility: 'private', description_template: '{title}', tags: [] }, profile_ids: [],
-      uploads_today: 0, project_uploads_today: 0, connected_at: timestamp }
+      uploads_today: 0, project_uploads_today: 0, connected_at: timestamp,
+      // A Testing app's sign-in, with days to spare so no reminder banner crowds other tests.
+      sign_in_expires_at: new Date(Date.now() + 4.5 * 24 * 60 * 60 * 1000).toISOString() }
     publishingChannels.push(channel)
     return json(response, channel)
   }

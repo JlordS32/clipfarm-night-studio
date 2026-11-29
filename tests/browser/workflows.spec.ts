@@ -456,6 +456,21 @@ test('owner connects a YouTube channel and publishes an approved clip', async ({
     await expect(page).toHaveURL(/\/settings\/publishing$/)
     await expect(channels).toContainText('Fixture Channel')
     await expect(channels).toContainText('0 of 100 uploads today.')
+    // ClipFarm's app is in testing, so the row says when the sign-in ends; close to the end a banner says so too.
+    await expect(channels).toContainText('Sign-in ends in 5 days.')
+    await page.route('**/v1/publishing/channels', async (route) => {
+      const response = await route.fetch()
+      const body = await response.json() as { channels: { sign_in_expires_at: string }[] }
+      const soon = new Date(Date.now() + 36 * 60 * 60 * 1000).toISOString()
+      await route.fulfill({ response, json: { ...body, channels: body.channels.map((item) => ({ ...item, sign_in_expires_at: soon })) } })
+    })
+    await page.reload()
+    await expect(page.getByRole('status', { name: 'Fixture Channel sign-in' })).toContainText('sign-in ends in 2 days')
+    await page.unroute('**/v1/publishing/channels')
+    await page.reload()
+    // Bringing your own project is explained step by step.
+    await page.getByRole('button', { name: 'How to set up your own Google project' }).click()
+    await expect(page.getByRole('link', { name: /YouTube Data API v3/ })).toHaveAttribute('href', /youtube\.googleapis\.com/)
     await expect(channels).toContainText('Make it public afterwards in YouTube Studio')
 
     await page.goto('/clips/fixture-still')

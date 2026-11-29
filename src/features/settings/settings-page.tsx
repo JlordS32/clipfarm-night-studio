@@ -13,7 +13,7 @@ import { operationalFields, saveSettings, settingsQuery, type OperationalSetting
 import { EditorialProviders } from './editorial-providers'
 import { CredentialsPanel } from './credentials'
 import { editorialKeyGroups, providerKeyGroups, publishingKeyGroups } from './credentials-api'
-import { PublishingSettings } from '../publishing'
+import { OwnProjectGuide, PublishingSettings } from '../publishing'
 import { modelSource, useEditorialModelOptions, type EditorialSource } from './models'
 import { Select } from '../../shared/select'
 import { Button } from '@/components/ui/button'
@@ -191,6 +191,7 @@ export function SettingsPage() {
             </SettingsSection>
             <SettingsSection id="google-project" title="Your Google project"
               description="Optional. The OAuth client of a Google Cloud project you own, so your channels upload on its own daily limit. Use a Desktop app client with the YouTube Data API enabled.">
+              <OwnProjectGuide />
               <SectionErrorBoundary what="your Google project"><CredentialsPanel groups={publishingKeyGroups} /></SectionErrorBoundary>
             </SettingsSection>
           </>}
