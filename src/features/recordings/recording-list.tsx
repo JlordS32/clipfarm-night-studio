@@ -1,12 +1,12 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Loading, SkeletonRows } from '../../shared/skeleton'
 import { Link, useLocation, useSearchParams } from 'react-router'
-import { Plus } from 'lucide-react'
 import { QueryError, ReadNotice } from '../../shared/feedback'
 import { dateLabel, label } from '../../shared/presentation'
 import { recentScansQuery, recordingLibraryPages, recordingLibraryQuery, type ScanSummary } from './api'
 import { recordingTitle, scanStatusLabel } from './presentation'
 import { RecordingLibrary, RecordingLibrarySkeleton } from './recording-library'
+import { NewRecordingDialog } from './new-recording-dialog'
 import { streamersQuery } from '../streamers'
 import { Button } from '@/components/ui/button'
 import { readLibraryFilters } from './library-criteria'
@@ -74,7 +74,7 @@ export function RecordingsListPage() {
     <section className="recording-library-page" aria-labelledby="recordings-heading">
       <header className="recording-library-heading">
         <h1 id="recordings-heading">Recordings</h1>
-        <Button asChild size="sm"><Link to="/"><Plus aria-hidden="true" />New recording</Link></Button>
+        <NewRecordingDialog />
       </header>
       <RecordingLibraryFilters filters={filters} filtered={filtered} update={update} clear={clear} />
       <ReadNotice query={profiles} what="streamer filters" />
