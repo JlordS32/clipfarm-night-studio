@@ -149,10 +149,15 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await page.keyboard.press('Escape')
   await expect(page.getByRole('listbox')).toHaveCount(0)
   await page.getByLabel('Name (optional)').fill('Day 3 heist')
+  // Quality starts on the Settings default and can be changed for this one recording.
+  const quality = page.getByRole('combobox', { name: 'Recording quality' })
+  await expect(quality).toHaveText('1080p')
+  await quality.click()
+  await page.getByRole('option', { name: '1440p', exact: true }).click()
   const submittedScan = page.waitForRequest(request => request.method() === 'POST' &&
     new URL(request.url()).pathname === '/v1/scans')
   await page.getByRole('button', { name: 'Find moments' }).click()
-  expect((await submittedScan).postDataJSON()).toMatchObject({ model: 'gpt-5.2' })
+  expect((await submittedScan).postDataJSON()).toMatchObject({ model: 'gpt-5.2', quality: 1440 })
   await expect(page).toHaveURL(/\/recordings\/recording-one$/)
   await expect(page.getByRole('heading', { name: 'Day 3 heist' })).toBeVisible()
   await page.getByRole('button', { name: 'Rename' }).click()
@@ -414,7 +419,11 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await page.getByRole('combobox', { name: 'Default model' }).click()
   await page.getByRole('option', { name: 'GPT-5.5', exact: true }).click()
   await expect(page.getByText('Saved: Default model')).toBeVisible()
+  await page.getByRole('combobox', { name: 'Recording quality' }).click()
+  await page.getByRole('option', { name: '4K', exact: true }).click()
+  await expect(page.getByText('Saved: Recording quality')).toBeVisible()
   await page.reload()
+  await expect(page.getByRole('combobox', { name: 'Recording quality' })).toHaveText('4K')
   await expect(page.getByRole('combobox', { name: 'Default model' })).toHaveText('GPT-5.5')
   await expect(moments).toHaveValue('35')
 

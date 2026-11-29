@@ -8,6 +8,7 @@ import { useCommandIdentity } from '../../shared/use-command-identity'
 import { defaultEditorialModel, settingsQuery, useEditorialModelOptions } from '../settings'
 import { maximumNameLength, scanFields, startScan } from './api'
 import { Select } from '../../shared/select'
+import { defaultSourceQuality, readSourceQuality, sourceQualityHint, sourceQualityOptions, type SourceQuality } from '../../shared/source-quality'
 import { useToast } from '../../shared/use-toast'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -48,6 +49,9 @@ export function ScanForm() {
   const identity = useCommandIdentity('scan')
   const [validation, setValidation] = useState('')
   const [linkError, setLinkError] = useState('')
+  // Follows the Settings default until the owner picks another quality for this recording.
+  const [quality, setQuality] = useState<SourceQuality | null>(null)
+  const chosenQuality = quality ?? settings?.operational.source_quality ?? defaultSourceQuality
   const link = useRef<HTMLInputElement>(null)
   const [waitingScan, setWaitingScan] = useState<Parameters<typeof startScan>[0]>()
   const notify = useToast()
@@ -69,7 +73,7 @@ export function ScanForm() {
     const url = String(fields.get('url')).trim()
     // Link problems are shown on the link itself, in the card, instead of the browser's own bubble.
     const problem = url ? undefined : 'Paste a YouTube or Twitch recording link first'
-    const result = scanFields.safeParse({ url, model: submissionModel, name: name || undefined })
+    const result = scanFields.safeParse({ url, model: submissionModel, name: name || undefined, quality: chosenQuality })
     const urlIssue = result.success ? undefined : result.error.issues.find((issue) => issue.path[0] === 'url')
     if (problem || urlIssue) {
       setLinkError(problem ?? 'That link isn’t a public YouTube recording or Twitch VOD')
@@ -107,6 +111,8 @@ export function ScanForm() {
       {linkError && <p id="scan-link-error" role="alert" className="composer-error"><CircleAlert aria-hidden="true" />{linkError}</p>}
       <div className="composer-options"><label title={editorOff ? 'Turn the AI editor on in Settings to choose a model' : undefined}>Editorial model<Select compact value={editorOff ? '' : selectedModel} onChange={setSelection}
         disabled={editorOff || !settings || !models.editorOptions.length} options={models.editorOptions} placeholder={editorOff ? 'AI editor off' : modelPlaceholder} /></label>
+      <label title={sourceQualityHint}>Quality<Select compact aria-label="Recording quality" value={String(chosenQuality)}
+        options={sourceQualityOptions} onChange={(value) => setQuality(readSourceQuality(value))} /></label>
       <label>Name (optional)<input name="name" maxLength={maximumNameLength} placeholder="Add name" /></label></div>
       <div className="grid gap-2 px-4 pb-3 empty:hidden">
         <ReadNotice query={settingsRead} what="scan defaults" />

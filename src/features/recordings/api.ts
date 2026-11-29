@@ -6,6 +6,7 @@ import { clipLayoutPreference, type ClipLayoutPreference } from '../../shared/cl
 import { editorialVerdict } from '../../shared/editorial'
 import { statusRefreshMs } from '../../shared/presentation'
 import { recordingFields } from '../../shared/recording-fields'
+import { sourceQuality } from '../../shared/source-quality'
 
 const scansPath = '/v1/scans'
 const pageSize = 25
@@ -77,6 +78,7 @@ const pickResult = z.object({
 const scanUrl = (id: string) => `${scansPath}/${encodeURIComponent(id)}`
 
 export const scanFields = recordingFields.extend({
+  quality: sourceQuality.optional(),
   name: z.string().trim().max(maximumNameLength, `Keep the name to ${maximumNameLength} characters.`).optional(),
 })
 

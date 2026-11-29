@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { defaultSourceQuality, readSourceQuality, sourceQualityHint, sourceQualityOptions } from '../../shared/source-quality'
 import { Loading, SkeletonRows } from '../../shared/skeleton'
 import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -215,7 +216,7 @@ export function SettingsPage() {
 
 const fieldNames: Record<FieldName, string> = {
   editorial_enabled: 'AI editor', editorial_naming: 'Recording names', default_model: 'Default model', default_clip_layout: 'Default clip layout',
-  manual_max_clips: 'Moments kept per recording',
+  manual_max_clips: 'Moments kept per recording', source_quality: 'Recording quality',
   max_running_scans: 'Recordings scanned at once', max_running_prepare: 'Preparing at once',
   max_running_render: 'Rendering at once', max_running_media: 'Media jobs in total',
 }
@@ -348,6 +349,12 @@ function SettingsForm({ current, page, selectedRuntime, additionalModels }: {
       </SettingsSection>}
 
       {page === 'general' && <SettingsSection id="find-moments" title="Find moments">
+        <SettingRow label={<span className="settings-label">Recording quality</span>} state={states.source_quality}
+          hint={current.source_quality === undefined ? 'This setting isn’t available yet.' : `Used for new recordings unless you choose another in Find moments. ${sourceQualityHint}`}>
+          <Select name="source_quality" aria-label="Recording quality" value={String(current.source_quality ?? defaultSourceQuality)}
+            disabled={current.source_quality === undefined || states.source_quality === 'saving'} options={sourceQualityOptions}
+            onChange={(value) => flush('source_quality', readSourceQuality(value))} className="mt-0" />
+        </SettingRow>
         {scanLimits.map(limit => <LimitRow key={limit.name} limit={limit} value={drafts[limit.name] ?? current[limit.name]}
           state={states[limit.name]} schedule={schedule} flush={flush} />)}
       </SettingsSection>}

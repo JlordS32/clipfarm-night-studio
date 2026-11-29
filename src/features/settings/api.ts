@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { postJson, readJson } from '../../shared/api'
 import { clipLayoutPreference } from '../../shared/clip-layout'
 import { modelIdentifier } from '../../shared/model-identifier'
+import { sourceQuality } from '../../shared/source-quality'
 
 const settingsPath = '/v1/settings'
 const slots = z.number().int().min(1).max(64)
@@ -13,6 +14,8 @@ export const operationalFields = z.object({
   editorial_naming: z.boolean().optional(),
   default_model: z.string().regex(modelIdentifier, 'Choose a model.'),
   default_clip_layout: clipLayoutPreference.optional(),
+  // Older backends do not send it.
+  source_quality: sourceQuality.optional(),
   manual_max_clips: z.number().int().min(1, 'Keep at least 1 moment.').max(200, 'Keep at most 200 moments.'),
   max_running_scans: z.number().int().min(1, 'Allow at least 1 scan.').max(8, 'Allow at most 8 scans.'),
   max_running_prepare: slots,
