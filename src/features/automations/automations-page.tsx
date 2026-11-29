@@ -12,7 +12,7 @@ import {
   automatedWatchesQuery, automationsQuery, blankActions, blankConditions, liveSessionsQuery,
   type AutomatedWatch, type LiveSession, type Rule,
 } from './api'
-import { actionPhrase, channelState, conditionPhrases, evaluationOrder, watchSummary } from './presentation'
+import { actionPhrase, channelLabel, channelState, conditionPhrases, evaluationOrder, watchSummary } from './presentation'
 import { RuleDialog } from './rule-dialog'
 import { useAutomationCommands } from './use-automation-commands'
 import { Button } from '@/components/ui/button'
@@ -119,27 +119,24 @@ function WatchedRow({ profile, rules, watches, sessions, addRule }: {
   const { automate, watchState } = useAutomationCommands()
   const applying = rules.filter((rule) => rule.enabled && (rule.profile_id === null || rule.profile_id === profile.id))
   const recording = applying.filter((rule) => rule.actions.record)
+  // Rules for everyone are listed below; a row only names its rules when the streamer has their own.
+  const ownRules = applying.some((rule) => rule.profile_id === profile.id)
   return <li className="automation-row">
-    <div className="automation-row-head">
-      <ProfileAvatar name={profile.name} url={profile.avatar_url} platform={profile.provider} />
-      <div className="min-w-0">
-        <Link className="font-medium hover:underline" to={`/streamers/${encodeURIComponent(profile.id)}`}>{profile.name}</Link>
-        {recording.length
-          ? <p className="truncate text-sm text-muted-foreground">Rules: {applying.map((rule) => `“${rule.name}”`).join(', then ')}</p>
-          : <p className="text-sm text-status-wait">No rule records {profile.name} yet
-            <button type="button" className="automation-inline-action" onClick={addRule}>Add a rule</button></p>}
-      </div>
-      <Switch checked aria-label={`Watch ${profile.name}`} disabled={automate.isPending}
-        onCheckedChange={() => automate.mutate({ profileId: profile.id, enabled: false, name: profile.name })} />
-    </div>
-    {watches.length > 0 && <ul className="automation-channels" aria-label={`${profile.name}’s channels`}>
+    <ProfileAvatar name={profile.name} url={profile.avatar_url} platform={profile.provider} />
+    <div className="min-w-0">
+      <Link className="font-medium hover:underline" to={`/streamers/${encodeURIComponent(profile.id)}`}>{profile.name}</Link>
+      {!recording.length
+        ? <p className="text-sm text-status-wait">No rule records {profile.name} yet
+          <button type="button" className="automation-inline-action" onClick={addRule}>Add a rule</button></p>
+        : ownRules && <p className="truncate text-sm text-muted-foreground">Rules: {applying.map((rule) => `“${rule.name}”`).join(', then ')}</p>}
+      {watches.length > 0 && <ul className="automation-channels" aria-label={`${profile.name}’s channels`}>
       {watches.map((watch) => {
         const session = sessions.find((item) => item.watch_id === watch.id && item.state !== 'ended')
         const state = channelState(watch, session)
         const isRecording = state.tone === 'recording'
         return <li key={watch.id} className="automation-channel">
           <PlatformMark platform={watch.provider} size={14} />
-          <span className="truncate text-sm">{watch.channel_id}</span>
+          <span className="truncate text-sm text-muted-foreground">{channelLabel(watch)}</span>
           <span className="automation-state" data-tone={state.tone}><span className="automation-dot" aria-hidden="true" />{state.label}</span>
           {state.detail ? <span className="automation-detail">{state.detail}</span> : <span />}
           <span className="automation-actions">
@@ -154,7 +151,10 @@ function WatchedRow({ profile, rules, watches, sessions, addRule }: {
           </span>
         </li>
       })}
-    </ul>}
+      </ul>}
+    </div>
+    <Switch checked aria-label={`Watch ${profile.name}`} disabled={automate.isPending}
+      onCheckedChange={() => automate.mutate({ profileId: profile.id, enabled: false, name: profile.name })} />
   </li>
 }
 

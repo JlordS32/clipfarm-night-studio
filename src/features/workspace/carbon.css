@@ -554,23 +554,23 @@
 .automation-list {border:1px solid var(--color-line);border-radius:12px;overflow:hidden;background:var(--color-panel)}
 .automation-list > li + li,.automation-list > ul > li + li {border-top:1px solid var(--color-line)}
 .automation-empty {padding:20px;color:var(--color-muted-foreground)}
-.automation-add {display:grid;grid-template-columns:minmax(0,320px) auto;align-items:center;gap:8px 12px;padding:12px 16px;border-top:1px solid var(--color-line);background:var(--workspace-inset)}
+.automation-add {display:grid;grid-template-columns:minmax(0,320px) auto;justify-content:start;align-items:center;gap:8px 12px;padding:12px 16px;border-top:1px solid var(--color-line);background:var(--workspace-inset)}
 .automation-add > [role=alert] {grid-column:1 / -1}
 .automation-inline-action {margin-left:8px;color:var(--color-ink);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 .automation-inline-action:hover {color:var(--color-primary)}
 /* Lime is kept for the one switch the page depends on; streamer and rule switches are ink. */
-.automation-row-head [role=switch][data-state=checked],.rule-controls [role=switch][data-state=checked] {background:var(--color-ink)}
-.automation-row-head [role=switch][data-state=checked] > span,.rule-controls [role=switch][data-state=checked] > span {background:var(--color-ground)}
-.automation-row {padding:14px 16px}
-.automation-row-head {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}
-.automation-channels {display:grid;gap:4px;margin:12px 0 0 52px}
-.automation-channel {display:grid;grid-template-columns:14px minmax(80px,max-content) max-content minmax(0,1fr) auto;align-items:center;gap:10px;min-height:32px;color:var(--color-muted-foreground)}
-.automation-channel > span:nth-child(2) {color:var(--color-ink)}
+.automation-row > [role=switch][data-state=checked],.rule-controls [role=switch][data-state=checked] {background:var(--color-ink)}
+.automation-row > [role=switch][data-state=checked] > span,.rule-controls [role=switch][data-state=checked] > span {background:var(--color-ground)}
+.automation-row {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:4px 12px;padding:16px}
+.automation-row > [role=switch] {margin-top:10px}
+/* Channels sit under the name, one line each: platform, name, state, then what it is doing and its controls. */
+.automation-channels {display:grid;gap:4px;margin-top:8px}
+.automation-channel {display:grid;grid-template-columns:14px minmax(120px,max-content) max-content minmax(0,1fr) auto;align-items:center;column-gap:10px;min-height:28px;color:var(--color-muted-foreground)}
 .automation-state {display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--color-ink)}
 .automation-dot {width:6px;height:6px;border-radius:50%;background:var(--color-line-hover)}
 .automation-state[data-tone=recording] .automation-dot {background:var(--color-status-live)}
 .automation-state[data-tone=live] .automation-dot {background:var(--color-status-active)}
-.automation-state[data-tone=unknown] .automation-dot {background:var(--color-status-wait)}
+.automation-state[data-tone=unknown] .automation-dot,.automation-state[data-tone=waiting] .automation-dot {background:var(--color-status-wait)}
 .automation-state[data-tone=offline],.automation-state[data-tone=stopped] {color:var(--color-muted-foreground)}
 .automation-detail {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
 .automation-actions {display:flex;justify-content:flex-end;gap:6px}
@@ -602,7 +602,7 @@
 @media (max-width:640px) {
   .automation-channels {margin-left:0}
   .automation-master {width:100%;grid-template-columns:minmax(0,1fr) auto}
-  .automation-add {grid-template-columns:minmax(0,1fr) auto}
+  .automation-add {grid-template-columns:minmax(0,1fr) auto;justify-content:stretch}
   .automation-channel {grid-template-columns:14px minmax(0,1fr) auto;row-gap:2px}
   .automation-detail {grid-column:2 / -1;white-space:normal}
   .automation-actions {grid-column:2 / -1;justify-content:flex-start}

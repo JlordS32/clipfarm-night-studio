@@ -59,15 +59,24 @@ export function capturedLabel(latestMs: number | null) {
   return `${Math.floor(minutes / minutesPerHour)} h ${minutes % minutesPerHour} min captured`
 }
 
-export type ChannelTone = 'recording' | 'live' | 'offline' | 'unknown' | 'stopped'
+export type ChannelTone = 'recording' | 'waiting' | 'live' | 'offline' | 'unknown' | 'stopped'
+
+// A channel by its platform and the name people know it by; YouTube's UC… IDs mean nothing to read, so they are left out.
+export function channelLabel(watch: AutomatedWatch) {
+  const platform = platformNames[watch.provider]
+  const readable = watch.provider === 'twitch' || watch.channel_id.startsWith('@')
+  return readable ? `${platform} · ${watch.channel_id}` : platform
+}
 
 // What one channel is doing right now, and why when it is live but not recorded.
 export function channelState(watch: AutomatedWatch, session?: LiveSession): { tone: ChannelTone; label: string; detail?: string } {
   if (!watch.enabled) return { tone: 'stopped', label: 'Stopped', detail: 'Not checked or recorded' }
-  if (session && (session.state === 'recording' || session.state === 'pending')) {
-    const rule = session.automation?.name
-    const progress = session.state === 'pending' ? 'Waiting for a recorder slot' : capturedLabel(session.capture.segments.latest_ms)
-    return { tone: 'recording', label: 'Recording', detail: [progress, rule && `by “${rule}”`].filter(Boolean).join(' · ') }
+  const rule = session?.automation?.name ? `by “${session.automation.name}”` : undefined
+  if (session?.state === 'pending') {
+    return { tone: 'waiting', label: 'Waiting to record', detail: ['Every recorder is busy', rule].filter(Boolean).join(' · ') }
+  }
+  if (session?.state === 'recording') {
+    return { tone: 'recording', label: 'Recording', detail: [capturedLabel(session.capture.segments.latest_ms), rule].filter(Boolean).join(' · ') }
   }
   if (watch.stale) return { tone: 'unknown', label: 'Not checked', detail: intentReasons.provider_stale }
   if (watch.observed_state === 'live') {
@@ -90,8 +99,10 @@ export function watchSummary(watches: AutomatedWatch[], sessions: LiveSession[],
   const states = watches.map((watch) => channelState(watch, sessions.find((item) => item.watch_id === watch.id && item.state !== 'ended')))
   const recording = states.filter((state) => state.tone === 'recording').length
   const live = states.filter((state) => state.tone === 'live').length
+  const waiting = states.filter((state) => state.tone === 'waiting').length
   const parts = [
-    recording ? `Recording ${plural(recording, 'stream')}` : live ? undefined : 'Nobody is live right now',
+    recording ? `Recording ${plural(recording, 'stream')}` : live || waiting ? undefined : 'Nobody is live right now',
+    waiting ? `${plural(waiting, 'stream')} waiting for a recorder` : undefined,
     live ? `${plural(live, 'stream')} live but not recorded` : undefined,
     `watching ${plural(watchedCount, 'streamer')}`,
   ].filter(Boolean) as string[]

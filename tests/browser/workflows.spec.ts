@@ -1707,7 +1707,9 @@ test('owner automates a streamer and orders the rules that decide what records',
     await page.getByRole('button', { name: 'Record every live stream' }).click()
     const everyone = page.getByRole('list', { name: 'For every watched streamer' })
     await expect(everyone.getByText('Any live stream')).toBeVisible()
-    await expect(page.getByText('Rules: “Record every live stream”')).toBeVisible()
+    // Rules for everyone are listed once, below, rather than on every streamer.
+    await expect(page.getByText('No rule records Fixture creator yet')).toHaveCount(0)
+    await expect(channels.getByText('YouTube · @fixture')).toBeVisible()
 
     // A rule for one streamer is tried before rules for everyone.
     await page.getByRole('button', { name: 'New rule' }).click()
