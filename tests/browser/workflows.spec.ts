@@ -1690,7 +1690,7 @@ test('owner automates a streamer and orders the rules that decide what records',
     await page.getByRole('combobox', { name: 'Streamer to watch' }).click()
     await page.getByRole('option', { name: 'Fixture creator' }).click()
     await page.getByRole('button', { name: 'Watch', exact: true }).click()
-    const channels = page.getByRole('list', { name: 'Fixture creator’s channels' })
+    const channels = page.getByRole('list', { name: 'Watched streamers' }).getByRole('listitem').filter({ hasText: 'Fixture creator' })
     await expect(channels.getByText('Recording', { exact: true })).toBeVisible()
     await expect(channels.getByRole('button', { name: 'Pause clipping' })).toBeVisible()
     // An earlier test may have switched live watching on already; off, the summary says so first.
@@ -1701,15 +1701,15 @@ test('owner automates a streamer and orders the rules that decide what records',
     }
     await expect(page.getByText(/Recording 1 stream · watching 1 streamer/)).toBeVisible()
     // With no rule, the row says nothing records them and offers one.
-    await expect(page.getByText('No rule records Fixture creator yet')).toBeVisible()
+    await expect(channels.getByText('No rule records them')).toBeVisible()
 
     // One click gives the starter rule.
     await page.getByRole('button', { name: 'Record every live stream' }).click()
     const everyone = page.getByRole('list', { name: 'For every watched streamer' })
     await expect(everyone.getByText('Any live stream')).toBeVisible()
     // Rules for everyone are listed once, below, rather than on every streamer.
-    await expect(page.getByText('No rule records Fixture creator yet')).toHaveCount(0)
-    await expect(channels.getByText('YouTube · @fixture')).toBeVisible()
+    await expect(channels.getByText('No rule records them')).toHaveCount(0)
+    await expect(channels.getByLabel('Channels: YouTube · @fixture')).toBeVisible()
 
     // A rule for one streamer is tried before rules for everyone.
     await page.getByRole('button', { name: 'New rule' }).click()
@@ -1726,7 +1726,6 @@ test('owner automates a streamer and orders the rules that decide what records',
     await expect(dialog).toHaveCount(0)
     const own = page.getByRole('list', { name: 'Only for Fixture creator' })
     await expect(own.getByText('Playing Grand Theft Auto VI · Fri, Sat')).toBeVisible()
-    await expect(page.getByText('Rules: “GTA weekends”, then “Record every live stream”')).toBeVisible()
 
     await page.getByRole('button', { name: 'New rule' }).click()
     dialog = page.getByRole('dialog', { name: 'New rule' })

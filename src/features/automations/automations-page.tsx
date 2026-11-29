@@ -12,7 +12,7 @@ import {
   automatedWatchesQuery, automationsQuery, blankActions, blankConditions, liveSessionsQuery,
   type AutomatedWatch, type LiveSession, type Rule,
 } from './api'
-import { actionPhrase, channelLabel, channelState, conditionPhrases, evaluationOrder, watchSummary } from './presentation'
+import { actionPhrase, channelLabel, conditionPhrases, evaluationOrder, watchedStreamers, watchSummary, type WatchedStreamer } from './presentation'
 import { RuleDialog } from './rule-dialog'
 import { useAutomationCommands } from './use-automation-commands'
 import { Button } from '@/components/ui/button'
@@ -59,9 +59,8 @@ export function AutomationsPage() {
       {ready && <div className="automation-list">
         {watched.length > 0
           ? <ul aria-label="Watched streamers">
-            {watched.map((profile) => <WatchedRow key={profile.id} profile={profile} rules={rules}
-              watches={watchedWatches.filter((watch) => watch.profile_id === profile.id)} sessions={sessions}
-              addRule={() => setEditing({ profileId: profile.id })} />)}
+            {watchedStreamers(watched, watchedWatches, sessions).map((row) => <WatchedRow key={row.profile.id} row={row} rules={rules}
+              addRule={() => setEditing({ profileId: row.profile.id })} />)}
           </ul>
           : <p className="automation-empty">Nobody is watched yet. Pick a streamer below; ClipFarm then checks every channel linked to them, day and night.</p>}
         <WatchAnother profiles={unwatched} />
@@ -113,48 +112,42 @@ function LiveWatchingSwitch() {
   </div>
 }
 
-function WatchedRow({ profile, rules, watches, sessions, addRule }: {
-  profile: Profile; rules: Rule[]; watches: AutomatedWatch[]; sessions: LiveSession[]; addRule: () => void
-}) {
+function WatchedRow({ row, rules, addRule }: { row: WatchedStreamer; rules: Rule[]; addRule: () => void }) {
   const { automate, watchState } = useAutomationCommands()
+  const { profile, watches, focus } = row
   const applying = rules.filter((rule) => rule.enabled && (rule.profile_id === null || rule.profile_id === profile.id))
-  const recording = applying.filter((rule) => rule.actions.record)
-  // Rules for everyone are listed below; a row only names its rules when the streamer has their own.
+  const recordable = applying.some((rule) => rule.actions.record)
   const ownRules = applying.some((rule) => rule.profile_id === profile.id)
-  return <li className="automation-row">
-    <ProfileAvatar name={profile.name} url={profile.avatar_url} platform={profile.provider} />
-    <div className="min-w-0">
-      <Link className="font-medium hover:underline" to={`/streamers/${encodeURIComponent(profile.id)}`}>{profile.name}</Link>
-      {!recording.length
-        ? <p className="text-sm text-status-wait">No rule records {profile.name} yet
-          <button type="button" className="automation-inline-action" onClick={addRule}>Add a rule</button></p>
-        : ownRules && <p className="truncate text-sm text-muted-foreground">Rules: {applying.map((rule) => `“${rule.name}”`).join(', then ')}</p>}
-      {watches.length > 0 && <ul className="automation-channels" aria-label={`${profile.name}’s channels`}>
-      {watches.map((watch) => {
-        const session = sessions.find((item) => item.watch_id === watch.id && item.state !== 'ended')
-        const state = channelState(watch, session)
-        const isRecording = state.tone === 'recording'
-        return <li key={watch.id} className="automation-channel">
-          <PlatformMark platform={watch.provider} size={14} />
-          <span className="truncate text-sm text-muted-foreground">{channelLabel(watch)}</span>
-          <span className="automation-state" data-tone={state.tone}><span className="automation-dot" aria-hidden="true" />{state.label}</span>
-          {state.detail ? <span className="automation-detail">{state.detail}</span> : <span />}
-          <span className="automation-actions">
-            {isRecording && <Button size="xs" variant="outline" type="button" disabled={watchState.isPending}
-              onClick={() => watchState.mutate({ id: watch.id, scope: 'candidates', enabled: !watch.candidate_enabled })}>
-              {watch.candidate_enabled ? 'Pause clipping' : 'Resume clipping'}</Button>}
-            {watch.enabled
-              ? isRecording && <Button size="xs" variant="outline" type="button" disabled={watchState.isPending}
-                onClick={() => watchState.mutate({ id: watch.id, scope: 'capture', enabled: false })}>Stop recording</Button>
-              : <Button size="xs" variant="outline" type="button" disabled={watchState.isPending}
-                onClick={() => watchState.mutate({ id: watch.id, scope: 'capture', enabled: true })}>Watch again</Button>}
-          </span>
-        </li>
-      })}
-      </ul>}
+  const state = focus?.state
+  const watch = focus?.watch
+  const recording = state?.tone === 'recording'
+  return <li className="watch-row" data-tone={state?.tone}>
+    <span className="watch-cell-avatar"><ProfileAvatar compact name={profile.name} url={profile.avatar_url} /></span>
+    <div className="watch-cell-name">
+      <Link className="truncate font-medium hover:underline" to={`/streamers/${encodeURIComponent(profile.id)}`}>{profile.name}</Link>
+      <span className="watch-marks" aria-label={`Channels: ${watches.map(channelLabel).join(', ')}`}>
+        {watches.map((item) => <PlatformMark key={item.id} platform={item.provider} size={12} />)}
+      </span>
     </div>
     <Switch checked aria-label={`Watch ${profile.name}`} disabled={automate.isPending}
       onCheckedChange={() => automate.mutate({ profileId: profile.id, enabled: false, name: profile.name })} />
+    <div className="watch-cell-status">
+      {state && <span className="automation-state" data-tone={state.tone}><span className="automation-dot" aria-hidden="true" />{state.label}</span>}
+      {!recordable
+        ? <span className="text-status-wait">No rule records them<button type="button" className="automation-inline-action" onClick={addRule}>Add a rule</button></span>
+        : state?.detail && state.tone !== 'offline'
+          ? <span>{watch && watches.length > 1 ? `${channelLabel(watch)} · ` : ''}{state.detail}</span>
+          : ownRules && <span>Rules: {applying.map((rule) => `“${rule.name}”`).join(', then ')}</span>}
+    </div>
+    <div className="watch-cell-actions">
+      {watch && recording && <Button size="xs" variant="ghost" type="button" disabled={watchState.isPending}
+        onClick={() => watchState.mutate({ id: watch.id, scope: 'candidates', enabled: !watch.candidate_enabled })}>
+        {watch.candidate_enabled ? 'Pause clipping' : 'Resume clipping'}</Button>}
+      {watch && recording && <Button size="xs" variant="ghost" type="button" disabled={watchState.isPending}
+        onClick={() => watchState.mutate({ id: watch.id, scope: 'capture', enabled: false })}>Stop recording</Button>}
+      {watch && state?.tone === 'stopped' && <Button size="xs" variant="ghost" type="button" disabled={watchState.isPending}
+        onClick={() => watchState.mutate({ id: watch.id, scope: 'capture', enabled: true })}>Watch again</Button>}
+    </div>
   </li>
 }
 

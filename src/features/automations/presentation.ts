@@ -115,3 +115,25 @@ export function evaluationOrder(rules: Rule[]) {
   return [...rules].sort((a, b) => Number(a.profile_id === null) - Number(b.profile_id === null)
     || (a.profile_id ?? '').localeCompare(b.profile_id ?? '') || a.position - b.position)
 }
+
+// Most pressing first: what records, then what waits, then what is live, then the rest.
+const toneRank: Record<ChannelTone, number> = { recording: 0, waiting: 1, live: 2, unknown: 3, stopped: 4, offline: 5 }
+type StreamerProfile = { id: string; name: string; avatar_url?: string | null }
+export type WatchedStreamer = {
+  profile: StreamerProfile
+  watches: AutomatedWatch[]
+  focus?: { watch: AutomatedWatch; state: ReturnType<typeof channelState> }
+}
+
+// One row per watched streamer, showing the channel that matters most right now, busiest streamers first.
+export function watchedStreamers(profiles: StreamerProfile[], watches: AutomatedWatch[], sessions: LiveSession[]): WatchedStreamer[] {
+  return profiles.map((profile) => {
+    const own = watches.filter((watch) => watch.profile_id === profile.id)
+    const states = own.map((watch) => ({
+      watch, state: channelState(watch, sessions.find((item) => item.watch_id === watch.id && item.state !== 'ended')),
+    }))
+    const focus = states.sort((a, b) => toneRank[a.state.tone] - toneRank[b.state.tone])[0]
+    return { profile, watches: own, focus }
+  }).sort((a, b) => (a.focus ? toneRank[a.focus.state.tone] : 9) - (b.focus ? toneRank[b.focus.state.tone] : 9)
+    || a.profile.name.localeCompare(b.profile.name))
+}
