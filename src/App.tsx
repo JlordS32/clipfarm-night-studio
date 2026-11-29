@@ -70,6 +70,12 @@ const LayoutsPage = routePage('layouts', 'LayoutsPage')
 const LayoutEditorPage = routePage('layouts', 'LayoutEditorPage')
 const OAuthCallbackPage = routePage('publishing', 'OAuthCallbackPage')
 const pageLoading = <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+// The review queue used to live at /clips; old links keep their filters.
+function ToReview() {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: '/review', search }} replace />
+}
+
 function Workspace() {
   const updatesDelayed = useChangeStream()
   const backend = useBackendStatus()
@@ -88,7 +94,7 @@ function Workspace() {
           {updatesDelayed && <WorkspaceNotice tone="quiet" title="Live updates interrupted. Reconnecting…" />}
         </>}
       <SectionErrorBoundary what="activity notifications"><EventToasts /></SectionErrorBoundary>
-      <main ref={main} className="workspace-main" data-layout={pathname === '/clips' ? 'clips' : pathname === '/gallery' ? 'gallery' : undefined} key={pageKey}>
+      <main ref={main} className="workspace-main" data-layout={pathname === '/review' ? 'clips' : pathname === '/gallery' ? 'gallery' : undefined} key={pageKey}>
         <PageErrorBoundary key={pageKey}>
         <Suspense fallback={pageLoading}>
         <Routes>
@@ -96,10 +102,10 @@ function Workspace() {
           <Route path="dashboard" element={<AnalyticsPage />} />
           <Route path="recordings" element={<RecordingsListPage />} />
           <Route path="recordings/:scanId" element={<RecordingPage />} />
-          <Route path="clips" element={<ClipsPage />} />
+          <Route path="review" element={<ClipsPage />} />
+          <Route path="clips" element={<ToReview />} />
           <Route path="gallery" element={<GalleryPage />} />
           <Route path="clips/:runId" element={<ClipPlayback />} />
-          <Route path="review" element={<Navigate to="/clips?status=review" replace />} />
           <Route path="jobs" element={<JobsPage />} />
           <Route path="runs" element={<Navigate to="/jobs" replace />} />
           <Route path="activity" element={<ActivityPage />} />

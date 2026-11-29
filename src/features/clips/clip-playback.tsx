@@ -50,15 +50,18 @@ function ClipPage({ runId }: { runId: string }) {
   const recording = useQuery(runQuery(runId)).data?.source_metadata.origin?.scan_id
   const { state } = useLocation()
   const gallerySearch: unknown = state?.gallerySearch
+  const reviewSearch: unknown = state?.reviewSearch
   const fromGallery = typeof gallerySearch === 'string'
+  const fromReview = typeof reviewSearch === 'string'
   const backClass = 'text-sm text-muted-foreground hover:text-ink'
   return (
     <section aria-labelledby="clip-heading">
       <div className="flex flex-wrap gap-x-4 gap-y-2">
         {fromGallery && <Link className={backClass} to={{ pathname: '/gallery', search: gallerySearch }}>← Back to Gallery</Link>}
+        {fromReview && <Link className={backClass} to={{ pathname: '/review', search: reviewSearch }}>← Back to Review</Link>}
         {recording
-          ? <Link className={backClass} to={`/recordings/${encodeURIComponent(recording)}`}>{fromGallery ? 'Open recording' : '← Back to recording'}</Link>
-          : !fromGallery && <Link className={backClass} to="/clips">← All clips</Link>}
+          ? <Link className={backClass} to={`/recordings/${encodeURIComponent(recording)}`}>{fromGallery || fromReview ? 'Open recording' : '← Back to recording'}</Link>
+          : !fromGallery && !fromReview && <Link className={backClass} to="/review">← Review</Link>}
       </div>
       <h1 id="clip-heading" className="my-4 text-3xl font-medium tracking-tight">Clip review</h1>
       <ClipReview runId={runId} />
@@ -90,6 +93,7 @@ function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipRevie
   const [changing, setChanging] = useState(false)
   const player = useRef<MediaPlayerInstance>(null)
   const navigate = useNavigate()
+  const location = useLocation()
   const edits = useQuery(clipEditsQuery(runId))
   const cache = useQueryClient()
   const run = useQuery(runQuery(runId))
@@ -184,6 +188,9 @@ function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipRevie
           </div>}
         </div>
         <div className="flex flex-wrap gap-2">
+          {inQueue && <Button asChild variant="outline" size="sm">
+            <Link to={`/clips/${encodeURIComponent(runId)}`} state={{ reviewSearch: location.search }}>Open clip page</Link>
+          </Button>}
           {scanId && <Button asChild size="sm">
             <Link to={`/recordings/${encodeURIComponent(scanId)}`}>Open recording</Link>
           </Button>}
@@ -278,7 +285,7 @@ function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipRevie
           </Collapsible>
           {!inQueue && <div className="clip-inspector-section"><DeleteButton kind="clip" id={runId} name={clipName} size="sm"
             consequence={consequence}
-            onDeleted={() => void navigate('/clips')} /></div>}
+            onDeleted={() => void navigate('/review')} /></div>}
         </div>
       </div>
       <EditDialog runId={runId} revisionId={opened} open={editing} setOpen={setEditing}

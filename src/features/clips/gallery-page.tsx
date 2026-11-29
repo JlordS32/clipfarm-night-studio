@@ -74,7 +74,7 @@ export function GalleryPage() {
           {clips.length > 0 && !selection.selecting && <Button type="button" variant="outline" size="sm" onClick={selection.start}>
             <CheckSquare aria-hidden="true" />Select
           </Button>}
-          <Link to="/clips?status=review" className="gallery-queue-link">Review queue <span aria-hidden="true">↗</span></Link>
+          <Link to="/review?status=review" className="gallery-queue-link">Review queue <span aria-hidden="true">↗</span></Link>
           <div className="gallery-density" role="group" aria-label="Preview size">
             {densityOptions.map(({ value, label, Icon }) => (
               <Button key={value} type="button" variant="ghost" size="icon-sm" aria-label={label}

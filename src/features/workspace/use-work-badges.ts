@@ -29,7 +29,7 @@ export function workBadges(clips: Clip[], moreClips: boolean, runs: Run[], moreR
   const waiting = clips.filter(clip => reviewGroup(clip) === 'ready').length
   const unfinished = runs.filter(run => busyStates.has(run.state) || retryStates.has(run.state)).length
   return new Map([
-    ['/clips', badge(waiting, moreClips, waiting === 1 ? 'clip to review' : 'clips to review')],
+    ['/review', badge(waiting, moreClips, waiting === 1 ? 'clip to review' : 'clips to review')],
     ['/jobs', badge(unfinished, moreRuns, unfinished === 1 ? 'active or retryable clip job' : 'active or retryable clip jobs')],
   ])
 }

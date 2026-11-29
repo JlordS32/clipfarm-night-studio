@@ -131,9 +131,9 @@ describe('navigation badges', () => {
     const clips = [{ run_id: 'a', state: 'succeeded', disposition: null, current_revision_id: 1, approved_revision_id: null }] as Clip[]
     const runs = [{ state: 'running' }, { state: 'failed' }, { state: 'succeeded' }] as Run[]
     const badges = workBadges(clips, false, runs, true)
-    expect(badges.get('/clips')).toEqual({ text: '1', description: '1 clip to review' })
+    expect(badges.get('/review')).toEqual({ text: '1', description: '1 clip to review' })
     expect(badges.get('/jobs')).toEqual({ text: '2+', description: 'At least 2 active or retryable clip jobs' })
-    expect(workBadges([], false, [], false).get('/clips')).toBeUndefined()
+    expect(workBadges([], false, [], false).get('/review')).toBeUndefined()
   })
 })
 

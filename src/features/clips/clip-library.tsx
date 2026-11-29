@@ -125,7 +125,7 @@ export function ClipsPage() {
 
   return (
     <section className="grid gap-4" aria-labelledby="clips-heading" aria-busy={query.isPending}>
-      <h1 id="clips-heading" className="text-3xl">Clips</h1>
+      <h1 id="clips-heading" className="text-3xl">Review</h1>
 
       <div className="clips-toolbar">
         <nav className="flex min-w-0 flex-wrap gap-x-4 sm:gap-x-6" aria-label="Review status">

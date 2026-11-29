@@ -236,7 +236,7 @@ function StreamerDetail({ profileId }: { profileId: string }) {
             <AvatarEditor profileId={profile.id} customized={profile.has_custom_avatar ?? false} />
             <dl className="recording-figures" aria-label="Streamer figures">
               <div><dt>Recordings</dt><dd><Link className="hover:underline underline-offset-4" to={`/recordings${filter}`}>{profile.recording_count}</Link></dd></div>
-              <div className={profile.clip_count > 0 ? 'lead' : undefined}><dt>Clips</dt><dd><Link className="hover:underline underline-offset-4" to={`/clips${filter}`}>{profile.clip_count}</Link></dd></div>
+              <div className={profile.clip_count > 0 ? 'lead' : undefined}><dt>Clips</dt><dd><Link className="hover:underline underline-offset-4" to={`/review${filter}`}>{profile.clip_count}</Link></dd></div>
               <div><dt>Watches</dt><dd>{profile.watch_count}</dd></div>
             </dl>
           </div>

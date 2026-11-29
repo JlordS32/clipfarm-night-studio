@@ -62,10 +62,10 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
 
   const navigation = page.getByRole('navigation', { name: 'Workspace' })
   await navigation.getByRole('link', { name: 'Find moments' }).click()
-  const destinations = ['Dashboard', 'Find moments', 'Recordings', 'Gallery', 'Streamers', 'Clips', 'Clip jobs', 'Activity', 'Settings']
+  const destinations = ['Dashboard', 'Find moments', 'Recordings', 'Gallery', 'Streamers', 'Review', 'Clip jobs', 'Activity', 'Settings']
   await expect(navigation.getByRole('link')).toHaveCount(destinations.length)
   for (const [index, label] of destinations.entries()) await expect(navigation.getByRole('link').nth(index)).toHaveAccessibleName(label)
-  await expect(navigation.getByRole('link', { name: 'Clips', exact: true })).toHaveAccessibleDescription('1 clip to review')
+  await expect(navigation.getByRole('link', { name: 'Review', exact: true })).toHaveAccessibleDescription('1 clip to review')
   await expect(navigation.getByRole('link', { name: 'Clip jobs', exact: true })).toHaveAccessibleDescription('2 active or retryable clip jobs')
   await expect(page.getByRole('heading', { name: 'Find moments' })).toBeVisible()
   await navigation.getByRole('link', { name: 'Gallery', exact: true }).click()
@@ -335,8 +335,8 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await expect(page.getByRole('heading', { name: 'Streamers' })).toBeVisible()
   await expect(page.getByRole('link', { name: /Fixture creator/ })).toHaveAttribute('href', '/streamers/streamer-one')
 
-  await navigation.getByRole('link', { name: 'Clips' }).click()
-  await expect(page.getByRole('heading', { name: 'Clips' })).toBeVisible()
+  await navigation.getByRole('link', { name: 'Review' }).click()
+  await expect(page.getByRole('heading', { name: 'Review' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^To review/ })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: /^Approved/ }).click()
   // On a phone a clip opens on its own page; an approved clip shows its decision instead of the buttons.
@@ -351,7 +351,7 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440)
 
   await expect(navigation.getByRole('group', { name: 'Library' }).getByRole('link', { name: 'Recordings' })).toBeVisible()
-  await expect(navigation.getByRole('group', { name: 'Production' }).getByRole('link', { name: 'Clips', exact: true })).toBeVisible()
+  await expect(navigation.getByRole('group', { name: 'Production' }).getByRole('link', { name: 'Review', exact: true })).toBeVisible()
   await expect(navigation.getByRole('group', { name: 'Recent recordings' }).getByRole('link', { name: 'Rodeo night' })).toBeVisible()
   await expect(navigation.getByRole('link').last()).toHaveAccessibleName('Settings')
   await expect(page.getByText('Local workspace', { exact: true })).toHaveCount(0)
@@ -889,17 +889,21 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   await expect(page).toHaveURL(/\/runs\/sample-run$/)
   await expect(page.getByText('Clip job queued for the chosen range')).toBeVisible()
 
-  // Clips opens on the clips waiting for review; a decision by keyboard moves on.
-  await navigation.getByRole('link', { name: 'Clips' }).click()
+  // Review opens on the clips waiting for review; a decision by keyboard moves on.
+  await navigation.getByRole('link', { name: 'Review' }).click()
+  await expect(page).toHaveURL(/\/review(\?|$)/)
   await expect(page.getByRole('button', { name: /^To review 1/ })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: /Fixture clip/ })).toHaveAttribute('aria-pressed', 'true')
+  // The clip under review opens on its own page too.
+  await expect(page.getByRole('link', { name: 'Open clip page' })).toHaveAttribute('href', '/clips/sample-run')
   await expect.poll(() => page.getByRole('region', { name: /Video Player/ }).locator('video').evaluate((video: HTMLVideoElement) => video.readyState)).toBeGreaterThan(0)
   await page.keyboard.press('a')
   await expect(page.getByText('Clip approved')).toBeVisible()
-  await expect(navigation.getByRole('link', { name: 'Clips', exact: true })).not.toHaveAttribute('aria-description', /clip to review/)
+  await expect(navigation.getByRole('link', { name: 'Review', exact: true })).not.toHaveAttribute('aria-description', /clip to review/)
   await expect(page.getByText('Nothing waiting for review.', { exact: false })).toBeVisible()
-  await page.goto('/review')
-  await expect(page).toHaveURL(/\/clips\?status=review$/)
+  // The old address still works and lands on Review with its filters.
+  await page.goto('/clips?status=review')
+  await expect(page).toHaveURL(/\/review\?status=review$/)
 
   // Compare an approved clip from the queue and restore focus when closing the dialog.
   await page.getByRole('button', { name: /^Approved/ }).click()
@@ -926,7 +930,7 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   await expect(ownerDecision.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Change decision' })).toBeFocused()
-  await expect(page.getByRole('link', { name: 'Open clip page' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Open clip page' })).toBeVisible()
   const clipActions = page.getByRole('button', { name: 'More clip actions' })
   await clipActions.click()
   await page.getByRole('menuitem', { name: 'Delete clip' }).click()
@@ -979,7 +983,7 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   const confirm = page.getByRole('dialog', { name: /^Delete .+\?$/ })
   await confirm.getByRole('button', { name: 'Delete clip' }).click()
   await expect(page.getByText(/^Deleted .+ and freed 12 MB\.$/)).toBeVisible()
-  await expect(page).toHaveURL(/\/clips\?status=approved&clip=sample-run$/)
+  await expect(page).toHaveURL(/\/review\?status=approved&clip=sample-run$/)
   await expect(page.getByRole('button', { name: /Fixture still/ })).toHaveCount(0)
 
   // Errors say what failed and what to do, inside the block, with a retry; unknown addresses get a page of their own.

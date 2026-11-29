@@ -123,8 +123,9 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', handleKey)
   }, [])
   const [section, detail] = pathname.split('/').slice(1)
-  // Clip job detail lives under /runs but belongs to the Clip jobs page; layouts are designed from Settings.
-  const parents: Record<string, string> = { runs: 'jobs', layouts: 'settings' }
+  // Clip job detail lives under /runs but belongs to the Clip jobs page, a single clip under /clips belongs to
+  // Review, and layouts are designed from Settings.
+  const parents: Record<string, string> = { runs: 'jobs', clips: 'review', layouts: 'settings' }
   const current = destinations.find(item => item.path === '/' + (parents[section] ?? section))
   const detailTitle = detail ? ({ recordings: 'Recording', clips: 'Clip', runs: 'Clip job', streamers: 'Streamer', layouts: 'Layout' } as Record<string,string>)[section] : undefined
   const childTitle = detailTitle ?? (section === 'layouts' ? 'Layouts' : undefined)
