@@ -32,7 +32,8 @@ function rememberEditorOffNotice() {
   }
 }
 
-export function ScanForm() {
+// `framed` draws the form as its own card; inside a dialog the dialog is the frame, so it lays out as plain fields.
+export function ScanForm({ framed = true }: { framed?: boolean }) {
   const settingsRead = useQuery(settingsQuery)
   const { data: settings, isPending: loadingSettings } = settingsRead
   const configuredModel = settings?.operational.default_model ?? defaultEditorialModel
@@ -101,7 +102,7 @@ export function ScanForm() {
   }
 
   return (
-    <form className="scan-composer" noValidate onSubmit={submit}>
+    <form className="scan-composer" data-plain={framed ? undefined : true} noValidate onSubmit={submit}>
       <div className="composer-entry">
         <label className="grow min-w-0"><span className="sr-only">Recording link</span><input ref={link} className="w-full" name="url" type="url" required placeholder="Paste a recording link…"
           aria-invalid={linkError ? true : undefined} aria-describedby={linkError ? 'scan-link-error' : undefined}

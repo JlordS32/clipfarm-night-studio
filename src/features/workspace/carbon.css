@@ -509,3 +509,18 @@
 .platform-setup {display:grid;gap:20px;margin:0 20px 20px;padding:16px;border:1px solid var(--color-line);border-radius:8px;background:var(--workspace-inset)}
 .platform-setup-keys {margin:0 -16px -16px;border-top:1px solid var(--color-line)}
 .platform-setup-keys .settings-row {padding:14px 16px}
+
+/* The scan form inside a dialog: the dialog is the frame, so no card of its own. The link is a plain bordered field
+   and the options sit in three columns with their labels above. */
+.scan-composer[data-plain] {border:0;background:none}
+.scan-composer[data-plain] .composer-entry {padding:0;gap:12px}
+.scan-composer[data-plain] .composer-entry label {border:1px solid var(--color-line-hover);border-radius:8px;background:var(--workspace-bar);padding:2px 10px;transition:border-color .15s}
+.scan-composer[data-plain] .composer-entry label:focus-within {border-color:var(--color-primary)}
+.scan-composer[data-plain] .composer-entry label:has(input[aria-invalid=true]) {border-color:color-mix(in srgb,var(--color-destructive) 55%,var(--color-line-hover))}
+.scan-composer[data-plain] .composer-error {margin:0;padding:10px 0 0 2px}
+.scan-composer[data-plain] .composer-options {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px;padding:0;background:none;border:0;border-radius:0}
+.scan-composer[data-plain] .composer-options label {display:grid;gap:8px;justify-content:stretch;font-size:13px}
+.scan-composer[data-plain] .composer-options input,.scan-composer[data-plain] .composer-options [data-slot=select-trigger] {width:100%;max-width:none;height:36px}
+@media (max-width:640px) {
+  .scan-composer[data-plain] .composer-options {grid-template-columns:1fr}
+}

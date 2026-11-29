@@ -18,7 +18,7 @@ export function NewRecordingDialog() {
         <DialogTitle className="font-medium">New recording</DialogTitle>
         <DialogDescription>Paste a recording link. ClipFarm finds the moments worth clipping, and you pick the ones you like.</DialogDescription>
       </DialogHeader>
-      {open && <SectionErrorBoundary what="the scan form"><ScanForm /></SectionErrorBoundary>}
+      {open && <SectionErrorBoundary what="the scan form"><ScanForm framed={false} /></SectionErrorBoundary>}
     </DialogContent>
   </Dialog>
 }
