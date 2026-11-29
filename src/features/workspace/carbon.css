@@ -489,3 +489,12 @@
 .editorial-access button:hover {color:var(--color-ink)}
 .editorial-access button[aria-checked=true] {background:var(--color-muted);color:var(--color-ink)}
 .editorial-access button:focus-visible {outline:2px solid var(--color-ring);outline-offset:1px}
+
+/* Publish dialog: the release group sits on an inset panel; the action stays in view at the foot of the scroll. */
+.publish-release {display:grid;gap:16px;padding:16px;border:1px solid var(--color-line);border-radius:10px;background:var(--workspace-inset)}
+.publish-footer {position:sticky;bottom:-24px;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -24px -24px;padding:12px 24px;border-top:1px solid var(--color-line);background:var(--color-popover)}
+.schedule-choice {display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:2px;border:1px solid var(--color-line);border-radius:8px;background:var(--color-ground)}
+.schedule-choice button {height:36px;border:0;background:transparent;border-radius:6px;font-size:14px;color:var(--color-muted-foreground);cursor:pointer;transition:background-color .15s,color .15s}
+.schedule-choice button:hover {color:var(--color-ink)}
+.schedule-choice button[aria-checked=true] {background:var(--workspace-selected);color:var(--color-ink);box-shadow:inset 0 0 0 1px var(--color-line-hover)}
+.schedule-choice button:focus-visible {outline:2px solid var(--color-ring);outline-offset:1px}

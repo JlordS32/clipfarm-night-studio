@@ -14,7 +14,8 @@ import {
 } from './api'
 import { ChannelPicker } from './channel-picker'
 import { TagEditor } from './tag-editor'
-import { isScheduled, liveChannels, localInputValue, publicationStatus, shortUrl, visibilityOptions } from './presentation'
+import { isScheduled, liveChannels, localInputValue, publicationStatus, shortUrl, suggestedPublishTime, visibilityOptions } from './presentation'
+import { ScheduleField } from './schedule-field'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -50,7 +51,7 @@ export function PublishPanel({ runId, approved }: { runId: string; approved: boo
       : <Button type="button" size="sm" className="justify-self-start" onClick={() => setOpen(true)}>
         <PlatformMark platform="youtube" size={16} />Publish to YouTube</Button>)}
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto border-line-hover bg-popover sm:max-w-lg">
+      <DialogContent className="publish-dialog max-h-[90dvh] overflow-y-auto border-line-hover bg-popover sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="font-medium">Publish to YouTube</DialogTitle>
           <DialogDescription>Uploads the approved version exactly as it is. Later edits don’t change it.</DialogDescription>
@@ -80,7 +81,7 @@ function PublishForm({ draft, channels, done }: { draft: PublishDraft; channels:
   const [alsoHere, setAlsoHere] = useState(false)
   const [scheduling, setScheduling] = useState(false)
   const [earliest] = useState(() => localInputValue(new Date()))
-  const [publishAt, setPublishAt] = useState(() => localInputValue(new Date(Date.now() + 60 * 60 * 1000)))
+  const [publishAt, setPublishAt] = useState(() => suggestedPublishTime())
   const [validation, setValidation] = useState('')
   const [requestKey] = useState(() => crypto.randomUUID())
   const cache = useQueryClient()
@@ -142,28 +143,25 @@ function PublishForm({ draft, channels, done }: { draft: PublishDraft; channels:
       <span className="text-xs text-muted-foreground">Written from the AI editor’s notes. The last line credits the streamer and links the stream; keep it when you edit.</span>
     </label>
     <TagEditor tags={tags} suggested={proposed.tags} onChange={setTags} />
-    <label className="grid gap-1 text-sm">Visibility
-      <Select value={visibility ?? proposed.visibility} onChange={(value) => setVisibility(value as Visibility)} options={visibilityOptions} className="mt-0" />
-    </label>
     {elsewhere && !alreadyThere && <label className="flex items-start gap-2 text-sm">
       <Checkbox checked={alsoHere} onCheckedChange={(checked) => setAlsoHere(checked === true)} className="mt-0.5" />
       <span>Also post it here. YouTube may treat the same clip on several channels as reused content.</span>
     </label>}
-    <fieldset className="grid gap-2">
-      <legend className="mb-1 text-sm">When</legend>
-      <div className="layout-segmented justify-self-start" role="radiogroup" aria-label="When">
-        <button type="button" role="radio" className="layout-toggle px-3" aria-checked={!scheduling} aria-pressed={!scheduling} onClick={() => setScheduling(false)}>Now</button>
-        <button type="button" role="radio" className="layout-toggle px-3" aria-checked={scheduling} aria-pressed={scheduling} onClick={() => setScheduling(true)}>Schedule</button>
-      </div>
-      {scheduling && <label className="grid gap-1 text-sm"><span className="text-muted-foreground">Publish at</span>
-        <Input type="datetime-local" value={publishAt} min={earliest} onChange={(event) => setPublishAt(event.target.value)} className="justify-self-start" />
-        <span className="text-xs text-muted-foreground">ClipFarm uploads it then, in your time zone. Keep ClipFarm running until it goes out.</span>
-      </label>}
-    </fieldset>
+    {/* Who sees it and when, kept together as the release decision. */}
+    <section className="publish-release" aria-label="Release">
+      <label className="grid gap-2 text-sm">Visibility
+        <Select value={visibility ?? proposed.visibility} onChange={(value) => setVisibility(value as Visibility)} options={visibilityOptions} className="mt-0" />
+      </label>
+      <ScheduleField scheduling={scheduling} onSchedulingChange={setScheduling} publishAt={publishAt}
+        onPublishAtChange={setPublishAt} earliestDate={earliest.slice(0, 10)} />
+    </section>
     <FieldError message={validation} />
     <CommandError error={publish.error} />
-    <Button type="submit" className="justify-self-start" disabled={publish.isPending || alreadyThere}>
-      {publish.isPending ? 'Queueing…' : scheduling ? 'Schedule' : 'Publish'}</Button>
+    <div className="publish-footer">
+      <span className="truncate text-sm text-muted-foreground">{channels.find((item) => item.id === channelId)?.title}</span>
+      <Button type="submit" disabled={publish.isPending || alreadyThere}>
+        {publish.isPending ? 'Queueing…' : scheduling ? 'Schedule' : 'Publish'}</Button>
+    </div>
   </form>
 }
 

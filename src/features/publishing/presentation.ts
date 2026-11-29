@@ -75,3 +75,13 @@ export function shortUrl(videoId: string) {
 export function tagList(text: string) {
   return [...new Set(text.split(',').map((tag) => tag.trim()).filter(Boolean))]
 }
+
+const quarterHourMinutes = 15
+
+// The next quarter hour at least an hour away, as a local `YYYY-MM-DDTHH:mm` value.
+export function suggestedPublishTime(now = new Date()) {
+  const next = new Date(now.getTime() + 60 * 60 * 1000)
+  next.setMinutes(Math.ceil(next.getMinutes() / quarterHourMinutes) * quarterHourMinutes, 0, 0)
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}T${pad(next.getHours())}:${pad(next.getMinutes())}`
+}

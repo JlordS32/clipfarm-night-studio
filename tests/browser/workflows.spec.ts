@@ -263,10 +263,12 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
     const video = document.querySelector('video')
     return video && video.readyState >= HTMLMediaElement.HAVE_METADATA
   })
-  await page.locator('video').evaluate((element) => { (element as HTMLVideoElement).currentTime = 3 })
+  // The player can reload once more as the clip's details arrive, which resets the time; seek until it holds.
   await page.waitForFunction(() => {
     const video = document.querySelector('video')
-    return video && !video.seeking && video.readyState >= 2 && video.currentTime >= 2.9
+    if (!video) return false
+    if (!video.seeking && video.currentTime < 2.9) video.currentTime = 3
+    return !video.seeking && video.readyState >= 2 && video.currentTime >= 2.9
   })
   const approve = page.getByRole('button', { name: 'Approve', exact: true })
   await approve.click()
@@ -514,7 +516,8 @@ test('owner connects a YouTube channel and publishes an approved clip', async ({
     await form.getByLabel('Title').fill('The heist goes wrong')
     // Scheduled for later, then sent straight away from the clip page.
     await form.getByRole('radio', { name: 'Schedule' }).click()
-    await expect(form.getByLabel('Publish at')).toBeVisible()
+    await expect(form.getByRole('combobox', { name: 'Publish time' })).toBeVisible()
+    await expect(form.getByText(/^Goes out .+ time\. Keep ClipFarm running until then\.$/)).toBeVisible()
     const queued = page.waitForRequest((request) => request.method() === 'POST' && new URL(request.url()).pathname === '/v1/publications')
     await form.getByRole('button', { name: 'Schedule', exact: true }).click()
     const sent = (await queued).postDataJSON().items[0]
