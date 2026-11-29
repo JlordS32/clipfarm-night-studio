@@ -24,6 +24,7 @@ const reads = [
   route('/v1/publishing/channels'),
   route('/v1/publications(?:/counts)?'),
   route('/v1/archive'),
+  route('/v1/automations'),
   route('/v1/artifacts/[a-f0-9]{64}'),
   route('/health/(?:live|ready)'),
 ]
@@ -48,6 +49,8 @@ const commands = [
   route('/v1/publications'),
   route('/v1/archive(?:/rejected|/restore)?'),
   route('/v1/publications/[0-9]+/(?:retry|cancel|confirm|schedule)'),
+  route('/v1/automations/rules(?:/order)?'),
+  route(`/v1/automations/(?:rules|profiles)/${identifier}`),
 ]
 const deletions = [
   route(`/v1/(?:clips|jobs|scans|layouts)/${identifier}`),
@@ -55,6 +58,7 @@ const deletions = [
   route(`/v1/secrets/${identifier}`),
   route('/v1/publishing/channels/[0-9]+'),
   route(`/v1/layouts/fonts/${identifier}`),
+  route(`/v1/automations/rules/${identifier}`),
 ]
 const forwardedHeaders = ['content-type', 'content-length', 'range', 'if-range', 'idempotency-key', 'last-event-id']
 const returnedHeaders = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'content-disposition', 'location', 'x-accel-buffering']

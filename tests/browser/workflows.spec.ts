@@ -62,7 +62,7 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
 
   const navigation = page.getByRole('navigation', { name: 'Workspace' })
   await navigation.getByRole('link', { name: 'Find moments' }).click()
-  const destinations = ['Dashboard', 'Find moments', 'Recordings', 'Gallery', 'Streamers', 'Review', 'Clip jobs', 'Activity', 'Publishing', 'Archive', 'Settings']
+  const destinations = ['Dashboard', 'Find moments', 'Recordings', 'Gallery', 'Streamers', 'Automations', 'Review', 'Clip jobs', 'Activity', 'Publishing', 'Archive', 'Settings']
   await expect(navigation.getByRole('link')).toHaveCount(destinations.length)
   for (const [index, label] of destinations.entries()) await expect(navigation.getByRole('link').nth(index)).toHaveAccessibleName(label)
   await expect(navigation.getByRole('link', { name: 'Review', exact: true })).toHaveAccessibleDescription('1 clip to review')
@@ -1668,4 +1668,61 @@ test('a compatible endpoint model is chosen only after a paid test, under a mont
   await page.getByRole('combobox', { name: 'Default model' }).click()
   await expect(page.getByRole('option', { name: /llava \(OpenAI-compatible endpoint\)/ })).toBeVisible()
   await context.close()
+})
+
+test('owner automates a streamer and orders the rules that decide what records', async ({ browser, baseURL }) => {
+  test.setTimeout(120_000)
+  const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 1440, height: 1000 } })
+  try {
+    const page = await context.newPage()
+    if (!ownerSession) {
+      await page.goto('/')
+      await page.getByLabel('Sign-in code').fill('clipfarmTestCode0123456789abcdef')
+      await page.getByRole('button', { name: 'Sign in' }).click()
+      await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible()
+    }
+    await page.goto('/automations')
+    await expect(page.getByRole('heading', { name: 'Automations', level: 1 })).toBeVisible()
+    await expect(page.getByText(/No rules yet/)).toBeVisible()
+
+    // Automating the streamer shows its channel and the recording in progress.
+    await page.getByRole('switch', { name: 'Automate Fixture creator' }).click()
+    const channels = page.getByRole('list', { name: 'Fixture creator’s channels' })
+    await expect(channels.getByText('Recording', { exact: true })).toBeVisible()
+    await expect(channels.getByRole('button', { name: 'Pause clipping' })).toBeVisible()
+
+    // A rule needs a name, then reads back as plain phrases.
+    await page.getByRole('button', { name: 'New rule' }).click()
+    const dialog = page.getByRole('dialog', { name: 'New rule' })
+    await dialog.getByRole('button', { name: 'Add rule' }).click()
+    await expect(dialog.getByText('Name the rule.')).toBeVisible()
+    await dialog.getByLabel('Name').fill('GTA weekends')
+    await dialog.getByLabel('Playing', { exact: true }).fill('Grand Theft Auto VI')
+    await dialog.getByRole('button', { name: 'Fri' }).click()
+    await dialog.getByRole('button', { name: 'Sat' }).click()
+    await dialog.getByRole('button', { name: 'Add rule' }).click()
+    await expect(dialog).toHaveCount(0)
+    const rules = page.getByRole('list', { name: 'Rules' })
+    await expect(rules.getByText('Playing Grand Theft Auto VI · Fri, Sat')).toBeVisible()
+    await expect(channels.getByText(/by “GTA weekends”/)).toBeVisible()
+
+    await page.getByRole('button', { name: 'New rule' }).click()
+    await page.getByRole('dialog', { name: 'New rule' }).getByLabel('Name').fill('Everything else')
+    await page.getByRole('dialog', { name: 'New rule' }).getByRole('switch', { name: 'Record the stream' }).click()
+    await page.getByRole('dialog', { name: 'New rule' }).getByRole('button', { name: 'Add rule' }).click()
+    await expect(rules.getByText('Watch only, don’t record')).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath('automations-1440.png'), fullPage: true })
+
+    await rules.getByRole('button', { name: 'Move Everything else up' }).click()
+    await expect(rules.getByRole('listitem').first()).toContainText('Everything else')
+    await rules.getByRole('button', { name: 'Delete GTA weekends' }).click()
+    await rules.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(rules.getByText('GTA weekends')).toHaveCount(0)
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(page.getByRole('switch', { name: 'Automate Fixture creator' })).toBeInViewport()
+    await page.screenshot({ path: test.info().outputPath('automations-390.png'), fullPage: true })
+  } finally {
+    await context.close()
+  }
 })

@@ -30,6 +30,7 @@ const pageLoaders = {
   runs: () => import('./features/runs/pages'),
   activity: () => import('./features/activity/pages'),
   streamers: () => import('./features/streamers/pages'),
+  automations: () => import('./features/automations/pages'),
   settings: () => import('./features/settings/pages'),
   layouts: () => import('./features/layouts/pages'),
   publishing: () => import('./features/publishing/pages'),
@@ -66,6 +67,7 @@ const RunDetailPage = routePage('runs', 'RunDetailPage')
 const ActivityPage = routePage('activity', 'ActivityPage')
 const StreamersPage = routePage('streamers', 'StreamersPage')
 const StreamerPage = routePage('streamers', 'StreamerPage')
+const AutomationsPage = routePage('automations', 'AutomationsPage')
 const SettingsPage = routePage('settings', 'SettingsPage')
 const LayoutsPage = routePage('layouts', 'LayoutsPage')
 const LayoutEditorPage = routePage('layouts', 'LayoutEditorPage')
@@ -114,6 +116,7 @@ function Workspace() {
           <Route path="activity" element={<ActivityPage />} />
           <Route path="streamers" element={<StreamersPage />} />
           <Route path="streamers/:profileId" element={<StreamerPage />} />
+          <Route path="automations" element={<AutomationsPage />} />
           <Route path="runs/:runId" element={<RunDetailPage />} />
           <Route path="settings/*" element={<SettingsPage />} />
           <Route path="layouts" element={<LayoutsPage />} />

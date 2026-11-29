@@ -544,3 +544,54 @@
 .publications-item .publish-row {padding:0}
 .publications-poster {display:block;width:36px;height:64px;overflow:hidden;border-radius:6px;border:1px solid var(--color-line);background:var(--color-panel)}
 .publications-poster video {width:100%;height:100%;object-fit:cover}
+
+/* Automations: one row per streamer, its channels' state beneath when automated, and the ordered rules. */
+.automation-list {border:1px solid var(--color-line);border-radius:12px;overflow:hidden;background:var(--color-panel)}
+.automation-list > li + li {border-top:1px solid var(--color-line)}
+.automation-row {padding:14px 16px}
+.automation-row-head {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}
+.automation-channels {display:grid;gap:4px;margin:12px 0 0 52px}
+.automation-channel {display:grid;grid-template-columns:14px minmax(80px,max-content) max-content minmax(0,1fr) auto;align-items:center;gap:10px;min-height:32px;color:var(--color-muted-foreground)}
+.automation-channel > span:nth-child(2) {color:var(--color-ink)}
+.automation-state {display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--color-ink)}
+.automation-dot {width:6px;height:6px;border-radius:50%;background:var(--color-line-hover)}
+.automation-state[data-tone=recording] .automation-dot {background:var(--color-status-live)}
+.automation-state[data-tone=live] .automation-dot {background:var(--color-status-active)}
+.automation-state[data-tone=unknown] .automation-dot {background:var(--color-status-wait)}
+.automation-state[data-tone=offline],.automation-state[data-tone=stopped] {color:var(--color-muted-foreground)}
+.automation-detail {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.automation-actions {display:flex;justify-content:flex-end;gap:6px}
+.rule-row {display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:12px;align-items:start;padding:14px 16px}
+.rule-row[data-disabled] > div:nth-child(2) {opacity:.55}
+.rule-order {padding-top:1px;font:500 13px/22px var(--font-mono,ui-monospace,monospace);color:var(--color-muted-foreground);font-variant-numeric:tabular-nums}
+.rule-phrases {margin-top:2px;font-size:14px}
+.rule-controls {display:flex;align-items:center;gap:2px}
+.rule-controls [role=switch] {margin-right:8px}
+.rule-form {display:grid;gap:20px}
+.rule-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.rule-grid-tight {gap:12px}
+.rule-grid-three {grid-template-columns:repeat(3,minmax(0,1fr))}
+.rule-field {display:grid;align-content:start;gap:6px}
+.rule-field-label {font-size:13px;font-weight:500}
+.rule-field-hint {font-size:12px;line-height:18px;color:var(--color-muted-foreground)}
+.rule-field [data-slot=select-trigger] {margin-top:0}
+.rule-section {display:grid;gap:16px;padding-top:16px;border-top:1px solid var(--color-line)}
+.rule-section legend {float:left;width:100%;margin-bottom:0;font-size:14px;font-weight:500}
+.rule-chips {display:flex;flex-wrap:wrap;gap:4px}
+.rule-chip {height:32px;min-width:44px;padding:0 10px;border:1px solid var(--color-line);border-radius:8px;background:transparent;font-size:13px;color:var(--color-muted-foreground);cursor:pointer;transition:border-color .15s,color .15s,background-color .15s}
+.rule-chip:hover {border-color:var(--color-line-hover);color:var(--color-ink)}
+.rule-chip[aria-pressed=true] {border-color:var(--color-line-hover);background:var(--workspace-selected);color:var(--color-ink)}
+.rule-chip:focus-visible {outline:2px solid var(--color-ring);outline-offset:1px}
+.rule-hours {display:flex;align-items:center;gap:8px;font-size:13px;color:var(--color-muted-foreground)}
+.rule-hours [data-slot=select-trigger] {width:auto;min-width:112px}
+.rule-toggle {display:flex;align-items:center;justify-content:space-between;gap:16px}
+.rule-toggle > span {display:grid;gap:2px}
+@media (max-width:640px) {
+  .automation-channels {margin-left:0}
+  .automation-channel {grid-template-columns:14px minmax(0,1fr) auto;row-gap:2px}
+  .automation-detail {grid-column:2 / -1;white-space:normal}
+  .automation-actions {grid-column:2 / -1;justify-content:flex-start}
+  .rule-row {grid-template-columns:20px minmax(0,1fr)}
+  .rule-controls {grid-column:2;flex-wrap:wrap}
+  .rule-grid,.rule-grid-three {grid-template-columns:1fr}
+}

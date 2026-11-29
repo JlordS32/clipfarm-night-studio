@@ -53,6 +53,8 @@ let createdScan = false
 let watch = {
   id: 'watch-one', provider: 'youtube', channel_id: '@fixture', enabled: true, candidate_enabled: true,
   observed_state: 'live', last_success_at: timestamp, stale: false, capture_intent: true,
+  profile_id: 'streamer-one', intent_reason: 'eligible_live',
+  observation: { category: 'Grand Theft Auto VI', viewers: 1820 },
   config: { provider: 'youtube', channel_id: '@fixture', creator: 'Fixture watch', model: 'fixture-model', enabled: true,
     candidate_enabled: true, allowed_categories: [], online_poll_seconds: 60, offline_confirmations: 2,
     transition_grace_seconds: 120, stale_after_seconds: 180 },
@@ -68,6 +70,15 @@ const streamerChannels = [{
   url: 'https://www.youtube.com/@fixture',
 }]
 let extraWatch: typeof watch | undefined
+// Automation rules as the backend keeps them: validated, versioned and ordered.
+type FixtureRule = { id: string; name: string; profile_id: string | null; position: number; enabled: boolean; version: number
+  conditions: Record<string, unknown>; actions: Record<string, unknown>; updated_at: string }
+const automatedProfiles: Record<string, boolean> = {}
+let automationRules: FixtureRule[] = []
+let nextRule = 1
+const ruleConditions = { platforms: [], categories_include: [], categories_exclude: [], title_includes: [], title_excludes: [],
+  days: [], start_hour: null, end_hour: null, timezone: 'UTC', min_viewers: null, min_minutes_live: null }
+const ruleActions = { record: true, clip_mode: 'editor', clips_per_hour: 6, review: 'owner', publish_channel_ids: [] }
 let operational = {
   default_clip_layout: 'auto',
   source_quality: 1080,
@@ -277,6 +288,44 @@ function advance(publication: FixturePublication) {
       : { state: next, bytes_sent: publication.size_bytes, video_id: 'post-1', applied_privacy: 'public', public_url: postLinks[publication.channel_provider], published_at: timestamp }
       : { state: next })
   return publication
+}
+
+async function automations(method: string, path: string, request: IncomingMessage, response: ServerResponse) {
+  const overview = () => ({ profiles: automatedProfiles, rules: automationRules })
+  if (method === 'GET' && path === '/v1/automations') return json(response, overview())
+  const profile = /^\/v1\/automations\/profiles\/([a-z-]+)$/.exec(path)
+  if (method === 'POST' && profile) {
+    if (profile[1] !== streamer.id) return json(response, { detail: 'Streamer not found' }, 404)
+    const { enabled } = await body(request) as { enabled: boolean }
+    automatedProfiles[profile[1]] = enabled
+    watch = { ...watch, enabled }
+    return json(response, overview())
+  }
+  if (method === 'POST' && path === '/v1/automations/rules/order') {
+    const { rule_ids } = await body(request) as { rule_ids: string[] }
+    automationRules = rule_ids.map((id, index) => ({ ...automationRules.find((rule) => rule.id === id)!, position: index + 1 }))
+    return json(response, automationRules)
+  }
+  const existing = /^\/v1\/automations\/rules\/([a-z0-9-]+)$/.exec(path)
+  if (method === 'DELETE' && existing) {
+    automationRules = automationRules.filter((rule) => rule.id !== existing[1])
+    return json(response, overview())
+  }
+  if (method === 'POST' && (path === '/v1/automations/rules' || existing)) {
+    const input = await body(request) as Omit<FixtureRule, 'id' | 'position' | 'version' | 'updated_at'>
+    if (!input.name?.trim()) return json(response, { detail: [{ msg: 'Name the rule' }] }, 422)
+    const rule = { ...input,
+      conditions: { ...ruleConditions, ...input.conditions }, actions: { ...ruleActions, ...input.actions }, updated_at: timestamp }
+    if (existing) {
+      const index = automationRules.findIndex((item) => item.id === existing[1])
+      automationRules[index] = { ...automationRules[index], ...rule, version: automationRules[index].version + 1 }
+      return json(response, automationRules[index])
+    }
+    const created = { ...rule, id: `rule-${nextRule++}`, position: automationRules.length + 1, version: 1 }
+    automationRules.push(created)
+    return json(response, created, 201)
+  }
+  return json(response, {}, 404)
 }
 
 async function publishing(method: string, path: string, request: IncomingMessage, response: ServerResponse) {
@@ -511,6 +560,7 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
       capacity: { recorder_slots: 1, node_slots: 1 }, capture_policy: { segment_seconds: 15 },
       observer: { active: true, updated_at: timestamp }, chat_capability: 'unavailable',
       sessions: [{ id: 'session-one', watch_id: 'watch-one', creator: watch.config.creator, epoch: 0,
+        automation: automationRules[0] ? { rule_id: automationRules[0].id, version: automationRules[0].version, name: automationRules[0].name } : null,
         state: watch.enabled ? 'recording' : 'draining', capture: { segments: { count: 1, bytes: media.length, latest_ms: 15000 } },
         detector: { epoch: 0, through_ms: 14000, last_issue: null } }],
     })
@@ -704,6 +754,10 @@ const backend = createServer((request, response) => {
   const path = (request.url ?? '/').split('?')[0]
   if (path.startsWith('/v1/layouts')) {
     void layouts(request.method ?? 'GET', path, request, response).catch(() => json(response, {}, 500))
+    return
+  }
+  if (path.startsWith('/v1/automations')) {
+    void automations(request.method ?? 'GET', path, request, response).catch(() => json(response, {}, 500))
     return
   }
   if (path.startsWith('/v1/publishing') || path.startsWith('/v1/publications') || /\/(?:publish-draft|publications)$/.test(path)) {
