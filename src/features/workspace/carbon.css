@@ -77,6 +77,8 @@
 .layout-resize {position:absolute;right:-6px;bottom:-6px;width:12px;height:12px;border-radius:3px;background:var(--color-primary);cursor:nwse-resize}
 .layout-band {position:absolute;inset-inline:0;z-index:1;display:grid;place-items:center;cursor:ns-resize;font-family:'Arial Black',Arial,sans-serif;font-weight:900;text-align:center}
 /* The caption group is a box centred on its point, dragged anywhere like a panel. */
+/* Where the Shorts player draws its own text and buttons: hatched so it reads as covered, never clickable. */
+.layout-safe-zone {position:absolute;z-index:3;pointer-events:none;background:repeating-linear-gradient(135deg,rgb(0 0 0 / 0.32) 0 6px,rgb(0 0 0 / 0.12) 6px 12px);box-shadow:inset 0 0 0 1px rgb(255 255 255 / 0.14)}
 .layout-captions {position:absolute;z-index:2;transform:translate(-50%,-50%);padding:4px 10px;border-radius:4px;cursor:move;outline:1px dashed color-mix(in srgb,var(--color-primary) 55%,transparent);outline-offset:0}
 .layout-captions:hover {outline-style:solid}
 .layout-captions[aria-pressed=true] {outline:2px solid var(--color-primary)}

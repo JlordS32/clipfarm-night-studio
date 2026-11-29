@@ -13,7 +13,7 @@ export const layoutPresets: { id: string; name: string; spec: LayoutSpec }[] = [
         { source: 'webcam', frame: { x: 0, y: 0, width: 1080, height: 640 }, fit: 'cover' },
         { source: 'gameplay', frame: { x: 0, y: 640, width: 1080, height: 1280 }, fit: 'contain' },
       ],
-      captions: { centre_y: 1560 },
+      captions: { centre_y: 1480 },
     },
   },
   {
@@ -27,7 +27,7 @@ export const layoutPresets: { id: string; name: string; spec: LayoutSpec }[] = [
         { source: 'gameplay', frame: { x: 0, y: 880, width: 1080, height: 1040 }, fit: 'cover' },
       ],
       band: { y: 700, height: 180, color: '#ffffff' },
-      captions: { centre_y: 1600 },
+      captions: { centre_y: 1480 },
     },
   },
   {

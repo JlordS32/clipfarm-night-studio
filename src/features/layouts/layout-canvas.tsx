@@ -37,6 +37,14 @@ function PanelPicture({ panel, frameUrl, source, webcam, scale }: {
 
 // The layout drawn over a real source frame at screen size. Panels and the caption group drag anywhere, panels
 // resize from their corner and the title band drags up and down. Positions snap to the renderer's even pixels.
+// What the YouTube Shorts player draws over a video: the channel, title and description along the bottom 18%,
+// the like/comment column in the right 12% of the lower half, and the top bar in the top 6%.
+const shortsOverlay = [
+  { label: 'YouTube covers this with the title and description', style: { left: 0, right: 0, bottom: 0, height: '18%' } },
+  { label: 'YouTube covers this with its buttons', style: { right: 0, width: '12%', top: '45%', bottom: '18%' } },
+  { label: 'YouTube covers this with its top bar', style: { left: 0, right: 0, top: 0, height: '6%' } },
+]
+
 export function LayoutCanvas({ spec, frameUrl, webcam, selected, onSelect, onChange, height }: {
   spec: LayoutSpec; frameUrl: string; webcam: NormalizedRectangle | undefined; selected: Selection
   onSelect: (selection: Selection) => void; onChange: (spec: LayoutSpec) => void; height: number
@@ -146,6 +154,7 @@ export function LayoutCanvas({ spec, frameUrl, webcam, selected, onSelect, onCha
             {index ? ' ' : ''}{word}</span>)}
         </span>
       </div>
+      {shortsOverlay.map((zone) => <div key={zone.label} className="layout-safe-zone" style={zone.style} title={zone.label} aria-hidden="true" />)}
     </div>
   )
 }
