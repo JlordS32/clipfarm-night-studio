@@ -3,14 +3,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown } from 'lucide-react'
 import { CommandError, QueryError } from '../../shared/feedback'
 import { PlatformMark } from '../../shared/platform-mark'
-import { dateLabel } from '../../shared/presentation'
 import { Select } from '../../shared/select'
 import { SkeletonRows } from '../../shared/skeleton'
 import { useToast } from '../../shared/use-toast'
 import { disconnectChannel, publishingQuery, signInFor, type Channel, type ClientMode, type PublishingOverview, type SignInProvider } from './api'
 import { ChannelDialog } from './channel-dialog'
 import { SetupSteps } from './own-project-guide'
-import { isPaused, liveChannels, providerLabels, rightsNote, signInEndingSoon, signInNote } from './presentation'
+import { isPaused, liveChannels, pauseNote, providerLabels, rightsNote, signInEndingSoon, signInNote } from './presentation'
 import { reconnectRequest, useConnect } from './use-connect'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -159,7 +158,7 @@ function ChannelRow({ channel, overview }: { channel: Channel; overview: Publish
   const cap = overview.daily_caps?.[channel.provider] ?? overview.daily_cap
   const used = (youtube ? channel.project_uploads_today : channel.uploads_today) ?? 0
   const status = channel.state === 'reconnect_required' ? 'Sign in again to keep uploading.'
-    : isPaused(channel) ? `${label}’s daily ${youtube ? 'upload' : 'posting'} limit is reached. ${youtube ? 'Uploads' : 'Posts'} resume ${dateLabel(channel.paused_until)}.`
+    : isPaused(channel) ? pauseNote(channel)
       : youtube ? `${used} of ${cap} uploads today${channel.client_mode === 'own' ? ' on your Google project' : ''}.` : `${used} of ${cap} posts today.`
   const streamers = channel.profile_ids?.length ?? 0
 

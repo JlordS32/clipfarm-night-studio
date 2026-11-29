@@ -1,9 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { WorkspaceNotice } from '../../shared/feedback'
-import { dateLabel } from '../../shared/presentation'
 import { publishingQuery } from './api'
-import { isPaused, liveChannels, providerLabels, signInDaysLeft, signInEndingSoon } from './presentation'
+import { isPaused, liveChannels, pauseNote, providerLabels, signInDaysLeft, signInEndingSoon } from './presentation'
 import { reconnectRequest, useConnect } from './use-connect'
 import { Button } from '@/components/ui/button'
 
@@ -32,8 +31,8 @@ export function PublishingBanner() {
       action={<Button size="sm" variant="outline" type="button" disabled={connect.isPending} onClick={() => connect.mutate(reconnectRequest(channel))}>Sign in again</Button>}>
       Its uploads wait until then.
     </WorkspaceNotice>)}
-    {paused && <WorkspaceNotice tone="quiet" title={`${pausedLabel}’s daily ${paused.provider === 'youtube' ? 'upload' : 'posting'} limit is reached.`}>
-      Uploads carry on {dateLabel(paused.paused_until)}.
+    {paused && <WorkspaceNotice tone="quiet" title={`${paused.title} is waiting on a ${pausedLabel} limit.`}>
+      {pauseNote(paused)}
     </WorkspaceNotice>}
     {unconfirmed.length > 0 && <WorkspaceNotice label="Uploads to check"
       title={unconfirmed.length === 1 ? `Check whether “${unconfirmed[0].title ?? 'a clip'}” reached ${unconfirmed[0].channel_title}.`

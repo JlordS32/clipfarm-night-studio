@@ -28,6 +28,16 @@ export const rightsNote = 'You’re responsible for what you publish. ClipFarm c
 
 const percent = 100
 
+// Why a channel is waiting, in the owner's words.
+export function pauseNote(channel: Channel) {
+  const label = providerLabels[channel.provider]
+  const resume = dateLabel(channel.paused_until)
+  if (channel.pause_reason === 'channel_upload_limit') {
+    return `${label} says this channel reached its own upload limit, which is lower for new or unverified channels. ClipFarm tries again ${resume}.`
+  }
+  return `${label}’s daily ${channel.provider === 'youtube' ? 'upload quota for the app' : 'posting limit'} is used up. Uploads resume ${resume}.`
+}
+
 export function isPaused(channel: Channel, now = Date.now()) {
   return channel.paused_until !== null && new Date(channel.paused_until).getTime() > now
 }

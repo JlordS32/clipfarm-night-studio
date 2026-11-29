@@ -30,6 +30,8 @@ const channel = z.object({
   client_mode: z.enum(['clipfarm', 'own']),
   state: z.enum(['connected', 'reconnect_required', 'disconnected']),
   paused_until: z.string().nullable(),
+  // quota_exceeded: the app's daily quota; channel_upload_limit: the platform's own limit on this channel.
+  pause_reason: z.string().nullish(),
   defaults: z.preprocess((value) => value ?? {}, channelDefaults.partial()),
   profile_ids: z.array(z.string()).optional(),
   uploads_today: z.number().optional(),
