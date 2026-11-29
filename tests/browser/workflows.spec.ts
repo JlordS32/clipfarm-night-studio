@@ -493,7 +493,7 @@ test('owner connects a YouTube channel and publishes an approved clip', async ({
     // Bringing your own project is explained step by step.
     await page.getByRole('button', { name: 'How to set up your own Google project' }).click()
     await expect(page.getByRole('link', { name: /YouTube Data API v3/ })).toHaveAttribute('href', /youtube\.googleapis\.com/)
-    await expect(channels).toContainText('Make it public afterwards in YouTube Studio')
+    await expect(channels).toContainText('YouTube posts each upload with the visibility you choose.')
 
     await page.goto('/clips/fixture-still')
     await page.getByRole('button', { name: 'Publish to YouTube' }).click()

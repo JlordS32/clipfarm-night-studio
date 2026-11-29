@@ -22,7 +22,7 @@ const guides: Record<SignInProvider, Guide> = {
       { text: 'Create an OAuth client of type Desktop app, then copy its client ID and secret into the form below.', link: { href: `${google}/auth/clients/create`, label: 'Create client' } },
       { text: 'Connect your channel under YouTube channels and choose “Your Google project”. Click past Google’s “unverified app” warning: the app is yours.' },
     ],
-    note: 'About ten minutes, and free. Your project gets its own 100 uploads a day. Until it passes YouTube’s audit, uploads arrive private and you make them public in YouTube Studio.',
+    note: 'About ten minutes, and free. Your project gets its own 100 uploads a day. Uploads keep the visibility you choose; the audit is only needed for more than 100 a day.',
   },
   tiktok: {
     title: 'How to set up your TikTok app',

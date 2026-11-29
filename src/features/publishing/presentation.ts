@@ -23,7 +23,7 @@ export function postUrl(publication: Publication) {
   if (publication.public_url) return publication.public_url
   return (publication.channel_provider ?? 'youtube') === 'youtube' && publication.video_id ? shortUrl(publication.video_id) : undefined
 }
-export const privateUploadsNote = 'Until the Google project passes YouTube’s audit, YouTube sets every upload to private. Make it public afterwards in YouTube Studio.'
+export const privateUploadsNote = 'YouTube posts each upload with the visibility you choose. Your channel’s own upload settings can still keep a video private.'
 export const rightsNote = 'You’re responsible for what you publish. ClipFarm credits the streamer and links the original stream in every description, and only uploads clips you approved.'
 
 const percent = 100
