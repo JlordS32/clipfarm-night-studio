@@ -36,6 +36,8 @@ const channel = z.object({
   profile_ids: z.array(z.string()).optional(),
   uploads_today: z.number().optional(),
   project_uploads_today: z.number().optional(),
+  // Uploads started in the rolling 24 hours that YouTube's per-channel limit counts.
+  uploads_last_24h: z.number().optional(),
   connected_at: z.string(),
   sign_in_expires_at: z.string().nullish(),
   auto_publish_since: z.string().nullish(),
@@ -45,6 +47,7 @@ const overview = z.object({
   platforms: z.object({ tiktok: z.boolean(), meta: z.boolean() }).catch({ tiktok: false, meta: false }),
   daily_cap: z.number(),
   daily_caps: z.record(z.string(), z.number()).optional(),
+  channel_caps: z.record(z.string(), z.number()).optional(),
   resets_at: z.string(),
   channels: z.array(channel),
   unconfirmed: z.array(z.object({ id: z.number(), run_id: z.string(), title: z.string().nullable(), channel_title: z.string(),

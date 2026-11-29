@@ -489,7 +489,10 @@ test('owner connects a YouTube channel and publishes an approved clip', async ({
     await expect(page.getByText('Connected Fixture Channel')).toBeVisible()
     await expect(page).toHaveURL(/\/settings\/publishing$/)
     await expect(channels).toContainText('Fixture Channel')
-    await expect(channels).toContainText('0 of 100 uploads today.')
+    // Each YouTube channel shows its own 24-hour limit; the platform row shows the project's daily quota.
+    await expect(page.getByRole('meter', { name: 'Last 24 hours' })).toHaveAttribute('aria-valuemax', '10')
+    await expect(youtubeRow.getByRole('meter', { name: 'ClipFarm’s Google project today' })).toHaveAttribute('aria-valuemax', '100')
+    await expect(youtubeRow).toContainText('Each channel: up to 10 uploads in any 24 hours')
     // ClipFarm's app is in testing, so the row says when the sign-in ends; close to the end a banner says so too.
     await expect(channels).toContainText('Sign-in ends in 5 days.')
     await page.route('**/v1/publishing/channels', async (route) => {

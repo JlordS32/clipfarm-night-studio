@@ -247,7 +247,7 @@ async function layouts(method: string, path: string, request: IncomingMessage, r
 // each read of a clip's uploads moves them one step on, standing in for the publisher process.
 type FixtureProvider = 'youtube' | 'tiktok' | 'facebook' | 'instagram'
 type FixtureChannel = { id: number; provider: FixtureProvider; channel_id: string; title: string; avatar_url: null; client_mode: 'clipfarm' | 'own'; state: string;
-  paused_until: null; defaults: Record<string, unknown>; profile_ids: string[]; uploads_today: number; project_uploads_today: number; connected_at: string
+  paused_until: null; defaults: Record<string, unknown>; profile_ids: string[]; uploads_today: number; project_uploads_today: number; uploads_last_24h: number; connected_at: string
   sign_in_expires_at: string | null }
 type FixturePublication = { id: number; run_id: string; revision_id: number; channel_id: number; metadata: Record<string, unknown>; state: string;
   size_bytes: number; bytes_sent: number; video_id: string | null; applied_privacy: string | null; private_locked: boolean;
@@ -281,7 +281,7 @@ function advance(publication: FixturePublication) {
 
 async function publishing(method: string, path: string, request: IncomingMessage, response: ServerResponse) {
   const overview = () => ({ clients: { clipfarm: true, own: false }, platforms: { tiktok: true, meta: true }, daily_cap: 100,
-    daily_caps: { youtube: 100, tiktok: 15, instagram: 50, facebook: 30 }, resets_at: timestamp, channels: publishingChannels, unconfirmed: [] })
+    daily_caps: { youtube: 100, tiktok: 15, instagram: 50, facebook: 30 }, channel_caps: { youtube: 10 }, resets_at: timestamp, channels: publishingChannels, unconfirmed: [] })
   const clip = /^\/v1\/clips\/([a-z-]+)\/(publish-draft|publications)$/.exec(path)
   if (clip && clip[2] === 'publications') return json(response, publications.filter((item) => item.run_id === clip[1]).map(advance).toReversed())
   if (clip) {
@@ -311,7 +311,7 @@ async function publishing(method: string, path: string, request: IncomingMessage
       id: publishingChannels.length + 1, provider, channel_id: channelId, title, avatar_url: null,
       client_mode: provider === 'youtube' ? 'clipfarm' : 'own', state: 'connected', paused_until: null,
       defaults: provider === 'youtube' ? { visibility: 'private', description_template: '{title}', tags: [] } : {}, profile_ids: [],
-      uploads_today: 0, project_uploads_today: 0, connected_at: timestamp,
+      uploads_today: 0, project_uploads_today: 0, uploads_last_24h: 0, connected_at: timestamp,
       // A Testing app's sign-in, with days to spare so no reminder banner crowds other tests.
       sign_in_expires_at: provider === 'facebook' || provider === 'instagram' ? null : new Date(Date.now() + 4.5 * 24 * 60 * 60 * 1000).toISOString() })
     const connected: FixtureChannel[] = []

@@ -524,3 +524,14 @@
 @media (max-width:640px) {
   .scan-composer[data-plain] .composer-options {grid-template-columns:1fr}
 }
+
+/* Usage meters: a thin bar at the true ratio, both ends in words, amber once nearly spent. */
+.usage-meter {display:grid;gap:6px;max-width:360px;margin-top:8px}
+.usage-meter-head {display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--color-muted-foreground)}
+.usage-meter-head b {font-weight:500;color:var(--color-ink)}
+.usage-meter-track {height:4px;border-radius:2px;background:var(--color-line);overflow:hidden}
+.usage-meter-track span {display:block;height:100%;border-radius:2px;background:var(--color-ink);transition:width .3s ease}
+.usage-meter[data-tone=wait] .usage-meter-track span {background:var(--color-status-wait)}
+.usage-meter[data-tone=wait] .usage-meter-head b {color:var(--color-status-wait)}
+.usage-meter-note {margin-top:0;font-size:12px;line-height:18px;color:var(--color-muted-foreground)}
+.platform-usage {display:grid;gap:4px;margin-top:4px}

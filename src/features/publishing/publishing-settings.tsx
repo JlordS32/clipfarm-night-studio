@@ -9,8 +9,9 @@ import { useToast } from '../../shared/use-toast'
 import { disconnectChannel, publishingQuery, signInFor, type Channel, type ClientMode, type PublishingOverview, type SignInProvider } from './api'
 import { ChannelDialog } from './channel-dialog'
 import { SetupSteps } from './own-project-guide'
-import { isPaused, liveChannels, pauseNote, providerLabels, rightsNote, signInEndingSoon, signInNote } from './presentation'
+import { isPaused, liveChannels, pauseNote, providerLabels, rightsNote, signInEndingSoon, signInNote, timeLabel } from './presentation'
 import { reconnectRequest, useConnect } from './use-connect'
+import { UsageMeter } from './usage-meter'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
@@ -99,6 +100,7 @@ function PlatformRow({ provider, overview, keys }: { provider: SignInProvider; o
           <span className="settings-label">{copy.name}</span>
           <p>{copy.reach}</p>
           <p className="platform-row-status" data-ready={ready || undefined}>{status}</p>
+          {youtube && <ProjectUsage overview={overview} />}
         </div>
       </div>
       <div className="settings-control">
@@ -156,10 +158,12 @@ function ChannelRow({ channel, overview }: { channel: Channel; overview: Publish
   const label = providerLabels[channel.provider]
   const youtube = channel.provider === 'youtube'
   const cap = overview.daily_caps?.[channel.provider] ?? overview.daily_cap
-  const used = (youtube ? channel.project_uploads_today : channel.uploads_today) ?? 0
+  const channelCap = overview.channel_caps?.youtube
+  const recent = channel.uploads_last_24h ?? 0
   const status = channel.state === 'reconnect_required' ? 'Sign in again to keep uploading.'
     : isPaused(channel) ? pauseNote(channel)
-      : youtube ? `${used} of ${cap} uploads today${channel.client_mode === 'own' ? ' on your Google project' : ''}.` : `${used} of ${cap} posts today.`
+      : youtube ? (channelCap !== undefined && recent >= channelCap ? 'At its limit; the next upload waits until one leaves the 24-hour window.' : '')
+        : `${channel.uploads_today ?? 0} of ${cap} posts today.`
   const streamers = channel.profile_ids?.length ?? 0
 
   return <div className="settings-row">
@@ -175,7 +179,8 @@ function ChannelRow({ channel, overview }: { channel: Channel; overview: Publish
           <i className="status-dot" data-tone={channel.state === 'connected' && !isPaused(channel) ? 'live' : 'wait'} aria-hidden="true" />
           {channel.title}
         </span>
-        <p>{status}{streamers ? ` Proposed for ${streamers} ${streamers === 1 ? 'streamer' : 'streamers'}.` : ''}{channel.auto_publish_since ? ' Publishes approved clips automatically.' : ''}</p>
+        {youtube && channelCap !== undefined && channel.state === 'connected' && <UsageMeter label="Last 24 hours" used={recent} cap={channelCap} unit="uploads" />}
+        {(status || streamers > 0 || channel.auto_publish_since) && <p>{[status, streamers ? `Proposed for ${streamers} ${streamers === 1 ? 'streamer' : 'streamers'}.` : '', channel.auto_publish_since ? 'Publishes approved clips automatically.' : ''].filter(Boolean).join(' ')}</p>}
         {channel.state === 'connected' && signInNote(channel) && <p className={signInEndingSoon(channel) ? 'text-status-wait' : undefined}>{signInNote(channel)}</p>}
         <CommandError error={removal.error ?? connect.error} />
       </div>
@@ -200,5 +205,22 @@ function ChannelRow({ channel, overview }: { channel: Channel; overview: Publish
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  </div>
+}
+
+const projectNames: Record<ClientMode, string> = { clipfarm: 'ClipFarm’s Google project', own: 'Your Google project' }
+
+// Uploads today against each Google project's daily quota, for the projects YouTube channels sign in through.
+function ProjectUsage({ overview }: { overview: PublishingOverview }) {
+  const projects = new Map<string, Channel>()
+  for (const channel of liveChannels(overview)) {
+    if (channel.provider === 'youtube' && !projects.has(channel.client_mode)) projects.set(channel.client_mode, channel)
+  }
+  const channelCap = overview.channel_caps?.youtube
+  if (!projects.size) return null
+  return <div className="platform-usage">
+    {[...projects.values()].map((channel) => <UsageMeter key={channel.client_mode} label={`${projectNames[channel.client_mode]} today`}
+      used={channel.project_uploads_today ?? 0} cap={overview.daily_cap} unit="uploads" note={`Shared by its channels. Resets ${timeLabel(overview.resets_at)}.`} />)}
+    {channelCap !== undefined && <p className="usage-meter-note">Each channel: up to {channelCap} uploads in any 24 hours, under YouTube’s own limit for new or unverified channels.</p>}
   </div>
 }

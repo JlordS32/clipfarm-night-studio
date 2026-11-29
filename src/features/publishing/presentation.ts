@@ -28,6 +28,14 @@ export const rightsNote = 'You’re responsible for what you publish. ClipFarm c
 
 const percent = 100
 
+const clockTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+
+// A reset time as the clock shows it, with the day when it isn't today.
+export function timeLabel(timestamp: string, now = new Date()) {
+  const moment = new Date(timestamp)
+  return moment.toDateString() === now.toDateString() ? `at ${clockTime.format(moment)}` : dateLabel(timestamp)
+}
+
 // Why a channel is waiting, in the owner's words.
 export function pauseNote(channel: Channel) {
   const label = providerLabels[channel.provider]
