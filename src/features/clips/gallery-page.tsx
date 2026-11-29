@@ -8,7 +8,7 @@ import { QueryError } from '../../shared/feedback'
 import { streamersQuery } from '../streamers'
 import { galleryClipQuery } from './api'
 import { ClipCard } from './clip-card'
-import { groupOptions, readGalleryFilters } from './gallery-filters'
+import { defaultGalleryStatus, groupOptions, readGalleryFilters } from './gallery-filters'
 import { groupGalleryClips } from './gallery-groups'
 import { GalleryToolbar } from './gallery-toolbar'
 import { GallerySelectionBar } from './gallery-selection'
@@ -31,7 +31,7 @@ export function GalleryPage() {
   const clips = loadedClips(query.data?.pages)
   const groups = groupGalleryClips(clips, grouping, new Map(profiles.data?.map(profile => [profile.id, profile.name])))
   const gallerySearch = params.toString()
-  const filtered = Boolean(filters.q || filters.status || filters.profileId || filters.duration || filters.from || filters.through)
+  const filtered = Boolean(filters.q || filters.status !== defaultGalleryStatus || filters.profileId || filters.duration || filters.from || filters.through)
   const gallery = useRef<HTMLElement>(null)
   const count = useRef<HTMLSpanElement>(null)
   const [focusTarget, setFocusTarget] = useState<{ runId?: string }>()

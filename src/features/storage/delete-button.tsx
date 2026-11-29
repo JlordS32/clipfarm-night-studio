@@ -5,6 +5,7 @@ import { DropdownMenu } from 'radix-ui'
 import { ApiError, apiErrorMessage } from '../../shared/api'
 import { useToast } from '../../shared/use-toast'
 import { byteLabel, deleteItem, type DeletableKind, type Deletion } from './api'
+import { archiveClips } from './archive-api'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 
@@ -26,11 +27,18 @@ export function DeleteButton({ kind, id, name, consequence, onDeleted, size = 'd
   const openingFromMenu = useRef(false)
   const cache = useQueryClient()
   const notify = useToast()
+  // A clip goes to the archive first; jobs and recordings are deleted at once.
+  const archives = kind === 'clip'
   const removal = useMutation({
-    mutationFn: () => deleteItem(kind, id),
+    mutationFn: async (): Promise<Deletion | null> => {
+      if (!archives) return deleteItem(kind, id)
+      await archiveClips([id])
+      return null
+    },
     onSuccess: (result) => {
       setOpen(false)
-      notify({ text: outcome(name, result), tone: result.deferred_artifacts > 0 ? 'info' : 'success' })
+      if (result) notify({ text: outcome(name, result), tone: result.deferred_artifacts > 0 ? 'info' : 'success' })
+      else notify({ text: `Moved ${name} to the archive`, to: '/archive', linkText: 'Open archive' })
       onDeleted?.()
     },
     meta: { silentErrors: true },
@@ -40,7 +48,7 @@ export function DeleteButton({ kind, id, name, consequence, onDeleted, size = 'd
         ? `${name} is still being worked on. Cancel it or let it finish, then delete it.`
         : `Couldn’t delete ${name}. ${apiErrorMessage(error)}`,
     }),
-    onSettled: () => Promise.all(['storage', 'clips', 'runs', 'scans', 'activity', 'quality'].map(key =>
+    onSettled: () => Promise.all(['storage', 'clips', 'runs', 'scans', 'activity', 'quality', 'streamers', 'publishing'].map(key =>
       cache.invalidateQueries({ queryKey: [key] }))),
   })
   return (
@@ -76,12 +84,12 @@ export function DeleteButton({ kind, id, name, consequence, onDeleted, size = 'd
       }}>
         <DialogHeader>
           <DialogTitle className="font-medium">Delete {name}?</DialogTitle>
-          <DialogDescription>{consequence} This cannot be undone.</DialogDescription>
+          <DialogDescription>{consequence}{archives ? '' : ' This cannot be undone.'}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <DialogClose asChild><Button variant="outline" type="button">Keep it</Button></DialogClose>
           <Button type="button" className="bg-destructive text-primary-foreground hover:bg-destructive/85" disabled={removal.isPending} onClick={() => removal.mutate()}>
-            {removal.isPending ? 'Deleting…' : `Delete ${kindNames[kind]}`}
+            {removal.isPending ? (archives ? 'Moving…' : 'Deleting…') : archives ? 'Move to archive' : `Delete ${kindNames[kind]}`}
           </Button>
         </DialogFooter>
       </DialogContent>

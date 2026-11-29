@@ -4,31 +4,31 @@ import { Trash2, Upload, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '../../shared/use-toast'
-import { byteLabel, deleteEach } from '../storage'
+import { archiveClips } from '../storage'
 import { BulkPublishDialog } from '../publishing'
 import type { GallerySelection } from './use-gallery-selection'
 
 export function GallerySelectionBar({ selection, shownCount, publishedCount = 0 }: { selection: GallerySelection; shownCount: number; publishedCount?: number }) {
   const [confirming, setConfirming] = useState(false)
   const [publishing, setPublishing] = useState(false)
-  const [done, setDone] = useState(0)
   const cache = useQueryClient()
   const notify = useToast()
   const count = selection.chosen.length
   const clipsLabel = (amount: number) => `${amount} ${amount === 1 ? 'clip' : 'clips'}`
   const removal = useMutation({
-    mutationFn: (ids: string[]) => { setDone(0); return deleteEach('clip', ids, setDone) },
-    onSuccess: (result) => {
+    mutationFn: (ids: string[]) => archiveClips(ids),
+    onSuccess: ({ archived }, ids) => {
       setConfirming(false)
-      const freed = result.reclaimedBytes > 0 ? ` and freed ${byteLabel(result.reclaimedBytes)}` : ''
-      const deferred = result.deferredArtifacts > 0 ? ' Some files are still in use, so their space isn’t freed yet.' : ''
-      if (result.deleted.length) notify({ text: `Deleted ${clipsLabel(result.deleted.length)}${freed}.${deferred}`, tone: result.deferredArtifacts ? 'info' : 'success' })
-      if (result.failed.length) {
-        notify({ tone: 'error', text: `Couldn’t delete ${clipsLabel(result.failed.length)}. ${result.failed[0].reason} They’re still selected.` })
-        selection.keep(result.failed.map((failure) => failure.id))
+      if (archived.length) notify({ text: `Moved ${clipsLabel(archived.length)} to the archive`, to: '/archive', linkText: 'Open archive' })
+      const left = ids.filter((id) => !archived.includes(id))
+      if (left.length) {
+        notify({ tone: 'error', text: `Couldn’t archive ${clipsLabel(left.length)}. They may still be rendering. They’re still selected.` })
+        selection.keep(left)
       } else selection.stop()
     },
-    onSettled: () => Promise.all(['storage', 'clips', 'runs', 'scans', 'activity', 'quality'].map((key) =>
+    meta: { silentErrors: true },
+    onError: () => notify({ tone: 'error', text: 'Couldn’t move those clips to the archive. Try again.' }),
+    onSettled: () => Promise.all(['storage', 'clips', 'runs', 'scans', 'activity', 'quality', 'streamers', 'publishing'].map((key) =>
       cache.invalidateQueries({ queryKey: [key] }))),
   })
 
@@ -54,16 +54,15 @@ export function GallerySelectionBar({ selection, shownCount, publishedCount = 0 
         <DialogHeader>
           <DialogTitle className="font-medium">Delete {clipsLabel(count)}?</DialogTitle>
           <DialogDescription>
-            Removes every rendered version of {count === 1 ? 'this clip' : 'these clips'} from the library. Their sources and clip job history stay. This cannot be undone.
+            Moves {count === 1 ? 'this clip' : 'these clips'} to the archive, with their files. Restore them from Archive, or delete them for good there to free space.
             {publishedCount > 0 && <> {publishedCount === count ? (count === 1 ? 'It is' : 'They are') : `${publishedCount} of them ${publishedCount === 1 ? 'is' : 'are'}`} on YouTube and stay there; delete {publishedCount === 1 ? 'it' : 'them'} in YouTube Studio if you want {publishedCount === 1 ? 'it' : 'them'} gone.</>}
           </DialogDescription>
         </DialogHeader>
-        {removal.isPending && <p role="status" className="text-sm text-muted-foreground">Deleting {done + 1 > count ? count : done + 1} of {count}…</p>}
         <DialogFooter>
           <DialogClose asChild><Button variant="outline" type="button" disabled={removal.isPending}>Keep them</Button></DialogClose>
           <Button type="button" className="bg-destructive text-primary-foreground hover:bg-destructive/85" disabled={removal.isPending}
             onClick={() => removal.mutate(selection.chosen)}>
-            {removal.isPending ? 'Deleting…' : `Delete ${clipsLabel(count)}`}
+            {removal.isPending ? 'Moving…' : `Move ${clipsLabel(count)} to the archive`}
           </Button>
         </DialogFooter>
       </DialogContent>

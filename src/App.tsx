@@ -33,6 +33,7 @@ const pageLoaders = {
   settings: () => import('./features/settings/pages'),
   layouts: () => import('./features/layouts/pages'),
   publishing: () => import('./features/publishing/pages'),
+  storage: () => import('./features/storage/pages'),
 } satisfies Record<string, () => Promise<PageModule>>
 const loadedPages = new Map<keyof typeof pageLoaders, PageModule>()
 
@@ -69,6 +70,7 @@ const SettingsPage = routePage('settings', 'SettingsPage')
 const LayoutsPage = routePage('layouts', 'LayoutsPage')
 const LayoutEditorPage = routePage('layouts', 'LayoutEditorPage')
 const OAuthCallbackPage = routePage('publishing', 'OAuthCallbackPage')
+const ArchivePage = routePage('storage', 'ArchivePage')
 const pageLoading = <p role="status" className="text-sm text-muted-foreground">Loading…</p>
 // The review queue used to live at /clips; old links keep their filters.
 function ToReview() {
@@ -117,6 +119,7 @@ function Workspace() {
           <Route path="layouts/new" element={<LayoutEditorPage />} />
           <Route path="layouts/:layoutId" element={<LayoutEditorPage />} />
           <Route path="oauth/youtube/callback" element={<OAuthCallbackPage />} />
+          <Route path="archive" element={<ArchivePage />} />
           <Route path="*" element={<section className="grid max-w-xl gap-3">
             <h1 className="text-3xl font-medium">Page not found</h1>
             <p className="text-muted-foreground">There is no page at this address. It may have moved, or the link is incomplete.</p>

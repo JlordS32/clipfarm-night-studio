@@ -8,6 +8,7 @@ import { SectionErrorBoundary } from '../../shared/error-boundary'
 import { isTyping } from '../../shared/keyboard'
 import { clipListQuery, clipQuery, type Clip } from './api'
 import { ProfileFilter, useProfileFilter } from '../streamers'
+import { RejectedCleanup } from './rejected-cleanup'
 import { ClipCard } from './clip-card'
 import { ClipReview } from './clip-playback'
 import { clipLink, loadedClips, reviewGroup } from './presentation'
@@ -143,6 +144,7 @@ export function ClipsPage() {
         </div>}
       </div>
 
+      {tab === 'rejected' && counts.rejected > 0 && <RejectedCleanup />}
       {query.isPending && <div className="clips-grid"><div className="clips-queue"><ClipQueueSkeleton /></div>{wide && <ClipReviewSkeleton />}</div>}
       <QueryError query={query} what="clips" />
       {query.isSuccess && !query.isFetchingNextPage && visible.length === 0 && <p className="rounded-lg border border-dashed border-line p-5 text-muted-foreground">

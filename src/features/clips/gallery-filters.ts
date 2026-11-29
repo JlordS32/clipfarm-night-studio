@@ -4,10 +4,12 @@ export const maxSearchLength = 200
 const shortClipMs = 15_000
 const longClipMs = 30_000
 
+// The gallery is for finished work, so it opens on approved clips.
+export const defaultGalleryStatus = 'approved'
 export const statusOptions = [
-  { value: '', label: 'All statuses' },
-  { value: 'review', label: 'Needs review' },
   { value: 'approved', label: 'Approved' },
+  { value: 'all', label: 'All statuses' },
+  { value: 'review', label: 'Needs review' },
   { value: 'rejected', label: 'Rejected' },
   { value: 'changes_requested', label: 'Changes requested' },
   { value: 'other', label: 'Other states' },
@@ -45,7 +47,7 @@ function localBoundary(day: string, followingDay = false) {
 export function readGalleryFilters(params: URLSearchParams) {
   const q = (params.get('q') ?? '').trim().slice(0, maxSearchLength)
   const profileId = (params.get('profile_id') ?? '').trim().slice(0, maxSearchLength)
-  const status = statusOptions.find(option => option.value === params.get('status'))?.value ?? ''
+  const status = statusOptions.find(option => option.value === params.get('status'))?.value ?? defaultGalleryStatus
   const duration = durationOptions.find(option => option.value === params.get('duration'))
   const sort = params.get('sort') === 'oldest' ? 'oldest' : ''
   const from = dateSchema.safeParse(params.get('from')).data ?? ''
@@ -53,7 +55,7 @@ export function readGalleryFilters(params: URLSearchParams) {
   const invalidRange = Boolean(from && through && from > through)
   const criteria = new URLSearchParams()
   if (q) criteria.set('q', q)
-  if (status) criteria.set('status', status)
+  if (status !== 'all') criteria.set('status', status)
   if (sort) criteria.set('sort', sort)
   if (from) criteria.set('rendered_from', localBoundary(from))
   if (through) criteria.set('rendered_before', localBoundary(through, true))

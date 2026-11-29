@@ -19,6 +19,8 @@ let revisionConflict = true
 let importKey: string | undefined
 let rejectImport = true
 let stillDeleted = false
+// The still clip goes to the archive first; only from there can it be deleted for good.
+let stillArchived = false
 const reviews: { id: number; revision_id: number; action: string; created_at: string }[] = []
 const approvedRevision = () => reviews.findLast((review) => review.revision_id === revision)?.action === 'approve' ? revision : null
 const run = {
@@ -326,14 +328,17 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
       const clips = [
         { ...run, run_id: runId, current_revision_id: revision, approved_revision_id: approvedRevision(), artifact_id: artifact, profile_id: streamer.id,
           decision: { title: 'Fixture clip', layout: 'react' }, technical: { duration_ms: 8000 } },
-        ...(!stillDeleted ? [{ ...run, run_id: 'fixture-still', current_revision_id: 3, approved_revision_id: 3, artifact_id: stillArtifact,
+        ...(!stillDeleted && !stillArchived ? [{ ...run, run_id: 'fixture-still', current_revision_id: 3, approved_revision_id: 3, artifact_id: stillArtifact,
           decision: { title: 'Fixture still', layout: 'fill' }, published: publications.some((item) => item.run_id === 'fixture-still' && item.state === 'published') }] : []),
       ]
       return json(response, clips.filter(clip => clip.decision.title.toLowerCase().includes(q)
         && (!scanId || (scanId === 'recording-one' && clip.run_id === runId))))
     }
+    case '/v1/archive': return json(response, stillArchived && !stillDeleted ? [{
+      run_id: 'fixture-still', title: 'Fixture still', archived_at: timestamp, artifact_id: stillArtifact, size_bytes: 12582912,
+    }] : [])
     case '/v1/clips/fixture-still': return stillDeleted ? json(response, {}, 404) : json(response, {
-      state: 'succeeded', current_revision_id: 3, approved_revision_id: 3, reviews: [],
+      state: 'succeeded', current_revision_id: 3, approved_revision_id: 3, reviews: [], archived_at: stillArchived ? timestamp : null,
       revisions: [{ id: 3, revision: 0, artifact_id: stillArtifact }],
     })
     case '/v1/clips/sample-run': return json(response, {
@@ -470,6 +475,7 @@ function deletes(path: string, response: ServerResponse) {
   const removed = { deleted: true, reclaimed_bytes: 12582912, reclaimed_artifacts: 1, deferred_artifacts: 0 }
   switch (path) {
     case '/v1/clips/fixture-still':
+      if (!stillArchived) return json(response, { detail: 'Move this clip to the archive before deleting it for good.' }, 409)
       stillDeleted = true
       return json(response, { ...removed, run_id: 'fixture-still' })
     case '/v1/jobs/fixture-failed': return json(response, { ...removed, run_id: 'fixture-failed', deferred_artifacts: 1 })
@@ -511,6 +517,17 @@ async function writes(path: string, request: IncomingMessage, response: ServerRe
       reviews.push(record)
       return json(response, record)
     }
+    case '/v1/archive': {
+      const ids: string[] = input.run_ids ?? []
+      if (ids.includes('fixture-still') && !stillDeleted) stillArchived = true
+      return json(response, { archived: ids.filter((id) => id === 'fixture-still') })
+    }
+    case '/v1/archive/restore': {
+      const ids: string[] = input.run_ids ?? []
+      if (ids.includes('fixture-still')) stillArchived = false
+      return json(response, { restored: ids.filter((id) => id === 'fixture-still') })
+    }
+    case '/v1/archive/rejected': return json(response, { archived: [] })
     case '/v1/operations/resume-account':
       accountState = 'ready'
       return json(response, { state: accountState })

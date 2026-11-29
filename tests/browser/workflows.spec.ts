@@ -62,7 +62,7 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
 
   const navigation = page.getByRole('navigation', { name: 'Workspace' })
   await navigation.getByRole('link', { name: 'Find moments' }).click()
-  const destinations = ['Dashboard', 'Find moments', 'Recordings', 'Gallery', 'Streamers', 'Review', 'Clip jobs', 'Activity', 'Settings']
+  const destinations = ['Dashboard', 'Find moments', 'Recordings', 'Gallery', 'Streamers', 'Review', 'Clip jobs', 'Activity', 'Archive', 'Settings']
   await expect(navigation.getByRole('link')).toHaveCount(destinations.length)
   for (const [index, label] of destinations.entries()) await expect(navigation.getByRole('link').nth(index)).toHaveAccessibleName(label)
   await expect(navigation.getByRole('link', { name: 'Review', exact: true })).toHaveAccessibleDescription('1 clip to review')
@@ -981,10 +981,22 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   await page.getByRole('button', { name: 'More clip actions' }).click()
   await page.getByRole('menuitem', { name: 'Delete clip' }).click()
   const confirm = page.getByRole('dialog', { name: /^Delete .+\?$/ })
-  await confirm.getByRole('button', { name: 'Delete clip' }).click()
-  await expect(page.getByText(/^Deleted .+ and freed 12 MB\.$/)).toBeVisible()
+  await expect(confirm).toContainText('Moves this clip to the archive')
+  await confirm.getByRole('button', { name: 'Move to archive' }).click()
+  await expect(page.getByText(/^Moved .+ to the archive$/)).toBeVisible()
   await expect(page).toHaveURL(/\/review\?status=approved&clip=sample-run$/)
   await expect(page.getByRole('button', { name: /Fixture still/ })).toHaveCount(0)
+  // Archived clips wait with their files; the page shows it as archived, and only the archive deletes for good.
+  await page.goto('/clips/fixture-still')
+  await expect(page.getByText(/This clip is in the archive since/)).toBeVisible()
+  await navigation.getByRole('link', { name: 'Archive' }).click()
+  const archived = page.getByRole('list', { name: 'Archived clips' })
+  await expect(archived).toContainText('Fixture still')
+  await page.getByRole('checkbox', { name: 'Select Fixture still' }).click()
+  await page.getByRole('button', { name: 'Delete for good' }).click()
+  await page.getByRole('dialog', { name: 'Delete 1 clip for good?' }).getByRole('button', { name: 'Delete for good' }).click()
+  await expect(page.getByText('Deleted 1 clip for good and freed 12 MB.')).toBeVisible()
+  await expect(page.getByText('The archive is empty.', { exact: false })).toBeVisible()
 
   // Errors say what failed and what to do, inside the block, with a retry; unknown addresses get a page of their own.
   await expect(page.getByRole('alert', { name: 'Connection status' })).toHaveCount(0)
@@ -1097,10 +1109,11 @@ test('owner selects several gallery clips and deletes them together', async ({ b
       const copy = { ...sample, run_id: 'gallery-copy', decision: { ...sample.decision, title: 'Gallery copy' } }
       await route.fulfill({ response, json: copyDeleted ? [sample] : [sample, copy] })
     })
-    await page.route('**/v1/clips/gallery-copy', route => {
-      if (route.request().method() !== 'DELETE') return route.fallback()
+    // The copy archives; sample-run is still being worked on, so the fixture leaves it out.
+    await page.route('**/v1/archive', route => {
+      if (route.request().method() !== 'POST') return route.fallback()
       copyDeleted = true
-      return route.fulfill({ json: { deleted: true, run_id: 'gallery-copy', reclaimed_bytes: 1048576, reclaimed_artifacts: 1, deferred_artifacts: 0 } })
+      return route.fulfill({ json: { archived: ['gallery-copy'] } })
     })
 
     await page.goto('/gallery?group=none')
@@ -1118,9 +1131,10 @@ test('owner selects several gallery clips and deletes them together', async ({ b
 
     await bar.getByRole('button', { name: 'Delete 2 clips' }).click()
     const dialog = page.getByRole('dialog', { name: 'Delete 2 clips?' })
-    await dialog.getByRole('button', { name: 'Delete 2 clips' }).click()
-    await expect(page.getByText('Deleted 1 clip and freed 1 MB.')).toBeVisible()
-    await expect(page.getByText(/Couldn’t delete 1 clip. That couldn’t be done right now./)).toBeVisible()
+    await expect(dialog).toContainText('Moves these clips to the archive')
+    await dialog.getByRole('button', { name: 'Move 2 clips to the archive' }).click()
+    await expect(page.getByText('Moved 1 clip to the archive')).toBeVisible()
+    await expect(page.getByText(/Couldn’t archive 1 clip\./)).toBeVisible()
     await expect(posters.getByRole('listitem')).toHaveCount(1)
     await expect(bar).toContainText('1 clip selected')
     await page.keyboard.press('Escape')

@@ -22,6 +22,7 @@ const reads = [
   route('/v1/editorial/api-usage'),
   route(`/v1/clips/${identifier}/(?:edits|publish-draft|publications)`),
   route('/v1/publishing/channels'),
+  route('/v1/archive'),
   route('/v1/artifacts/[a-f0-9]{64}'),
   route('/health/(?:live|ready)'),
 ]
@@ -44,6 +45,7 @@ const commands = [
   route('/v1/publishing/youtube/(?:connect|callback)'),
   route('/v1/publishing/channels/[0-9]+'),
   route('/v1/publications'),
+  route('/v1/archive(?:/rejected|/restore)?'),
   route('/v1/publications/[0-9]+/(?:retry|cancel|confirm|schedule)'),
 ]
 const deletions = [

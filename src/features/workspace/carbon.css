@@ -425,6 +425,8 @@
 }
 .layout-text-section {display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--color-line)}
 .layout-text-section h3 {font-size:12px;font-weight:500;color:var(--color-muted-foreground)}
+.archive-toolbar {display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-height:40px}
+.archive-row {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 14px}
 .tag-field {display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:40px;padding:6px 8px;border:1px solid var(--color-line);border-radius:8px;background:var(--color-ground)}
 .tag-field:focus-within {border-color:var(--color-line-hover);outline:2px solid var(--color-ring);outline-offset:1px}
 .tag-field input {flex:1 1 8rem;min-width:8rem;height:26px;border:0;background:transparent;color:var(--color-ink);font-size:14px;outline:none}

@@ -10,7 +10,7 @@ const tokenBytes = 24
 const codePattern = /^[A-Za-z0-9_-]{32}$/
 const faviconPath = '/favicon.svg'
 const oauthCallbackPath = '/oauth/youtube/callback'
-const workspacePath = /^\/(?:dashboard|activity|jobs|gallery|review|oauth\/youtube\/callback|(?:clips|runs|recordings|streamers|layouts)(?:\/[a-zA-Z0-9_-]+)?|settings(?:\/[a-zA-Z0-9_-]+){0,2})?\/?$/
+const workspacePath = /^\/(?:dashboard|activity|archive|jobs|gallery|review|oauth\/youtube\/callback|(?:clips|runs|recordings|streamers|layouts)(?:\/[a-zA-Z0-9_-]+)?|settings(?:\/[a-zA-Z0-9_-]+){0,2})?\/?$/
 const htmlAttributeEscapes: Record<string, string> = { '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }
 const escapeAttribute = (value: string) => value.replace(/[&"<>]/g, character => htmlAttributeEscapes[character])
 // Reloads the same address from this origin: the browser then sends the session cookie it held back on the

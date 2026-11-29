@@ -5,7 +5,7 @@ import type { MediaPlayerInstance } from '@vidstack/react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ArrowUpRight, ChevronDown, Download } from 'lucide-react'
 import { ApiError } from '../../shared/api'
-import { CommandError, FieldError, QueryError, ReadNotice } from '../../shared/feedback'
+import { CommandError, FieldError, QueryError, ReadNotice, WorkspaceNotice } from '../../shared/feedback'
 import { SectionErrorBoundary } from '../../shared/error-boundary'
 import { dateLabel, externalUrl, sentence } from '../../shared/presentation'
 import { Select } from '../../shared/select'
@@ -13,7 +13,7 @@ import { isTyping } from '../../shared/keyboard'
 import { useToast } from '../../shared/use-toast'
 import { runQuery } from '../runs'
 import { ProfileAvatar, streamersQuery } from '../streamers'
-import { DeleteButton } from '../storage'
+import { DeleteButton, restoreClips } from '../storage'
 import { PublishPanel, usePublishedChannels } from '../publishing'
 import { artifactUrl, clipCompleteState, clipEditsQuery, clipQuery, isPendingEdit, reviewClip, type ClipDetail, type EditRequest, type ReviewAction } from './api'
 import { EditDialog } from './edit-dialog'
@@ -37,7 +37,7 @@ const reviewToasts: Record<ReviewAction, string> = {
 const reviewKeys: Record<string, ReviewAction> = { a: 'approve', r: 'reject', c: 'changes_requested' }
 const shortcutFor = Object.fromEntries(Object.entries(reviewKeys).map(([key, action]) => [action, key.toUpperCase()]))
 const conflicts = 409
-const deleteConsequence = 'Removes every rendered version of this clip from the library. The source and the clip job history stay.'
+const deleteConsequence = 'Moves this clip to the archive: it leaves Review and the gallery but keeps its files. Restore it from Archive, or delete it for good there to free space.'
 
 
 export function ClipPlayback() {
@@ -202,6 +202,7 @@ function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipRevie
         </div>
       </header>
 
+      {clip.archived_at && <ArchivedNotice runId={runId} archivedAt={clip.archived_at} />}
       <div className="clip-review-body">
           <div className="clip-decisions clip-inspector-section grid gap-3">
             {settled && <div className="flex flex-wrap items-start justify-between gap-2">
@@ -292,6 +293,23 @@ function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipRevie
         canReview={current && clip.state === clipCompleteState && !unconfirmed && lastReview?.action !== 'changes_requested'} onSubmitted={onDecided} />
     </article>
   )
+}
+
+// An archived clip can be watched, but not reviewed or edited until it is restored.
+function ArchivedNotice({ runId, archivedAt }: { runId: string; archivedAt: string }) {
+  const cache = useQueryClient()
+  const notify = useToast()
+  const restore = useMutation({
+    mutationFn: () => restoreClips([runId]),
+    onSuccess: () => notify({ text: 'Clip restored' }),
+    meta: { silentErrors: true },
+    onError: () => notify({ tone: 'error', text: 'Couldn’t restore this clip. Try again.' }),
+    onSettled: () => Promise.all(['clips', 'storage', 'streamers', 'publishing'].map((key) => cache.invalidateQueries({ queryKey: [key] }))),
+  })
+  return <WorkspaceNotice tone="quiet" title={`This clip is in the archive since ${dateLabel(archivedAt)}.`}
+    action={<Button size="sm" variant="outline" type="button" disabled={restore.isPending} onClick={() => restore.mutate()}>Restore</Button>}>
+    Restore it to review, edit or publish it again.
+  </WorkspaceNotice>
 }
 
 const editStates: Record<string, string> = { queued: 'Queued', running: 'Rendering', done: 'Ready', failed: 'Failed', cancelled: 'Cancelled' }

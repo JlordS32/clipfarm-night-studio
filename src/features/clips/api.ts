@@ -51,6 +51,7 @@ const clipDetail = z.object({
   approved_revision_id: revisionId.nullable(),
   revisions: z.array(revision),
   reviews: z.array(review),
+  archived_at: z.string().nullish(),
 })
 
 export type Clip = z.infer<typeof clip>
