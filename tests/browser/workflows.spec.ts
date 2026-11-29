@@ -996,7 +996,7 @@ test('owner recovers the model account, works clip jobs, reviews the queue and r
   await page.getByRole('button', { name: 'Delete for good' }).click()
   await page.getByRole('dialog', { name: 'Delete 1 clip for good?' }).getByRole('button', { name: 'Delete for good' }).click()
   await expect(page.getByText('Deleted 1 clip for good and freed 12 MB.')).toBeVisible()
-  await expect(page.getByText('The archive is empty.', { exact: false })).toBeVisible()
+  await expect(page.getByText('The archive is empty', { exact: true })).toBeVisible()
 
   // Errors say what failed and what to do, inside the block, with a retry; unknown addresses get a page of their own.
   await expect(page.getByRole('alert', { name: 'Connection status' })).toHaveCount(0)
