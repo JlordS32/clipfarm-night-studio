@@ -34,3 +34,22 @@ export function clipLink(clip: Clip) {
 export function revisionNumber(index: number) {
   return index + 1
 }
+
+const youtubeHosts = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be'])
+const twitchHosts = new Set(['twitch.tv', 'www.twitch.tv', 'm.twitch.tv'])
+
+// The source page opened at the clip's first second: YouTube takes `t=90s`, Twitch VODs `t=1h2m3s`. Other sites,
+// or an unknown start, keep the plain link.
+export function sourceAtClip(url: string, startMs: number | undefined) {
+  if (startMs === undefined || startMs < 0) return url
+  const target = URL.parse(url)
+  if (!target) return url
+  const seconds = Math.floor(startMs / 1000)
+  if (youtubeHosts.has(target.hostname)) target.searchParams.set('t', `${seconds}s`)
+  else if (twitchHosts.has(target.hostname)) {
+    const hours = Math.floor(seconds / 3600)
+    const minutes = Math.floor(seconds / 60) % 60
+    target.searchParams.set('t', `${hours}h${minutes}m${seconds % 60}s`)
+  } else return url
+  return target.href
+}

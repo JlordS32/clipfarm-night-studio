@@ -17,7 +17,7 @@ import { DeleteButton, restoreClips } from '../storage'
 import { PublishPanel, usePublishedChannels } from '../publishing'
 import { artifactUrl, clipCompleteState, clipEditsQuery, clipQuery, isPendingEdit, reviewClip, type ClipDetail, type EditRequest, type ReviewAction } from './api'
 import { EditDialog } from './edit-dialog'
-import { revisionNumber } from './presentation'
+import { revisionNumber, sourceAtClip } from './presentation'
 import { RevisionCompare } from './revision-compare'
 import { ClipVideo, EditorialDetails } from './revision-preview'
 import { Button } from '@/components/ui/button'
@@ -124,7 +124,11 @@ function ClipInspector({ clip, runId, refresh, onDeleted, onDecided }: ClipRevie
   const clipName = revision?.decision?.title || 'this clip'
   const current = clip.current_revision_id === opened
   const credit = run.data?.source_metadata.credit
-  const source = externalUrl(credit?.original_url ?? run.data?.source_metadata.video_link?.url)
+  const sourceLink = externalUrl(credit?.original_url ?? run.data?.source_metadata.video_link?.url)
+  // The clip starts this far into the original video: its window's start plus the cut's start inside the window.
+  const windowStartMs = run.data?.source_metadata.video_link?.start_ms ?? undefined
+  const clipStartMs = revision?.decision?.start_ms
+  const source = sourceLink && sourceAtClip(sourceLink, windowStartMs !== undefined && clipStartMs !== undefined ? windowStartMs + clipStartMs : undefined)
   const scanId = run.data?.source_metadata.origin?.scan_id
   const profileId = run.data?.profile_id ?? run.data?.source_metadata.profile_id
   const profiles = useQuery({ ...streamersQuery, enabled: Boolean(profileId) })

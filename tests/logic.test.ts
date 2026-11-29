@@ -4,7 +4,7 @@ import { signInDaysLeft, signInEndingSoon, signInNote } from '../src/features/pu
 import type { Candidate, ScanDetail } from '../src/features/recordings/api'
 import { embedUrl, isRanking, orderMoments, production, scanStatusLabel, signalsAgree, youtubeVideoId } from '../src/features/recordings/presentation'
 import { momentReason, reading, relativeScore, topShare } from '../src/features/recordings/signal-readings'
-import { clipStatus, loadedClips, reviewGroup } from '../src/features/clips/presentation'
+import { clipStatus, loadedClips, reviewGroup, sourceAtClip } from '../src/features/clips/presentation'
 import type { Clip } from '../src/features/clips/api'
 import type { Run } from '../src/features/runs/api'
 import { affectedKeys, parseFrame } from '../src/shared/change-stream'
@@ -254,5 +254,18 @@ describe('publishing reasons', () => {
     expect(friendlyReason('YouTube refused to read your channel.')).toBe('YouTube refused to read your channel.')
     expect(friendlyReason('This Google account needs a YouTube channel first.')).toMatch(/needs a YouTube channel/)
     expect(friendlyReason('Some internal check failed.')).toBeUndefined()
+  })
+})
+
+describe('sourceAtClip', () => {
+  it('opens YouTube and Twitch sources at the clip start', () => {
+    expect(sourceAtClip('https://www.youtube.com/watch?v=iatsOnNoLiI', 3_725_400)).toBe('https://www.youtube.com/watch?v=iatsOnNoLiI&t=3725s')
+    expect(sourceAtClip('https://youtu.be/iatsOnNoLiI?t=10', 90_000)).toBe('https://youtu.be/iatsOnNoLiI?t=90s')
+    expect(sourceAtClip('https://www.twitch.tv/videos/123', 3_725_400)).toBe('https://www.twitch.tv/videos/123?t=1h2m5s')
+  })
+
+  it('keeps the plain link for other sites or an unknown start', () => {
+    expect(sourceAtClip('https://example.com/video', 5_000)).toBe('https://example.com/video')
+    expect(sourceAtClip('https://youtu.be/iatsOnNoLiI', undefined)).toBe('https://youtu.be/iatsOnNoLiI')
   })
 })

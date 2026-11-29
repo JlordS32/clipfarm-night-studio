@@ -14,6 +14,7 @@ const editorialDecision = z.object({
   reason: z.string().optional(),
   disposition: z.string().optional(),
   layout: z.string().optional(),
+  start_ms: z.number().int().nonnegative().optional(),
 }).nullish()
 const assessment = z.object({ reason: z.string().optional(), outcome: z.string().optional() }).nullish()
 const clip = z.object({
