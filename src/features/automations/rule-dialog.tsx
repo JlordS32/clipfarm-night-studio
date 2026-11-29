@@ -23,13 +23,13 @@ const anyHour = ''
 const startHours = [{ value: anyHour, label: 'Any time' }, ...Array.from({ length: 24 }, (_, hour) => ({ value: String(hour), label: hourLabel(hour) }))]
 const endHours = Array.from({ length: 24 }, (_, index) => ({ value: String(index + 1), label: hourLabel(index + 1) }))
 
-function toDraft(rule?: Rule): Draft {
+function toDraft(rule?: Rule, profileId?: string): Draft {
   const conditions = rule?.conditions ?? { ...blankConditions, timezone: ownTimeZone }
   const words = (list: string[]) => list.join(', ')
   const count = (value: number | null) => value === null ? '' : String(value)
   return {
     name: rule?.name ?? '',
-    profile_id: rule?.profile_id ?? null,
+    profile_id: rule ? rule.profile_id : profileId ?? null,
     enabled: rule?.enabled ?? true,
     actions: rule?.actions ?? blankActions,
     conditions: {
@@ -91,8 +91,8 @@ function Field({ label, hint, error, children }: { label: string; hint?: string;
   </div>
 }
 
-export function RuleDialog({ rule, streamers, open, onOpenChange }: {
-  rule?: Rule; streamers: Streamer[]; open: boolean; onOpenChange: (open: boolean) => void
+export function RuleDialog({ rule, profileId, streamers, open, onOpenChange }: {
+  rule?: Rule; profileId?: string; streamers: Streamer[]; open: boolean; onOpenChange: (open: boolean) => void
 }) {
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent className="border-line-hover bg-popover sm:max-w-2xl">
@@ -100,20 +100,20 @@ export function RuleDialog({ rule, streamers, open, onOpenChange }: {
         <DialogTitle className="font-medium">{rule ? 'Edit rule' : 'New rule'}</DialogTitle>
         <DialogDescription>When every condition you set holds for a live stream, the rule decides what happens to it. Leave a condition empty to match anything.</DialogDescription>
       </DialogHeader>
-      {open && <RuleForm key={rule?.id ?? 'new'} rule={rule} streamers={streamers} done={() => onOpenChange(false)} />}
+      {open && <RuleForm key={rule?.id ?? `new-${profileId ?? 'all'}`} rule={rule} profileId={profileId} streamers={streamers} done={() => onOpenChange(false)} />}
     </DialogContent>
   </Dialog>
 }
 
-function RuleForm({ rule, streamers, done }: { rule?: Rule; streamers: Streamer[]; done: () => void }) {
-  const [draft, setDraft] = useState(() => toDraft(rule))
+function RuleForm({ rule, profileId, streamers, done }: { rule?: Rule; profileId?: string; streamers: Streamer[]; done: () => void }) {
+  const [draft, setDraft] = useState(() => toDraft(rule, profileId))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const { save } = useAutomationCommands()
   const conditions = draft.conditions
   const setConditions = (changes: Partial<Draft['conditions']>) => setDraft((current) => ({ ...current, conditions: { ...current.conditions, ...changes } }))
   const setActions = (changes: Partial<RuleInput['actions']>) => setDraft((current) => ({ ...current, actions: { ...current.actions, ...changes } }))
   const toggle = <T,>(list: T[], value: T) => list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
-  const scopeOptions = [{ value: '', label: 'Every automated streamer' }, ...streamers.map((streamer) => ({ value: streamer.id, label: streamer.name }))]
+  const scopeOptions = [{ value: '', label: 'Every watched streamer' }, ...streamers.map((streamer) => ({ value: streamer.id, label: streamer.name }))]
 
   function submit(event: FormEvent) {
     event.preventDefault()

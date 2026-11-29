@@ -1683,44 +1683,64 @@ test('owner automates a streamer and orders the rules that decide what records',
     }
     await page.goto('/automations')
     await expect(page.getByRole('heading', { name: 'Automations', level: 1 })).toBeVisible()
-    await expect(page.getByText(/No rules yet/)).toBeVisible()
+    await expect(page.getByRole('switch', { name: 'Live watching' })).toBeVisible()
+    await expect(page.getByText(/Nobody is watched yet/)).toBeVisible()
 
-    // Automating the streamer shows its channel and the recording in progress.
-    await page.getByRole('switch', { name: 'Automate Fixture creator' }).click()
+    // Watching a streamer is a pick from the streamers not yet watched.
+    await page.getByRole('combobox', { name: 'Streamer to watch' }).click()
+    await page.getByRole('option', { name: 'Fixture creator' }).click()
+    await page.getByRole('button', { name: 'Watch', exact: true }).click()
     const channels = page.getByRole('list', { name: 'Fixture creator’s channels' })
     await expect(channels.getByText('Recording', { exact: true })).toBeVisible()
     await expect(channels.getByRole('button', { name: 'Pause clipping' })).toBeVisible()
+    // An earlier test may have switched live watching on already; off, the summary says so first.
+    const master = page.getByRole('switch', { name: 'Live watching' })
+    if (await master.getAttribute('aria-checked') !== 'true') {
+      await expect(page.getByText(/Live watching is off · 1 streamer waiting/)).toBeVisible()
+      await master.click()
+    }
+    await expect(page.getByText(/Recording 1 stream · watching 1 streamer/)).toBeVisible()
+    // With no rule, the row says nothing records them and offers one.
+    await expect(page.getByText('No rule records Fixture creator yet')).toBeVisible()
 
-    // A rule needs a name, then reads back as plain phrases.
+    // One click gives the starter rule.
+    await page.getByRole('button', { name: 'Record every live stream' }).click()
+    const everyone = page.getByRole('list', { name: 'For every watched streamer' })
+    await expect(everyone.getByText('Any live stream')).toBeVisible()
+    await expect(page.getByText('Rules: “Record every live stream”')).toBeVisible()
+
+    // A rule for one streamer is tried before rules for everyone.
     await page.getByRole('button', { name: 'New rule' }).click()
-    const dialog = page.getByRole('dialog', { name: 'New rule' })
+    let dialog = page.getByRole('dialog', { name: 'New rule' })
     await dialog.getByRole('button', { name: 'Add rule' }).click()
     await expect(dialog.getByText('Name the rule.')).toBeVisible()
     await dialog.getByLabel('Name').fill('GTA weekends')
+    await dialog.getByRole('combobox', { name: 'Applies to' }).click()
+    await page.getByRole('option', { name: 'Fixture creator' }).click()
     await dialog.getByLabel('Playing', { exact: true }).fill('Grand Theft Auto VI')
     await dialog.getByRole('button', { name: 'Fri' }).click()
     await dialog.getByRole('button', { name: 'Sat' }).click()
     await dialog.getByRole('button', { name: 'Add rule' }).click()
     await expect(dialog).toHaveCount(0)
-    const rules = page.getByRole('list', { name: 'Rules' })
-    await expect(rules.getByText('Playing Grand Theft Auto VI · Fri, Sat')).toBeVisible()
-    await expect(channels.getByText(/by “GTA weekends”/)).toBeVisible()
+    const own = page.getByRole('list', { name: 'Only for Fixture creator' })
+    await expect(own.getByText('Playing Grand Theft Auto VI · Fri, Sat')).toBeVisible()
+    await expect(page.getByText('Rules: “GTA weekends”, then “Record every live stream”')).toBeVisible()
 
     await page.getByRole('button', { name: 'New rule' }).click()
-    await page.getByRole('dialog', { name: 'New rule' }).getByLabel('Name').fill('Everything else')
-    await page.getByRole('dialog', { name: 'New rule' }).getByRole('switch', { name: 'Record the stream' }).click()
-    await page.getByRole('dialog', { name: 'New rule' }).getByRole('button', { name: 'Add rule' }).click()
-    await expect(rules.getByText('Watch only, don’t record')).toBeVisible()
+    dialog = page.getByRole('dialog', { name: 'New rule' })
+    await dialog.getByLabel('Name').fill('Everything else')
+    await dialog.getByRole('switch', { name: 'Record the stream' }).click()
+    await dialog.getByRole('button', { name: 'Add rule' }).click()
+    await expect(everyone.getByText('Watch only, don’t record')).toBeVisible()
     await page.screenshot({ path: test.info().outputPath('automations-1440.png'), fullPage: true })
 
-    await rules.getByRole('button', { name: 'Move Everything else up' }).click()
-    await expect(rules.getByRole('listitem').first()).toContainText('Everything else')
-    await rules.getByRole('button', { name: 'Delete GTA weekends' }).click()
-    await rules.getByRole('button', { name: 'Delete', exact: true }).click()
-    await expect(rules.getByText('GTA weekends')).toHaveCount(0)
+    await everyone.getByRole('button', { name: 'Move Everything else up' }).click()
+    await expect(everyone.getByRole('listitem').first()).toContainText('Everything else')
+    await own.getByRole('button', { name: 'Delete GTA weekends' }).click()
+    await own.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(own).toHaveCount(0)
 
     await page.setViewportSize({ width: 390, height: 844 })
-    await expect(page.getByRole('switch', { name: 'Automate Fixture creator' })).toBeInViewport()
     await page.screenshot({ path: test.info().outputPath('automations-390.png'), fullPage: true })
   } finally {
     await context.close()

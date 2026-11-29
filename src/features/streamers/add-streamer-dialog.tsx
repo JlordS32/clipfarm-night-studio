@@ -11,24 +11,27 @@ import { Input } from '@/components/ui/input'
 
 const maximumLinkLength = 2000
 
-// A streamer from one channel link; more channels are linked on their page afterwards.
-export function AddStreamerDialog() {
+type Added = { id: string; name: string }
+
+// A streamer from one channel link; more channels are linked on their page afterwards. Without `onAdded`, the new
+// streamer's page opens.
+export function AddStreamerDialog({ onAdded, label = 'Add streamer' }: { onAdded?: (profile: Added) => void; label?: string }) {
   const [open, setOpen] = useState(false)
   return <Dialog open={open} onOpenChange={setOpen}>
     <DialogTrigger asChild>
-      <Button size="sm"><Plus aria-hidden="true" />Add streamer</Button>
+      <Button size="sm" variant={onAdded ? 'outline' : 'default'}><Plus aria-hidden="true" />{label}</Button>
     </DialogTrigger>
     <DialogContent className="border-line-hover bg-popover sm:max-w-lg">
       <DialogHeader>
         <DialogTitle className="font-medium">Add streamer</DialogTitle>
         <DialogDescription>Paste their YouTube or Twitch channel link, or a link to one of their videos. ClipFarm finds the channel and its icon.</DialogDescription>
       </DialogHeader>
-      {open && <AddStreamerForm done={() => setOpen(false)} />}
+      {open && <AddStreamerForm done={() => setOpen(false)} onAdded={onAdded} />}
     </DialogContent>
   </Dialog>
 }
 
-function AddStreamerForm({ done }: { done: () => void }) {
+function AddStreamerForm({ done, onAdded }: { done: () => void; onAdded?: (profile: Added) => void }) {
   const [url, setUrl] = useState('')
   const [name, setName] = useState('')
   const [missing, setMissing] = useState(false)
@@ -39,8 +42,9 @@ function AddStreamerForm({ done }: { done: () => void }) {
     mutationFn: () => createStreamer(url.trim(), name.trim() || undefined),
     onSuccess: (profile) => {
       void cache.invalidateQueries({ queryKey: ['streamers'] })
-      notify({ text: `Added ${profile.name}` })
       done()
+      if (onAdded) return onAdded(profile)
+      notify({ text: `Added ${profile.name}` })
       void navigate(`/streamers/${encodeURIComponent(profile.id)}`)
     },
   })

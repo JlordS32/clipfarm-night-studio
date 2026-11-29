@@ -1,4 +1,4 @@
-import type { Actions, AutomatedWatch, Conditions, LiveSession } from './api'
+import type { Actions, AutomatedWatch, Conditions, LiveSession, Rule } from './api'
 
 export const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
 export const platformNames = { youtube: 'YouTube', twitch: 'Twitch' } as const
@@ -77,4 +77,30 @@ export function channelState(watch: AutomatedWatch, session?: LiveSession): { to
   }
   if (watch.observed_state === 'offline') return { tone: 'offline', label: 'Offline' }
   return { tone: 'unknown', label: 'Unknown', detail: intentReasons[watch.intent_reason ?? ''] ?? 'Waiting for the first check' }
+}
+
+function plural(count: number, noun: string) {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`
+}
+
+// The screen's first answer: what is being recorded now, what is live but not recorded, and how many are watched.
+export function watchSummary(watches: AutomatedWatch[], sessions: LiveSession[], watchedCount: number, watching = true) {
+  if (!watchedCount) return 'Watch streamers around the clock and record the live streams your rules pick'
+  if (!watching) return `Live watching is off · ${plural(watchedCount, 'streamer')} waiting to be watched`
+  const states = watches.map((watch) => channelState(watch, sessions.find((item) => item.watch_id === watch.id && item.state !== 'ended')))
+  const recording = states.filter((state) => state.tone === 'recording').length
+  const live = states.filter((state) => state.tone === 'live').length
+  const parts = [
+    recording ? `Recording ${plural(recording, 'stream')}` : live ? undefined : 'Nobody is live right now',
+    live ? `${plural(live, 'stream')} live but not recorded` : undefined,
+    `watching ${plural(watchedCount, 'streamer')}`,
+  ].filter(Boolean) as string[]
+  const sentence = parts.join(' · ')
+  return sentence.charAt(0).toUpperCase() + sentence.slice(1)
+}
+
+// The order the backend tries rules in: each streamer's own first, then those for everyone, each by position.
+export function evaluationOrder(rules: Rule[]) {
+  return [...rules].sort((a, b) => Number(a.profile_id === null) - Number(b.profile_id === null)
+    || (a.profile_id ?? '').localeCompare(b.profile_id ?? '') || a.position - b.position)
 }

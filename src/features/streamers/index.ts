@@ -1,4 +1,5 @@
 export { ProfileFilter } from './profile-filter'
+export { AddStreamerDialog } from './add-streamer-dialog'
 export { ProfileAvatar } from './profile-avatar'
 export { StreamerPicker, type PickerChoice } from './streamer-picker'
 export { useProfileFilter } from './use-profile-filter'
