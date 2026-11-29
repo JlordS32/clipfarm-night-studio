@@ -197,7 +197,7 @@ function UploadProgress({ publication }: { publication: Publication }) {
   </div>
 }
 
-function PublicationRow({ publication }: { publication: Publication }) {
+export function PublicationRow({ publication }: { publication: Publication }) {
   const [videoUrl, setVideoUrl] = useState('')
   const cache = useQueryClient()
   const notify = useToast()

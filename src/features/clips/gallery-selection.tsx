@@ -55,7 +55,7 @@ export function GallerySelectionBar({ selection, shownCount, publishedCount = 0 
           <DialogTitle className="font-medium">Delete {clipsLabel(count)}?</DialogTitle>
           <DialogDescription>
             Moves {count === 1 ? 'this clip' : 'these clips'} to the archive, with their files. Restore them from Archive, or delete them for good there to free space.
-            {publishedCount > 0 && <> {publishedCount === count ? (count === 1 ? 'It is' : 'They are') : `${publishedCount} of them ${publishedCount === 1 ? 'is' : 'are'}`} on YouTube and stay there; delete {publishedCount === 1 ? 'it' : 'them'} in YouTube Studio if you want {publishedCount === 1 ? 'it' : 'them'} gone.</>}
+            {publishedCount > 0 && <> {publishedCount === count ? (count === 1 ? 'It is' : 'They are') : `${publishedCount} of them ${publishedCount === 1 ? 'is' : 'are'}`} already published and stay where they were posted; delete {publishedCount === 1 ? 'it' : 'them'} there if you want {publishedCount === 1 ? 'it' : 'them'} gone.</>}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

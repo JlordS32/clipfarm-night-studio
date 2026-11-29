@@ -15,6 +15,7 @@ export const destinationGroups: { title: string; items: Destination[] }[] = [
     { path: '/review', label: 'Review', symbol: 'M4 6h16v14H4z M4 11h16 M8 6l3 5m3-5 3 5' },
     { path: '/jobs', label: 'Clip jobs', symbol: 'M4 6h16 M4 12h16 M4 18h10' },
     { path: '/activity', label: 'Activity', symbol: 'M3 12h4l3-8 4 16 3-8h4' },
+    { path: '/publishing', label: 'Publishing', symbol: 'M12 15V3 M7 8l5-5 5 5 M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4' },
     { path: '/archive', label: 'Archive', symbol: 'M3 4h18v4H3z M5 8v12h14V8 M10 12h4' },
   ] },
 ]

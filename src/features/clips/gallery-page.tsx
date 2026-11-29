@@ -31,7 +31,7 @@ export function GalleryPage() {
   const clips = loadedClips(query.data?.pages)
   const groups = groupGalleryClips(clips, grouping, new Map(profiles.data?.map(profile => [profile.id, profile.name])))
   const gallerySearch = params.toString()
-  const filtered = Boolean(filters.q || filters.status !== defaultGalleryStatus || filters.profileId || filters.duration || filters.from || filters.through)
+  const filtered = Boolean(filters.q || filters.status !== defaultGalleryStatus || filters.publication || filters.profileId || filters.duration || filters.from || filters.through)
   const gallery = useRef<HTMLElement>(null)
   const count = useRef<HTMLSpanElement>(null)
   const [focusTarget, setFocusTarget] = useState<{ runId?: string }>()
@@ -64,7 +64,7 @@ export function GalleryPage() {
     }, { replace: true })
   }
 
-  const clear = () => update({ q: '', status: '', profile_id: '', duration: '', from: '', through: '' })
+  const clear = () => update({ q: '', status: '', publication: '', profile_id: '', duration: '', from: '', through: '' })
 
   return (
     <section ref={gallery} className="clip-gallery" aria-labelledby="gallery-heading">

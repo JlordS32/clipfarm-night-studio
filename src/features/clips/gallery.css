@@ -100,3 +100,7 @@
   .clip-posters.gallery-posters[data-density="compact"] { --poster-min: 88px; }
   .gallery-search { max-width: none; }
 }
+
+/* Where a clip is published: platform marks in a small dark tag on the frame's corner, legible over any picture. */
+.clip-poster-frame { position: relative; display: block; }
+.clip-posts { position: absolute; top: 6px; left: 6px; z-index: 2; display: flex; align-items: center; gap: 4px; padding: 3px 5px; border-radius: 6px; background: rgb(0 0 0 / 0.72); color: #fff; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12); }

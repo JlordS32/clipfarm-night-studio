@@ -535,3 +535,12 @@
 .usage-meter[data-tone=wait] .usage-meter-head b {color:var(--color-status-wait)}
 .usage-meter-note {margin-top:0;font-size:12px;line-height:18px;color:var(--color-muted-foreground)}
 .platform-usage {display:grid;gap:4px;margin-top:4px}
+
+/* Publishing page: one row per upload, its clip's poster and title beside the upload's own row. */
+.publications-list {border:1px solid var(--color-line);border-radius:12px;overflow:hidden}
+.publications-list > li + li {border-top:1px solid var(--color-line)}
+.publications-item {display:grid;grid-template-columns:36px minmax(0,1fr);gap:16px;align-items:start;padding:14px 16px}
+.publications-item .publish-list {border:0;padding:0;margin:0}
+.publications-item .publish-row {padding:0}
+.publications-poster {display:block;width:36px;height:64px;overflow:hidden;border-radius:6px;border:1px solid var(--color-line);background:var(--color-panel)}
+.publications-poster video {width:100%;height:100%;object-fit:cover}

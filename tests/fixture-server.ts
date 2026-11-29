@@ -252,7 +252,7 @@ type FixtureChannel = { id: number; provider: FixtureProvider; channel_id: strin
 type FixturePublication = { id: number; run_id: string; revision_id: number; channel_id: number; metadata: Record<string, unknown>; state: string;
   size_bytes: number; bytes_sent: number; video_id: string | null; applied_privacy: string | null; private_locked: boolean;
   error_message: null; published_at: string | null; created_at: string; channel_title: string; scheduled_for: string | null
-  channel_provider: FixtureProvider; public_url: string | null }
+  channel_provider: FixtureProvider; public_url: string | null; artifact_id: string }
 // What each platform can show a post as, as the backend's drafts say.
 const fixtureVisibility: Record<FixtureProvider, string[]> = {
   youtube: ['private', 'unlisted', 'public'], tiktok: ['private', 'unlisted', 'public'], facebook: ['public'], instagram: ['public'],
@@ -299,6 +299,16 @@ async function publishing(method: string, path: string, request: IncomingMessage
     })
   }
   if (path === '/v1/publishing/channels') return json(response, overview())
+  if (path === '/v1/publications/counts' && method === 'GET') {
+    const counts: Record<string, number> = {}
+    for (const item of publications) counts[item.state] = (counts[item.state] ?? 0) + 1
+    return json(response, counts)
+  }
+  if (path === '/v1/publications' && method === 'GET') {
+    const states = new URL(request.url ?? '', 'http://fixture').searchParams.getAll('state')
+    return json(response, publications.filter((item) => !states.length || states.includes(item.state)).toReversed()
+      .map((item) => ({ ...item, clip_title: item.run_id === 'fixture-still' ? 'Fixture still' : 'Fixture clip' })))
+  }
   const signIn = /^\/v1\/publishing\/(youtube|tiktok|meta)\/(connect|callback)$/.exec(path)
   if (signIn && signIn[2] === 'connect' && method === 'POST') {
     const input = await body(request)
@@ -339,7 +349,8 @@ async function publishing(method: string, path: string, request: IncomingMessage
       const publication: FixturePublication = { id: publications.length + 1, run_id: item.run_id, revision_id: item.revision_id, channel_id: item.channel_id,
         metadata: item.metadata, state: 'queued', size_bytes: media.length, bytes_sent: 0,
         video_id: null, applied_privacy: null, private_locked: false, error_message: null, published_at: null, created_at: timestamp, channel_title: channel?.title ?? 'Channel',
-        scheduled_for: item.publish_at ?? null, channel_provider: channel?.provider ?? 'youtube', public_url: null }
+        scheduled_for: item.publish_at ?? null, channel_provider: channel?.provider ?? 'youtube', public_url: null,
+        artifact_id: item.run_id === 'fixture-still' ? stillArtifact : artifact }
       publications.push(publication)
       queued.push(publication)
     }
@@ -368,7 +379,8 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
         { ...run, run_id: runId, current_revision_id: revision, approved_revision_id: approvedRevision(), artifact_id: artifact, profile_id: streamer.id,
           decision: { title: 'Fixture clip', layout: 'react' }, technical: { duration_ms: 8000 } },
         ...(!stillDeleted && !stillArchived ? [{ ...run, run_id: 'fixture-still', current_revision_id: 3, approved_revision_id: 3, artifact_id: stillArtifact,
-          decision: { title: 'Fixture still', layout: 'fill' }, published: publications.some((item) => item.run_id === 'fixture-still' && item.state === 'published') }] : []),
+          decision: { title: 'Fixture still', layout: 'fill' }, published: publications.some((item) => item.run_id === 'fixture-still' && item.state === 'published'),
+          published_on: [...new Set(publications.filter((item) => item.run_id === 'fixture-still' && item.state === 'published').map((item) => item.channel_provider))].sort() }] : []),
       ]
       return json(response, clips.filter(clip => clip.decision.title.toLowerCase().includes(q)
         && (!scanId || (scanId === 'recording-one' && clip.run_id === runId))))

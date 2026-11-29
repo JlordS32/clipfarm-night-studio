@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query'
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 import { deleteJson, postJson, readJson } from '../../shared/api'
 
@@ -85,6 +85,9 @@ const publication = z.object({
   channel_title: z.string().optional(),
   channel_avatar_url: z.string().nullable().optional(),
   channel_provider: z.enum(providers).catch('youtube').optional(),
+  artifact_id: z.string(),
+  // The clip's own title, on the list of every upload.
+  clip_title: z.string().nullish(),
   // The post's own link on platforms whose links are not built from an ID.
   public_url: z.string().nullish(),
 })
@@ -121,6 +124,28 @@ export const publicationsQuery = (runId: string) => queryOptions({
   queryKey: ['publishing', 'clip', runId],
   queryFn: ({ signal }) => readJson(`/v1/clips/${encodeURIComponent(runId)}/publications`, z.array(publication), signal),
   refetchInterval: (query) => query.state.data?.some((item) => activePublicationStates.has(item.state)) ? activeRefreshMs : false,
+})
+
+const publicationPage = 50
+
+// Every upload across clips, newest first, a page at a time; refreshed while any of them is moving.
+export const allPublicationsQuery = (states: PublicationState[] | undefined, provider: Provider | undefined) => infiniteQueryOptions({
+  queryKey: ['publishing', 'all', states ?? 'all', provider ?? 'any'],
+  queryFn: ({ signal, pageParam }) => {
+    const query = new URLSearchParams({ limit: String(publicationPage) })
+    for (const state of states ?? []) query.append('state', state)
+    if (provider) query.set('provider', provider)
+    if (pageParam) query.set('before', String(pageParam))
+    return readJson(`/v1/publications?${query}`, z.array(publication), signal)
+  },
+  initialPageParam: 0,
+  getNextPageParam: (page) => page.length === publicationPage ? page[page.length - 1].id : undefined,
+  refetchInterval: (query) => query.state.data?.pages.flat().some((item) => activePublicationStates.has(item.state)) ? activeRefreshMs : false,
+})
+
+export const publicationCountsQuery = queryOptions({
+  queryKey: ['publishing', 'counts'],
+  queryFn: ({ signal }) => readJson('/v1/publications/counts', z.record(z.string(), z.number()), signal),
 })
 
 // The platform sends the sign-in back to this same Night Studio, so the address must be the one in the browser.

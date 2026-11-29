@@ -14,6 +14,11 @@ export const statusOptions = [
   { value: 'changes_requested', label: 'Changes requested' },
   { value: 'other', label: 'Other states' },
 ]
+export const publicationOptions = [
+  { value: '', label: 'Any publishing' },
+  { value: 'published', label: 'Published' },
+  { value: 'not_published', label: 'Not published' },
+]
 export const durationOptions = [
   { value: '', label: 'Any duration' },
   { value: 'short', label: 'Under 15 seconds', max: shortClipMs - 1 },
@@ -48,6 +53,7 @@ export function readGalleryFilters(params: URLSearchParams) {
   const q = (params.get('q') ?? '').trim().slice(0, maxSearchLength)
   const profileId = (params.get('profile_id') ?? '').trim().slice(0, maxSearchLength)
   const status = statusOptions.find(option => option.value === params.get('status'))?.value ?? defaultGalleryStatus
+  const publication = publicationOptions.find(option => option.value === params.get('publication'))?.value ?? ''
   const duration = durationOptions.find(option => option.value === params.get('duration'))
   const sort = params.get('sort') === 'oldest' ? 'oldest' : ''
   const from = dateSchema.safeParse(params.get('from')).data ?? ''
@@ -57,9 +63,10 @@ export function readGalleryFilters(params: URLSearchParams) {
   if (q) criteria.set('q', q)
   if (status !== 'all') criteria.set('status', status)
   if (sort) criteria.set('sort', sort)
+  if (publication) criteria.set('publication', publication)
   if (from) criteria.set('rendered_from', localBoundary(from))
   if (through) criteria.set('rendered_before', localBoundary(through, true))
   if (duration?.min) criteria.set('min_duration_ms', String(duration.min))
   if (duration?.max) criteria.set('max_duration_ms', String(duration.max))
-  return { q, profileId, status, duration: duration?.value ?? '', sort, from, through, invalidRange, criteria }
+  return { q, profileId, status, publication, duration: duration?.value ?? '', sort, from, through, invalidRange, criteria }
 }

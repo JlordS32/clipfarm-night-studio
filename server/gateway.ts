@@ -22,6 +22,7 @@ const reads = [
   route('/v1/editorial/api-usage'),
   route(`/v1/clips/${identifier}/(?:edits|publish-draft|publications)`),
   route('/v1/publishing/channels'),
+  route('/v1/publications(?:/counts)?'),
   route('/v1/archive'),
   route('/v1/artifacts/[a-f0-9]{64}'),
   route('/health/(?:live|ready)'),

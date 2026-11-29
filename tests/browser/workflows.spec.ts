@@ -62,7 +62,7 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
 
   const navigation = page.getByRole('navigation', { name: 'Workspace' })
   await navigation.getByRole('link', { name: 'Find moments' }).click()
-  const destinations = ['Dashboard', 'Find moments', 'Recordings', 'Gallery', 'Streamers', 'Review', 'Clip jobs', 'Activity', 'Archive', 'Settings']
+  const destinations = ['Dashboard', 'Find moments', 'Recordings', 'Gallery', 'Streamers', 'Review', 'Clip jobs', 'Activity', 'Publishing', 'Archive', 'Settings']
   await expect(navigation.getByRole('link')).toHaveCount(destinations.length)
   for (const [index, label] of destinations.entries()) await expect(navigation.getByRole('link').nth(index)).toHaveAccessibleName(label)
   await expect(navigation.getByRole('link', { name: 'Review', exact: true })).toHaveAccessibleDescription('1 clip to review')
@@ -472,6 +472,8 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
 })
 
 test('owner connects a YouTube channel and publishes an approved clip', async ({ browser, baseURL }) => {
+  // Publishing to YouTube and Instagram and checking both overviews walks through many pages.
+  test.setTimeout(120_000)
   const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 1440, height: 1000 } })
   try {
     const page = await context.newPage()
@@ -583,9 +585,19 @@ test('owner connects a YouTube channel and publishes an approved clip', async ({
     await expect(page.getByText('Queued for @fixtureclips')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Open on Instagram' })).toHaveAttribute('href', 'https://www.instagram.com/reel/fixture/', { timeout: 20_000 })
 
+    // Every upload is listed in one place, and the gallery marks where each clip is published.
+    await page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name: 'Publishing' }).click()
+    const uploads = page.getByRole('list', { name: 'Uploads' })
+    await expect(uploads).toContainText('Fixture still')
+    await expect(uploads).toContainText('@fixtureclips')
+    await page.getByRole('button', { name: /^All/ }).click()
+    await expect(uploads.getByRole('listitem').filter({ hasText: 'Fixture Channel' }).first()).toBeVisible()
     await page.goto('/gallery?group=none')
     const posters = page.getByRole('list', { name: 'Gallery clips' })
-    await expect(posters.getByRole('link', { name: /Fixture still/ })).toContainText('On YouTube')
+    await expect(posters.getByLabel('Published on Instagram, YouTube')).toBeVisible()
+    await page.getByRole('combobox', { name: 'Filter by publishing' }).click()
+    await page.getByRole('option', { name: 'Published', exact: true }).click()
+    await expect(page).toHaveURL(/publication=published/)
     await page.getByRole('button', { name: 'Select', exact: true }).click()
     const bar = page.getByRole('toolbar', { name: 'Selected clips' })
     await bar.getByRole('button', { name: /^Select all/ }).click()

@@ -30,6 +30,9 @@ const clip = z.object({
   decision: editorialDecision,
   assessment,
   published: z.boolean().optional(),
+  // The platforms the clip is published on, and whether an upload is waiting or on its way. Older backends omit them.
+  published_on: z.array(z.enum(['youtube', 'tiktok', 'facebook', 'instagram'])).catch([]).optional(),
+  publishing: z.boolean().optional(),
 })
 const clipList = z.array(clip)
 const review = z.object({

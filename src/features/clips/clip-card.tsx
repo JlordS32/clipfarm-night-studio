@@ -1,4 +1,6 @@
 import { useContext, useEffect, useRef, useState, type MouseEvent } from 'react'
+import { Clock3 } from 'lucide-react'
+import { PlatformMark } from '../../shared/platform-mark'
 import { Skeleton } from '../../shared/skeleton'
 import { BackendUnavailableContext } from '../../shared/backend-status'
 import { useQuery } from '@tanstack/react-query'
@@ -12,6 +14,8 @@ const previewStart = '#t=0.1'
 
 // A gallery poster's part in a multi-selection: while selecting, a click on the poster toggles it instead of opening it.
 export type PosterSelection = { selecting: boolean; checked: boolean; toggle: (event: MouseEvent) => void }
+
+const platformLabels = { youtube: 'YouTube', tiktok: 'TikTok', facebook: 'Facebook', instagram: 'Instagram' } as const
 
 // A clip as a list row that selects it, or as a poster that links to its page.
 export function ClipCard({ clip, select, selected = false, poster = false, showStatus = true, gallerySearch, selection }: {
@@ -43,13 +47,20 @@ export function ClipCard({ clip, select, selected = false, poster = false, showS
     <Thumbnail key={media} media={nearViewport ? media : undefined} duration={clip.technical?.duration_ms}
       pending={!nearViewport || detail.isPending} poster={poster} />
   </div>
-  const state = <span className="clip-status"><i className="status-dot" data-tone={status.tone} />{status.text}{clip.published && ' · On YouTube'}</span>
+  const state = <span className="clip-status"><i className="status-dot" data-tone={status.tone} />{status.text}</span>
+  const publishedOn = clip.published_on ?? (clip.published ? ['youtube' as const] : [])
+  // Where the clip is live, on the frame itself so a glance down the gallery shows it; a clock while one is on its way.
+  const posts = (publishedOn.length > 0 || clip.publishing) && <span className="clip-posts"
+    aria-label={[publishedOn.length ? `Published on ${publishedOn.map((provider) => platformLabels[provider]).join(', ')}` : '', clip.publishing ? 'An upload is on its way' : ''].filter(Boolean).join('. ')}>
+    {publishedOn.map((provider) => <PlatformMark key={provider} platform={provider} size={14} />)}
+    {clip.publishing && <Clock3 className="size-3.5" aria-hidden="true" />}
+  </span>
   if (poster) {
     return <li ref={card} data-gallery-clip={gallerySearch === undefined ? undefined : clip.run_id}
       data-selecting={selection?.selecting || undefined} data-checked={selection?.checked || undefined}>
       <Link className="clip-poster" to={clipLink(clip)}
       state={gallerySearch === undefined ? undefined : { gallerySearch }}
-      onClick={selection?.selecting ? (event) => { event.preventDefault(); selection.toggle(event) } : undefined}>{frame}<span className="clip-caption">
+      onClick={selection?.selecting ? (event) => { event.preventDefault(); selection.toggle(event) } : undefined}><span className="clip-poster-frame">{frame}{posts}</span><span className="clip-caption">
       {state}<strong>{clipTitle(clip)}</strong>
     </span></Link>
       {selection && <button type="button" role="checkbox" className="gallery-check" aria-checked={selection.checked}

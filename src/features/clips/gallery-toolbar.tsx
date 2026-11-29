@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '../../shared/select'
 import { ProfileFilter } from '../streamers'
-import { durationOptions, earliestGalleryDate, groupOptions, latestGalleryDate, maxSearchLength, readGalleryFilters, sortOptions, statusOptions, type GalleryGrouping } from './gallery-filters'
+import { durationOptions, publicationOptions, earliestGalleryDate, groupOptions, latestGalleryDate, maxSearchLength, readGalleryFilters, sortOptions, statusOptions, type GalleryGrouping } from './gallery-filters'
 
 type Props = {
   filters: ReturnType<typeof readGalleryFilters>
@@ -33,6 +33,8 @@ export function GalleryToolbar({ filters, update, clear, filtered, grouping }: P
         <div className="gallery-filter-fields">
           <Select compact aria-label="Filter by review status" options={statusOptions}
             value={filters.status} onChange={(status) => update({ status })} />
+          <Select compact aria-label="Filter by publishing" options={publicationOptions}
+            value={filters.publication} onChange={(publication) => update({ publication })} />
           <ProfileFilter />
           <Select compact aria-label="Filter by clip duration" options={durationOptions}
             value={filters.duration} onChange={(duration) => update({ duration })} />
