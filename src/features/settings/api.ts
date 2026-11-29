@@ -12,6 +12,8 @@ export const operationalFields = z.object({
   editorial_enabled: z.boolean(),
   // Older backends do not send it; naming is on unless the owner turned it off.
   editorial_naming: z.boolean().optional(),
+  // Older backends do not send it; live watching is then unavailable here.
+  live_enabled: z.boolean().optional(),
   default_model: z.string().regex(modelIdentifier, 'Choose a model.'),
   default_clip_layout: clipLayoutPreference.optional(),
   // Older backends do not send it.

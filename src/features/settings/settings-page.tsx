@@ -216,7 +216,7 @@ export function SettingsPage() {
 }
 
 const fieldNames: Record<FieldName, string> = {
-  editorial_enabled: 'AI editor', editorial_naming: 'Recording names', default_model: 'Default model', default_clip_layout: 'Default clip layout',
+  editorial_enabled: 'AI editor', editorial_naming: 'Recording names', live_enabled: 'Live watching', default_model: 'Default model', default_clip_layout: 'Default clip layout',
   manual_max_clips: 'Moments kept per recording', source_quality: 'Recording quality',
   max_running_scans: 'Recordings scanned at once', max_running_prepare: 'Preparing at once',
   max_running_render: 'Rendering at once', max_running_media: 'Media jobs in total',
@@ -347,6 +347,18 @@ function SettingsForm({ current, page, selectedRuntime, additionalModels }: {
       {page === 'general' && access === 'api' && <SettingsSection id="api-keys" title="LLM API keys"
         description="Keys for Anthropic, OpenAI, OpenRouter or a local OpenAI-compatible server. Each is checked with its provider before saving and stored encrypted on the backend.">
         <SectionErrorBoundary what="API keys"><CredentialsPanel groups={editorialKeyGroups} /></SectionErrorBoundary>
+      </SettingsSection>}
+
+      {page === 'general' && <SettingsSection id="live" title="Live" description="Watch channels around the clock and record them while they are live.">
+        <SettingRow compact label={<label htmlFor="live_enabled">Watch live streams</label>} state={states.live_enabled}
+          hint={current.live_enabled === undefined ? 'This setting isn’t available yet. Restart ClipFarm after updating it.'
+            : current.live_enabled
+              ? 'ClipFarm checks the channels you watch and records them while they are live. Turning it off stops new recordings; ones running end within a few minutes.'
+              : 'Off. No channel is checked and nothing is recorded.'}>
+          <Switch id="live_enabled" name="live_enabled" checked={current.live_enabled ?? false}
+            disabled={current.live_enabled === undefined || states.live_enabled === 'saving'}
+            onCheckedChange={(checked) => flush('live_enabled', checked)} />
+        </SettingRow>
       </SettingsSection>}
 
       {page === 'general' && <SettingsSection id="find-moments" title="Find moments">

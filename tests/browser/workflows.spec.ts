@@ -430,6 +430,12 @@ test('owner finds moments in a recording, picks them and reviews the resulting c
   await page.getByRole('combobox', { name: 'Default model' }).click()
   await page.getByRole('option', { name: 'GPT-5.5', exact: true }).click()
   await expect(page.getByText('Saved: Default model')).toBeVisible()
+  // Live watching is off until the owner switches it on.
+  const liveSwitch = page.getByRole('switch', { name: 'Watch live streams' })
+  await expect(liveSwitch).not.toBeChecked()
+  await liveSwitch.click()
+  await expect(page.getByText('Saved: Live watching')).toBeVisible()
+  await expect(liveSwitch).toBeChecked()
   await page.getByRole('combobox', { name: 'Recording quality' }).click()
   await page.getByRole('option', { name: '4K', exact: true }).click()
   await expect(page.getByText('Saved: Recording quality')).toBeVisible()
