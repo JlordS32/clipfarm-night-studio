@@ -1770,6 +1770,9 @@ test('automations keeps channel controls reachable at desktop and narrow widths'
     }
 
     const longName = 'AleksandraWiśniewskaKowalczyk'.repeat(7).slice(0, 200)
+    const youtubeStream = 'https://www.youtube.com/watch?v=CurrentLive'
+    const twitchStream = 'https://www.twitch.tv/fixture'
+    await context.route(youtubeStream, (route) => route.fulfill({ body: 'Live broadcast fixture' }))
     const profiles = [
       { id: 'multi', name: 'Multi-platform creator', channel_count: 2 },
       { id: 'waiting', name: 'Waiting creator', channel_count: 1 },
@@ -1796,13 +1799,17 @@ test('automations keeps channel controls reachable at desktop and narrow widths'
       const [watch] = await response.json()
       const channel = (id: string, profile_id: string, provider: string, observed_state: string, enabled = true) => ({
         ...watch, id, profile_id, provider, observed_state, enabled, channel_id: '@fixture', stale: false,
+        original_url: 'https://www.youtube.com/watch?v=EarlierLive',
+        observation: observed_state === 'live'
+          ? { ...watch.observation, original_url: provider === 'youtube' ? youtubeStream : twitchStream }
+          : null,
       })
       await route.fulfill({ json: [
         channel('watch-one', 'multi', 'youtube', 'live'),
         channel('watch-two', 'multi', 'twitch', 'live', false),
         channel('watch-waiting', 'waiting', 'twitch', 'live'),
         channel('watch-offline', 'offline', 'youtube', 'offline'),
-        channel('watch-short', 'short', 'youtube', 'unknown'),
+        channel('watch-short', 'short', 'twitch', 'live'),
       ] })
     })
     await page.route('**/v1/live/status', async (route) => {
@@ -1820,13 +1827,21 @@ test('automations keeps channel controls reachable at desktop and narrow widths'
     const rows = page.getByRole('list', { name: 'Watched streamers' }).locator(':scope > li')
     await expect(rows).toHaveCount(profiles.length)
     const row = rows.first()
-    const profile = row.getByRole('link', { name: 'Multi-platform creator' })
+    const profile = row.getByRole('link', { name: 'Multi-platform creator', exact: true })
     const recording = row.getByText('Recording', { exact: true }).filter({ visible: true })
     await expect(recording).toBeVisible()
     const identityBox = await profile.boundingBox()
     const statusBox = await recording.boundingBox()
     expect(statusBox!.x).toBeGreaterThan(identityBox!.x + identityBox!.width)
     expect(Math.abs(statusBox!.y - identityBox!.y)).toBeLessThan(24)
+    const stream = row.getByRole('link', { name: 'Open stream for Multi-platform creator on YouTube' })
+    await expect(stream).toHaveAttribute('href', youtubeStream)
+    const [streamTab] = await Promise.all([page.waitForEvent('popup'), stream.click()])
+    await expect(streamTab).toHaveURL(youtubeStream)
+    await streamTab.close()
+    await expect(page.getByRole('link', { name: 'Open stream for Waiting creator on Twitch' })).toHaveAttribute('href', twitchStream)
+    await expect(page.getByRole('link', { name: 'Open stream for J on Twitch' })).toHaveAttribute('href', twitchStream)
+    await expect(rows.filter({ hasText: longName }).getByRole('link', { name: /Open stream/ })).toHaveCount(0)
     await page.screenshot({ path: test.info().outputPath('automations-desktop.png'), fullPage: true })
 
     const picker = page.getByRole('combobox', { name: 'Streamer to watch' })
@@ -1844,6 +1859,8 @@ test('automations keeps channel controls reachable at desktop and narrow widths'
     const channels = row.getByRole('list', { name: 'Multi-platform creator’s channels' })
     await expect(channels).toBeHidden()
     await row.getByRole('button', { name: '2 channels' }).click()
+    await expect(channels.getByRole('link', { name: 'Open stream for Multi-platform creator on YouTube' })).toHaveAttribute('href', youtubeStream)
+    await expect(channels.getByRole('link', { name: 'Open stream for Multi-platform creator on Twitch' })).toHaveCount(0)
     await expect(channels.getByRole('button', { name: 'Pause clipping' })).toBeVisible()
     await expect(channels.getByRole('button', { name: 'Watch again' })).toBeVisible()
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)

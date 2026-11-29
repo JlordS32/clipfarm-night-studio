@@ -55,7 +55,7 @@ const watch = z.object({
   candidate_enabled: z.boolean(),
   observed_state: z.string(),
   observation: z.object({
-    category: maybeText, title: maybeText, viewers: z.number().nullish(), started_at: maybeText,
+    category: maybeText, title: maybeText, viewers: z.number().nullish(), started_at: maybeText, original_url: maybeText,
   }).partial().nullish(),
   stale: z.boolean(),
   capture_intent: z.boolean(),

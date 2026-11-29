@@ -1,9 +1,10 @@
 import { useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { ArrowDown, ArrowUp, ChevronDown, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpRight, ChevronDown, Pencil, Plus, Trash2 } from 'lucide-react'
 import { CommandError, QueryError } from '../../shared/feedback'
 import { PlatformMark } from '../../shared/platform-mark'
+import { externalUrl } from '../../shared/presentation'
 import { SkeletonRows } from '../../shared/skeleton'
 import { saveSettings, settingsQuery } from '../settings'
 import { AddStreamerDialog, ProfileAvatar, StreamerPicker, streamersQuery } from '../streamers'
@@ -12,7 +13,7 @@ import {
   type AutomatedWatch, type Rule,
 } from './api'
 import {
-  actionPhrase, channelLabel, conditionPhrases, evaluationOrder, watchedStreamers, watchSummary,
+  actionPhrase, channelLabel, conditionPhrases, evaluationOrder, platformNames, watchedStreamers, watchSummary,
   type ChannelStatus, type ChannelTone, type WatchedStreamer,
 } from './presentation'
 import { RuleDialog } from './rule-dialog'
@@ -154,7 +155,7 @@ function WatchedRow({ row, rules, hasStatus, addRule }: {
       </div>
       <div className="watch-status">
         {focus
-          ? <WatchStatus state={focus.state} channel={multiple ? channelLabel(focus.watch) : undefined} />
+          ? <WatchStatus {...focus} streamerName={profile.name} showChannel={multiple} />
           : <span className="watch-detail">{hasStatus ? 'No channels checked yet' : 'Live status unavailable'}</span>}
         {!recordable && <span className="watch-rule-hint">No rule records them
           <button type="button" className="automation-inline-action" onClick={addRule}>Add a rule</button>
@@ -176,16 +177,29 @@ function WatchedRow({ row, rules, hasStatus, addRule }: {
     {multiple && <ul id={channelsId} className="watch-channels" role="list" aria-label={`${profile.name}’s channels`} hidden={!expanded}>
       {channels.map((channel) => <li key={channel.watch.id} className="watch-grid watch-channel">
         <span className="watch-channel-name"><PlatformMark platform={channel.watch.provider} size={14} />{channelLabel(channel.watch)}</span>
-        <div className="watch-status"><WatchStatus state={channel.state} /></div>
+        <div className="watch-status"><WatchStatus {...channel} streamerName={profile.name} /></div>
         <div className="watch-actions"><ChannelActions {...channel} pending={watchState.isPending} change={change} /></div>
       </li>)}
     </ul>}
   </li>
 }
 
-function WatchStatus({ state, channel }: { state: ChannelStatus; channel?: string }) {
+function WatchStatus({ state, watch, streamerName, showChannel = false }: {
+  state: ChannelStatus; watch: AutomatedWatch; streamerName: string; showChannel?: boolean
+}) {
+  const channel = showChannel ? channelLabel(watch) : undefined
+  const streamUrl = watch.enabled && !watch.stale && watch.observed_state === 'live'
+    ? externalUrl(watch.observation?.original_url)
+    : undefined
   return <>
-    <span className="automation-state"><span className="status-dot" data-tone={statusTones[state.tone]} aria-hidden="true" />{state.label}</span>
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <span className="automation-state"><span className="status-dot" data-tone={statusTones[state.tone]} aria-hidden="true" />{state.label}</span>
+      {streamUrl && <a href={streamUrl} target="_blank" rel="noreferrer"
+        aria-label={`Open stream for ${streamerName} on ${platformNames[watch.provider]}`}
+        className="inline-flex items-center gap-1 text-xs text-muted-foreground underline underline-offset-4 hover:text-ink">
+        Open stream <ArrowUpRight className="size-3 shrink-0" aria-hidden="true" />
+      </a>}
+    </div>
     {(state.detail || channel) && <span className="watch-detail">{[channel, state.detail].filter(Boolean).join(' · ')}</span>}
   </>
 }
