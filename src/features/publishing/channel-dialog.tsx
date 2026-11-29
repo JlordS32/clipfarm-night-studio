@@ -5,7 +5,7 @@ import { Select } from '../../shared/select'
 import { useToast } from '../../shared/use-toast'
 import { streamersQuery } from '../streamers'
 import { updateChannel, type Channel, type Visibility } from './api'
-import { tagList, visibilityOptions } from './presentation'
+import { tagList, visibilityChoices } from './presentation'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Switch } from '@/components/ui/switch'
@@ -29,7 +29,10 @@ export function ChannelDialog({ channel, open, setOpen }: { channel: Channel; op
 }
 
 function ChannelForm({ channel, done }: { channel: Channel; done: () => void }) {
-  const [visibility, setVisibility] = useState<Visibility>(channel.defaults.visibility ?? 'private')
+  const youtube = channel.provider === 'youtube'
+  const choices = visibilityChoices(channel.provider)
+  const saved = channel.defaults.visibility
+  const [visibility, setVisibility] = useState<Visibility>(choices.some((choice) => choice.value === saved) && saved ? saved : choices[0].value)
   const [routed, setRouted] = useState(() => new Set(channel.profile_ids ?? []))
   const [automatic, setAutomatic] = useState(Boolean(channel.auto_publish_since))
   const [filter, setFilter] = useState('')
@@ -51,7 +54,7 @@ function ChannelForm({ channel, done }: { channel: Channel; done: () => void }) 
       defaults: {
         visibility,
         description_template: String(fields.get('template') ?? ''),
-        tags: tagList(String(fields.get('tags') ?? '')),
+        tags: youtube ? tagList(String(fields.get('tags') ?? '')) : [],
       },
       profile_ids: [...routed],
       auto_publish: automatic,
@@ -59,17 +62,17 @@ function ChannelForm({ channel, done }: { channel: Channel; done: () => void }) 
   }
 
   return <form className="grid gap-4" onSubmit={submit} aria-label={`${channel.title} defaults`}>
-    <label className="grid gap-1 text-sm">Visibility
-      <Select value={visibility} onChange={(value) => setVisibility(value as Visibility)} options={visibilityOptions} className="mt-0" />
-    </label>
-    <label className="grid gap-1 text-sm">Description
-      <Textarea name="template" maxLength={templateMaximum} defaultValue={channel.defaults.description_template ?? '{caption}\n\n{hashtags}'} />
+    {choices.length > 1 && <label className="grid gap-1 text-sm">Visibility
+      <Select value={visibility} onChange={(value) => setVisibility(value as Visibility)} options={choices} className="mt-0" />
+    </label>}
+    <label className="grid gap-1 text-sm">{youtube ? 'Description' : 'Caption'}
+      <Textarea name="template" maxLength={templateMaximum} defaultValue={channel.defaults.description_template ?? (youtube ? '{caption}\n\n#Shorts {hashtags}' : '{caption}\n\n{hashtags}')} />
       <span className="text-xs text-muted-foreground">{'{caption}'} is the AI editor’s description of the clip, {'{hashtags}'} its hashtags; {'{title}'}, {'{creator}'} and {'{source_url}'} work too. The credit line follows, and you can edit all of it before publishing.</span>
     </label>
-    <label className="grid gap-1 text-sm">Tags every upload starts with
+    {youtube && <label className="grid gap-1 text-sm">Tags every upload starts with
       <Input name="tags" defaultValue={(channel.defaults.tags ?? []).join(', ')} placeholder="gta rp, gaming" />
       <span className="text-xs text-muted-foreground">Separate tags with commas. The streamer’s name and the AI editor’s tags are added after these.</span>
-    </label>
+    </label>}
     <fieldset className="grid gap-2">
       <legend className="mb-1 text-sm font-medium">Streamers proposed for this channel</legend>
       <ReadNotice query={streamers} what="streamers" />

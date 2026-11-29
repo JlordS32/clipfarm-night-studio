@@ -9,8 +9,9 @@ const maximumDestinationLength = 4096
 const tokenBytes = 24
 const codePattern = /^[A-Za-z0-9_-]{32}$/
 const faviconPath = '/favicon.svg'
-const oauthCallbackPath = '/oauth/youtube/callback'
-const workspacePath = /^\/(?:dashboard|activity|archive|jobs|gallery|review|oauth\/youtube\/callback|(?:clips|runs|recordings|streamers|layouts)(?:\/[a-zA-Z0-9_-]+)?|settings(?:\/[a-zA-Z0-9_-]+){0,2})?\/?$/
+// Where each platform's sign-in returns.
+const oauthCallbackPath = /^\/oauth\/(?:youtube|tiktok|meta)\/callback$/
+const workspacePath = /^\/(?:dashboard|activity|archive|jobs|gallery|review|oauth\/(?:youtube|tiktok|meta)\/callback|(?:clips|runs|recordings|streamers|layouts)(?:\/[a-zA-Z0-9_-]+)?|settings(?:\/[a-zA-Z0-9_-]+){0,2})?\/?$/
 const htmlAttributeEscapes: Record<string, string> = { '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }
 const escapeAttribute = (value: string) => value.replace(/[&"<>]/g, character => htmlAttributeEscapes[character])
 // Reloads the same address from this origin: the browser then sends the session cookie it held back on the
@@ -80,9 +81,9 @@ export function ownerSession(port: number, code: string) {
       next()
       return
     }
-    // A SameSite=Strict cookie is not sent when Google redirects here, so the first arrival is reloaded once from
+    // A SameSite=Strict cookie is not sent when a platform redirects here, so the first arrival is reloaded once from
     // this origin instead of asking to sign in again.
-    if (request.method === 'GET' && path === oauthCallbackPath && request.headers['sec-fetch-site'] === 'cross-site') {
+    if (request.method === 'GET' && oauthCallbackPath.test(path) && request.headers['sec-fetch-site'] === 'cross-site') {
       response.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',

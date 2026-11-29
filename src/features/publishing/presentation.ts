@@ -1,8 +1,28 @@
 import { dateLabel } from '../../shared/presentation'
-import type { Channel, Publication, PublishingOverview, Visibility } from './api'
+import type { Channel, Provider, Publication, PublishingOverview, SignInProvider, Visibility } from './api'
 
+export const providerLabels: Record<Provider | SignInProvider, string> = {
+  youtube: 'YouTube', tiktok: 'TikTok', facebook: 'Facebook', instagram: 'Instagram', meta: 'Meta',
+}
 export const visibilityLabels: Record<Visibility, string> = { private: 'Private', unlisted: 'Unlisted', public: 'Public' }
 export const visibilityOptions = (Object.keys(visibilityLabels) as Visibility[]).map((value) => ({ value, label: visibilityLabels[value] }))
+// TikTok's own words for who sees a post.
+const tiktokVisibility: Record<Visibility, string> = { private: 'Only me', unlisted: 'Friends', public: 'Everyone' }
+const platformVisibility: Record<Provider, readonly Visibility[]> = {
+  youtube: ['private', 'unlisted', 'public'], tiktok: ['private', 'unlisted', 'public'], facebook: ['public'], instagram: ['public'],
+}
+
+export function visibilityChoices(provider: Provider, offered?: readonly Visibility[]) {
+  return (offered ?? platformVisibility[provider]).map((value) => ({
+    value, label: provider === 'tiktok' ? tiktokVisibility[value] : visibilityLabels[value],
+  }))
+}
+
+// Where a published post opens: the platform's own link, or a YouTube Short from its ID.
+export function postUrl(publication: Publication) {
+  if (publication.public_url) return publication.public_url
+  return (publication.channel_provider ?? 'youtube') === 'youtube' && publication.video_id ? shortUrl(publication.video_id) : undefined
+}
 export const privateUploadsNote = 'Until the Google project passes YouTube’s audit, YouTube sets every upload to private. Make it public afterwards in YouTube Studio.'
 export const rightsNote = 'You’re responsible for what you publish. ClipFarm credits the streamer and links the original stream in every description, and only uploads clips you approved.'
 
@@ -31,9 +51,9 @@ export function signInNote(channel: Channel, now = Date.now()) {
   const days = signInDaysLeft(channel, now)
   if (days === undefined) return ''
   const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`
-  const fix = channel.client_mode === 'own'
-    ? 'Set your Google project to In production to stop this.'
-    : 'ClipFarm’s Google app is in testing, so sign-ins last 7 days.'
+  const fix = channel.provider !== 'youtube' ? 'Connect again before then to keep posting.'
+    : channel.client_mode === 'own' ? 'Set your Google project to In production to stop this.'
+      : 'ClipFarm’s Google app is in testing, so sign-ins last 7 days.'
   return `Sign-in ends ${when}. ${fix}`
 }
 
@@ -49,8 +69,8 @@ export function publicationStatus(publication: Publication) {
       const size = publication.size_bytes
       return size ? `Uploading ${Math.floor(publication.bytes_sent / size * percent)}%` : 'Uploading'
     }
-    case 'processing': return 'Processing on YouTube'
-    case 'published': return publication.private_locked ? 'Published, kept private by YouTube' : `Published${publication.applied_privacy ? `, ${publication.applied_privacy}` : ''}`
+    case 'processing': return `Processing on ${providerLabels[publication.channel_provider ?? 'youtube']}`
+    case 'published': return publication.private_locked ? `Published, kept private by ${providerLabels[publication.channel_provider ?? 'youtube']}` : `Published${publication.applied_privacy ? `, ${publication.applied_privacy}` : ''}`
     case 'failed': return publication.error_message ?? 'Upload failed'
     case 'cancelled': return 'Cancelled'
     case 'unconfirmed': return 'Check your channel: ClipFarm couldn’t tell whether this upload finished'

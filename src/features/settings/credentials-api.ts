@@ -107,3 +107,5 @@ export function managedModels(group: CredentialGroup, name: string): { id: strin
 export const editorialKeyGroups = ['anthropic', 'openai', 'openrouter', 'compatible'] as const
 export const providerKeyGroups = ['twitch'] as const
 export const publishingKeyGroups = ['youtube'] as const
+export const tiktokKeyGroups = ['tiktok'] as const
+export const metaKeyGroups = ['meta'] as const

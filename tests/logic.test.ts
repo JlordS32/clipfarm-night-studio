@@ -232,7 +232,7 @@ describe('streamer filters', () => {
 
 describe('channel sign-in reminders', () => {
   const channel = (hours: number | null, mode: 'clipfarm' | 'own' = 'own') => ({
-    id: 1, channel_id: 'UC1', title: 'Night', avatar_url: null, client_mode: mode, state: 'connected' as const,
+    id: 1, provider: 'youtube' as const, channel_id: 'UC1', title: 'Night', avatar_url: null, client_mode: mode, state: 'connected' as const,
     paused_until: null, defaults: {}, connected_at: '2026-11-28T00:00:00Z',
     sign_in_expires_at: hours === null ? null : new Date(Date.UTC(2026, 10, 29) + hours * 3_600_000).toISOString(),
   })

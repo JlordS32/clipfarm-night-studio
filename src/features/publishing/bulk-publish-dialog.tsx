@@ -6,7 +6,7 @@ import { CommandError } from '../../shared/feedback'
 import { Select } from '../../shared/select'
 import { useToast } from '../../shared/use-toast'
 import { publishDraftQuery, publishingQuery, queuePublications, type PublicationItem, type Visibility } from './api'
-import { liveChannels, privateUploadsNote, visibilityOptions } from './presentation'
+import { liveChannels, privateUploadsNote, providerLabels, visibilityOptions } from './presentation'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
@@ -41,11 +41,15 @@ export function BulkPublishDialog({ runIds, open, setOpen, onPublished }: {
         try {
           const draft = await cache.fetchQuery({ ...publishDraftQuery(runId), staleTime: 0 })
           const channelId = target === routedChoice ? draft.suggested_channel_id ?? fallback : Number(target)
-          const proposed = draft.drafts.find((item) => item.channel_id === channelId)?.metadata
+          const channelDraft = draft.drafts.find((item) => item.channel_id === channelId)
+          const proposed = channelDraft?.metadata
+          // A visibility the channel's platform doesn't offer keeps the channel's own (Meta's Reels are public only).
+          const offered = channelDraft?.visibility_options ?? ['private', 'unlisted', 'public']
+          const chosen = visibility !== channelDefault && offered.includes(visibility as Visibility) ? visibility as Visibility : undefined
           if (channelId === undefined || !proposed || draft.channel_ids_used.includes(channelId)) skipped += 1
           else items.push({
             run_id: runId, revision_id: draft.revision_id, channel_id: channelId,
-            metadata: { ...proposed, visibility: visibility === channelDefault ? proposed.visibility : visibility as Visibility },
+            metadata: { ...proposed, visibility: chosen ?? proposed.visibility },
           })
         } catch (error) {
           // A clip that isn't approved has no draft; it is skipped and counted.
@@ -60,7 +64,7 @@ export function BulkPublishDialog({ runIds, open, setOpen, onPublished }: {
     },
     onSuccess: ({ queued, skipped, refused }) => {
       const notes = [skipped && `${clips(skipped)} skipped: not approved or already on that channel.`, refused[0]].filter(Boolean).join(' ')
-      if (queued) notify({ text: `Queued ${clips(queued)} for YouTube.${notes ? ` ${notes}` : ''}`, tone: notes ? 'info' : 'success' })
+      if (queued) notify({ text: `Queued ${clips(queued)} to publish.${notes ? ` ${notes}` : ''}`, tone: notes ? 'info' : 'success' })
       else notify({ text: `Nothing was queued. ${notes || 'Approve clips before publishing them.'}`, tone: 'info' })
       setOpen(false)
       if (queued) onPublished()
@@ -73,23 +77,23 @@ export function BulkPublishDialog({ runIds, open, setOpen, onPublished }: {
     <DialogContent className="border-line-hover bg-popover sm:max-w-md">
       <DialogHeader>
         <DialogTitle className="font-medium">Publish {clips(count)}</DialogTitle>
-        <DialogDescription>Approved clips are uploaded with each channel’s default title, description and tags. Clips that aren’t approved are skipped.</DialogDescription>
+        <DialogDescription>Approved clips are uploaded with each channel’s default details. Clips that aren’t approved are skipped.</DialogDescription>
       </DialogHeader>
       {channels.data && !live.length && <p className="text-sm">
-        <Link className="text-ink hover:underline" to="/settings/publishing">Connect a YouTube channel</Link> first.
+        <Link className="text-ink hover:underline" to="/settings/publishing">Connect a channel</Link> first.
       </p>}
       {live.length > 0 && <div className="grid gap-4">
         <label className="grid gap-1 text-sm">Send to
           <Select value={target} onChange={setTarget} className="mt-0" options={[
             { value: routedChoice, label: 'Each streamer’s channel', hint: `Clips without one go to ${live[0].title}.` },
-            ...live.map((channel) => ({ value: String(channel.id), label: channel.title })),
+            ...live.map((channel) => ({ value: String(channel.id), label: `${channel.title} · ${providerLabels[channel.provider]}` })),
           ]} />
         </label>
         <label className="grid gap-1 text-sm">Visibility
           <Select value={visibility} onChange={setVisibility} className="mt-0"
             options={[{ value: channelDefault, label: 'Each channel’s default' }, ...visibilityOptions]} />
         </label>
-        <p className="text-sm text-muted-foreground">{privateUploadsNote}</p>
+        {live.some((channel) => channel.provider === 'youtube') && <p className="text-sm text-muted-foreground">{privateUploadsNote}</p>}
       </div>}
       {publish.isPending && <p role="status" className="text-sm text-muted-foreground">Preparing {Math.min(progress + 1, count)} of {count}…</p>}
       <CommandError error={publish.error} />

@@ -118,7 +118,7 @@ function Workspace() {
           <Route path="layouts" element={<LayoutsPage />} />
           <Route path="layouts/new" element={<LayoutEditorPage />} />
           <Route path="layouts/:layoutId" element={<LayoutEditorPage />} />
-          <Route path="oauth/youtube/callback" element={<OAuthCallbackPage />} />
+          <Route path="oauth/:provider/callback" element={<OAuthCallbackPage />} />
           <Route path="archive" element={<ArchivePage />} />
           <Route path="*" element={<section className="grid max-w-xl gap-3">
             <h1 className="text-3xl font-medium">Page not found</h1>

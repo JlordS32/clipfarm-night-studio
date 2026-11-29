@@ -228,6 +228,7 @@ describe('owner sign-in', () => {
     const cases: [string, string][] = [
       ['/recordings/abc?x=1', '/recordings/abc?x=1'],
       ['/oauth/youtube/callback?code=a&state=b', '/oauth/youtube/callback?code=a&state=b'],
+      ['/oauth/meta/callback?code=a&state=b', '/oauth/meta/callback?code=a&state=b'],
       ['/settings/clips/limits', '/settings/clips/limits'],
       ['//evil.test/recordings', '/'],
       ['https://evil.test/', '/'],

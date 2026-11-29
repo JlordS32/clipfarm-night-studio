@@ -42,7 +42,7 @@ const commands = [
   route(`/v1/jobs/${identifier}/(?:retry|cancel)`),
   route(`/v1/scans/${identifier}/(?:picks|cancel|rescan|name|webcam|layout|streamer)`),
   route(`/v1/watches/${identifier}/state`),
-  route('/v1/publishing/youtube/(?:connect|callback)'),
+  route('/v1/publishing/(?:youtube|tiktok|meta)/(?:connect|callback)'),
   route('/v1/publishing/channels/[0-9]+'),
   route('/v1/publications'),
   route('/v1/archive(?:/rejected|/restore)?'),

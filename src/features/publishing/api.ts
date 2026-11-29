@@ -3,7 +3,11 @@ import { z } from 'zod'
 import { deleteJson, postJson, readJson } from '../../shared/api'
 
 const channelsPath = '/v1/publishing/channels'
-export const callbackPath = '/oauth/youtube/callback'
+// Where each platform sends its sign-in back; one Meta sign-in brings Facebook Pages and their Instagram accounts.
+export const providers = ['youtube', 'tiktok', 'facebook', 'instagram'] as const
+export type Provider = typeof providers[number]
+export type SignInProvider = 'youtube' | 'tiktok' | 'meta'
+export const signInFor: Record<Provider, SignInProvider> = { youtube: 'youtube', tiktok: 'tiktok', facebook: 'meta', instagram: 'meta' }
 // While an upload is moving, its progress is read this often; settled ones are left alone.
 const activeRefreshMs = 3_000
 
@@ -18,6 +22,8 @@ const channelDefaults = z.object({
 })
 const channel = z.object({
   id: z.number(),
+  // Older backends knew only YouTube.
+  provider: z.enum(providers).catch('youtube'),
   channel_id: z.string(),
   title: z.string(),
   avatar_url: z.string().nullable(),
@@ -34,10 +40,13 @@ const channel = z.object({
 })
 const overview = z.object({
   clients: z.object({ clipfarm: z.boolean(), own: z.boolean() }),
+  platforms: z.object({ tiktok: z.boolean(), meta: z.boolean() }).catch({ tiktok: false, meta: false }),
   daily_cap: z.number(),
+  daily_caps: z.record(z.string(), z.number()).optional(),
   resets_at: z.string(),
   channels: z.array(channel),
-  unconfirmed: z.array(z.object({ id: z.number(), run_id: z.string(), title: z.string().nullable(), channel_title: z.string() })).optional(),
+  unconfirmed: z.array(z.object({ id: z.number(), run_id: z.string(), title: z.string().nullable(), channel_title: z.string(),
+    channel_provider: z.enum(providers).catch('youtube').optional() })).optional(),
 })
 export type Channel = z.infer<typeof channel>
 export type ChannelDefaults = z.infer<typeof channelDefaults>
@@ -70,6 +79,9 @@ const publication = z.object({
   created_at: z.string(),
   channel_title: z.string().optional(),
   channel_avatar_url: z.string().nullable().optional(),
+  channel_provider: z.enum(providers).catch('youtube').optional(),
+  // The post's own link on platforms whose links are not built from an ID.
+  public_url: z.string().nullish(),
 })
 export type Publication = z.infer<typeof publication>
 const draft = z.object({
@@ -77,7 +89,12 @@ const draft = z.object({
   revision_id: z.number(),
   suggested_channel_id: z.number().nullable(),
   attribution: z.string(),
-  drafts: z.array(z.object({ channel_id: z.number(), metadata })),
+  drafts: z.array(z.object({
+    channel_id: z.number(),
+    provider: z.enum(providers).catch('youtube').optional(),
+    visibility_options: z.array(z.enum(visibilities)).optional(),
+    metadata,
+  })),
   channel_ids_used: z.array(z.number()),
 })
 export type PublishDraft = z.infer<typeof draft>
@@ -101,18 +118,18 @@ export const publicationsQuery = (runId: string) => queryOptions({
   refetchInterval: (query) => query.state.data?.some((item) => activePublicationStates.has(item.state)) ? activeRefreshMs : false,
 })
 
-// Google sends the sign-in back to this same Night Studio, so the address must be the one in the browser.
-export function callbackAddress() {
-  return `${window.location.origin}${callbackPath}`
+// The platform sends the sign-in back to this same Night Studio, so the address must be the one in the browser.
+export function callbackAddress(provider: SignInProvider) {
+  return `${window.location.origin}/oauth/${provider}/callback`
 }
 
-export function startConnect(clientMode: ClientMode) {
-  return postJson('/v1/publishing/youtube/connect', z.object({ url: z.string().url() }),
-    { client_mode: clientMode, redirect_uri: callbackAddress() })
+export function startConnect(provider: SignInProvider, clientMode: ClientMode) {
+  return postJson(`/v1/publishing/${provider}/connect`, z.object({ url: z.string().url() }),
+    { client_mode: clientMode, redirect_uri: callbackAddress(provider) })
 }
 
-export function finishConnect(code: string, state: string) {
-  return postJson('/v1/publishing/youtube/callback', channel, { code, state })
+export function finishConnect(provider: SignInProvider, code: string, state: string) {
+  return postJson(`/v1/publishing/${provider}/callback`, z.object({ channels: z.array(channel) }), { code, state })
 }
 
 export function updateChannel(id: number, change: { defaults?: ChannelDefaults; profile_ids?: string[]; auto_publish?: boolean }) {

@@ -117,6 +117,18 @@ function twitchGroup() {
   }
 }
 
+// The owner's own TikTok and Meta apps, never saved in the fixture.
+function appGroup(group: string, label: string, idField: [string, string], secretField: [string, string]) {
+  return {
+    group, label, configured: false,
+    fields: [
+      { name: idField[0], label: idField[1], secret: false, configured: false },
+      { name: secretField[0], label: secretField[1], secret: true, configured: false },
+    ],
+    managed: [], checked_at: null, check: null,
+  }
+}
+
 let anthropicKeyLastFour: string | null = null
 const anthropicModels = [{ id: 'api:anthropic/claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (Anthropic API)' }]
 function anthropicGroup() {
@@ -233,12 +245,21 @@ async function layouts(method: string, path: string, request: IncomingMessage, r
 
 // YouTube publishing: one channel connects through a sign-in that returns straight to Night Studio's callback, and
 // each read of a clip's uploads moves them one step on, standing in for the publisher process.
-type FixtureChannel = { id: number; channel_id: string; title: string; avatar_url: null; client_mode: 'clipfarm'; state: string;
+type FixtureProvider = 'youtube' | 'tiktok' | 'facebook' | 'instagram'
+type FixtureChannel = { id: number; provider: FixtureProvider; channel_id: string; title: string; avatar_url: null; client_mode: 'clipfarm' | 'own'; state: string;
   paused_until: null; defaults: Record<string, unknown>; profile_ids: string[]; uploads_today: number; project_uploads_today: number; connected_at: string
-  sign_in_expires_at: string }
+  sign_in_expires_at: string | null }
 type FixturePublication = { id: number; run_id: string; revision_id: number; channel_id: number; metadata: Record<string, unknown>; state: string;
   size_bytes: number; bytes_sent: number; video_id: string | null; applied_privacy: string | null; private_locked: boolean;
-  error_message: null; published_at: string | null; created_at: string; channel_title: string; scheduled_for: string | null }
+  error_message: null; published_at: string | null; created_at: string; channel_title: string; scheduled_for: string | null
+  channel_provider: FixtureProvider; public_url: string | null }
+// What each platform can show a post as, as the backend's drafts say.
+const fixtureVisibility: Record<FixtureProvider, string[]> = {
+  youtube: ['private', 'unlisted', 'public'], tiktok: ['private', 'unlisted', 'public'], facebook: ['public'], instagram: ['public'],
+}
+const postLinks: Record<FixtureProvider, string | null> = {
+  youtube: null, tiktok: null, facebook: 'https://www.facebook.com/reel/1', instagram: 'https://www.instagram.com/reel/fixture/',
+}
 const publishingChannels: FixtureChannel[] = []
 const publications: FixturePublication[] = []
 const publishSteps = ['queued', 'uploading', 'processing', 'published']
@@ -251,13 +272,16 @@ function advance(publication: FixturePublication) {
   const next = publishSteps[publishSteps.indexOf(publication.state) + 1]
   if (!next) return publication
   Object.assign(publication, next === 'uploading' ? { state: next, bytes_sent: publication.size_bytes / 2 }
-    : next === 'published' ? { state: next, bytes_sent: publication.size_bytes, video_id: 'abcdefghijk', applied_privacy: 'private', private_locked: true, published_at: timestamp }
+    : next === 'published' ? publication.channel_provider === 'youtube'
+      ? { state: next, bytes_sent: publication.size_bytes, video_id: 'abcdefghijk', applied_privacy: 'private', private_locked: true, published_at: timestamp }
+      : { state: next, bytes_sent: publication.size_bytes, video_id: 'post-1', applied_privacy: 'public', public_url: postLinks[publication.channel_provider], published_at: timestamp }
       : { state: next })
   return publication
 }
 
 async function publishing(method: string, path: string, request: IncomingMessage, response: ServerResponse) {
-  const overview = () => ({ clients: { clipfarm: true, own: false }, daily_cap: 100, resets_at: timestamp, channels: publishingChannels, unconfirmed: [] })
+  const overview = () => ({ clients: { clipfarm: true, own: false }, platforms: { tiktok: true, meta: true }, daily_cap: 100,
+    daily_caps: { youtube: 100, tiktok: 15, instagram: 50, facebook: 30 }, resets_at: timestamp, channels: publishingChannels, unconfirmed: [] })
   const clip = /^\/v1\/clips\/([a-z-]+)\/(publish-draft|publications)$/.exec(path)
   if (clip && clip[2] === 'publications') return json(response, publications.filter((item) => item.run_id === clip[1]).map(advance).toReversed())
   if (clip) {
@@ -265,28 +289,42 @@ async function publishing(method: string, path: string, request: IncomingMessage
     if (!approved) return json(response, { detail: 'Approve this clip before publishing it.' }, 409)
     return json(response, {
       run_id: clip[1], revision_id: approved, suggested_channel_id: null, attribution: credit,
-      drafts: publishingChannels.map((channel) => ({ channel_id: channel.id, metadata: {
-        title: clip[1] === 'fixture-still' ? 'Fixture still' : 'Fixture clip',
-        description: `A clean landing after a long chase.\n\n#gtarp\n\n${credit}`,
-        tags: ['gaming', 'Fixture creator', 'GTA RP'], visibility: 'private' } })),
+      drafts: publishingChannels.map((channel) => ({ channel_id: channel.id, provider: channel.provider,
+        visibility_options: fixtureVisibility[channel.provider], metadata: {
+          title: clip[1] === 'fixture-still' ? 'Fixture still' : 'Fixture clip',
+          description: `A clean landing after a long chase.\n\n#gtarp\n\n${credit}`,
+          tags: channel.provider === 'youtube' ? ['gaming', 'Fixture creator', 'GTA RP'] : [],
+          visibility: fixtureVisibility[channel.provider][0] } })),
       channel_ids_used: [...new Set(publications.filter((item) => item.run_id === clip[1] && item.state !== 'cancelled').map((item) => item.channel_id))],
     })
   }
   if (path === '/v1/publishing/channels') return json(response, overview())
-  if (path === '/v1/publishing/youtube/connect' && method === 'POST') {
+  const signIn = /^\/v1\/publishing\/(youtube|tiktok|meta)\/(connect|callback)$/.exec(path)
+  if (signIn && signIn[2] === 'connect' && method === 'POST') {
     const input = await body(request)
     return json(response, { url: `${input.redirect_uri}?code=fixture-code&state=fixture-state` })
   }
-  if (path === '/v1/publishing/youtube/callback' && method === 'POST') {
+  if (signIn && method === 'POST') {
     const input = await body(request)
     if (input.code !== 'fixture-code' || input.state !== 'fixture-state') return json(response, { detail: 'This sign-in expired or was already used. Connect again.' }, 409)
-    const channel: FixtureChannel = { id: publishingChannels.length + 1, channel_id: 'UCfixture', title: 'Fixture Channel', avatar_url: null, client_mode: 'clipfarm',
-      state: 'connected', paused_until: null, defaults: { visibility: 'private', description_template: '{title}', tags: [] }, profile_ids: [],
+    const make = (provider: FixtureProvider, channelId: string, title: string): FixtureChannel => ({
+      id: publishingChannels.length + 1, provider, channel_id: channelId, title, avatar_url: null,
+      client_mode: provider === 'youtube' ? 'clipfarm' : 'own', state: 'connected', paused_until: null,
+      defaults: provider === 'youtube' ? { visibility: 'private', description_template: '{title}', tags: [] } : {}, profile_ids: [],
       uploads_today: 0, project_uploads_today: 0, connected_at: timestamp,
       // A Testing app's sign-in, with days to spare so no reminder banner crowds other tests.
-      sign_in_expires_at: new Date(Date.now() + 4.5 * 24 * 60 * 60 * 1000).toISOString() }
-    publishingChannels.push(channel)
-    return json(response, channel)
+      sign_in_expires_at: provider === 'facebook' || provider === 'instagram' ? null : new Date(Date.now() + 4.5 * 24 * 60 * 60 * 1000).toISOString() })
+    const connected: FixtureChannel[] = []
+    // One Meta sign-in brings a Page and the Instagram account linked to it.
+    const wanted: [FixtureProvider, string, string][] = signIn[1] === 'youtube' ? [['youtube', 'UCfixture', 'Fixture Channel']]
+      : signIn[1] === 'tiktok' ? [['tiktok', 'open-1', 'Fixture TikTok']]
+        : [['facebook', 'page-1', 'Fixture Page'], ['instagram', 'ig-1', '@fixtureclips']]
+    for (const [provider, channelId, title] of wanted) {
+      const channel = make(provider, channelId, title)
+      publishingChannels.push(channel)
+      connected.push(channel)
+    }
+    return json(response, { channels: connected })
   }
   if (path === '/v1/publications' && method === 'POST') {
     const input = await body(request)
@@ -301,7 +339,7 @@ async function publishing(method: string, path: string, request: IncomingMessage
       const publication: FixturePublication = { id: publications.length + 1, run_id: item.run_id, revision_id: item.revision_id, channel_id: item.channel_id,
         metadata: item.metadata, state: 'queued', size_bytes: media.length, bytes_sent: 0,
         video_id: null, applied_privacy: null, private_locked: false, error_message: null, published_at: null, created_at: timestamp, channel_title: channel?.title ?? 'Channel',
-        scheduled_for: item.publish_at ?? null }
+        scheduled_for: item.publish_at ?? null, channel_provider: channel?.provider ?? 'youtube', public_url: null }
       publications.push(publication)
       queued.push(publication)
     }
@@ -405,7 +443,9 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
       recordings: [{ id: scan.id, url: scan.url, name: scan.name, creator: scan.creator, state: scan.state, created_at: scan.created_at }],
     })
     case '/v1/settings': return json(response, { operational, environment: { ...environment, twitch_credentials_configured: twitchKeys !== null }, editorial_models: [...editorialModels, ...(anthropicKeyLastFour ? anthropicModels : []), ...(compatibleTested ? [compatibleModel] : [])] })
-    case '/v1/secrets': return json(response, { key_state: twitchKeys ? 'ready' : 'uninitialized', key_message: 'Secrets key ready', groups: [twitchGroup(), anthropicGroup(), compatibleGroup()] })
+    case '/v1/secrets': return json(response, { key_state: twitchKeys ? 'ready' : 'uninitialized', key_message: 'Secrets key ready', groups: [twitchGroup(), anthropicGroup(), compatibleGroup(),
+      appGroup('tiktok', 'Your TikTok app', ['client_key', 'Client key'], ['client_secret', 'Client secret']),
+      appGroup('meta', 'Your Meta app', ['app_id', 'App ID'], ['app_secret', 'App secret'])] })
     case '/v1/editorial/api-usage': return json(response, apiUsage())
     case '/v1/storage': return json(response, {
       used_bytes: bulkCleared ? 536870912 : 1288490189,

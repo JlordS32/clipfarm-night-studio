@@ -13,8 +13,8 @@ import { useToast } from '../../shared/use-toast'
 import { operationalFields, saveSettings, settingsQuery, type OperationalSettings, type Settings } from './api'
 import { EditorialProviders } from './editorial-providers'
 import { CredentialsPanel } from './credentials'
-import { editorialKeyGroups, providerKeyGroups, publishingKeyGroups } from './credentials-api'
-import { OwnProjectGuide, PublishingSettings } from '../publishing'
+import { editorialKeyGroups, metaKeyGroups, providerKeyGroups, publishingKeyGroups, tiktokKeyGroups } from './credentials-api'
+import { OwnProjectGuide, PublishingSettings, SetupGuide } from '../publishing'
 import { modelSource, useEditorialModelOptions, type EditorialSource } from './models'
 import { Select } from '../../shared/select'
 import { Button } from '@/components/ui/button'
@@ -34,7 +34,7 @@ const pageNames = { general: 'General', clips: 'Clips', publishing: 'Publishing'
 const pageDescriptions = {
   general: 'Editorial accounts, models and recording scans.',
   clips: 'How clips are laid out and how many are made at once.',
-  publishing: 'YouTube channels your approved clips are uploaded to.',
+  publishing: 'Where your approved clips are published: YouTube, TikTok, Instagram and Facebook.',
   system: 'Keys, storage and the backend this workspace runs on.',
 } as const
 type PageId = keyof typeof pageNames
@@ -194,6 +194,18 @@ export function SettingsPage() {
               description="Optional. The OAuth client of a Google Cloud project you own, so your channels upload on its own daily limit. Use a Desktop app client with the YouTube Data API enabled.">
               <OwnProjectGuide />
               <SectionErrorBoundary what="your Google project"><CredentialsPanel groups={publishingKeyGroups} /></SectionErrorBoundary>
+            </SettingsSection>
+            <SettingsSection id="tiktok" title="TikTok"
+              description="Post approved clips to your TikTok account through your own TikTok developer app.">
+              <SectionErrorBoundary what="TikTok accounts"><PublishingSettings provider="tiktok" /></SectionErrorBoundary>
+              <SetupGuide provider="tiktok" />
+              <SectionErrorBoundary what="your TikTok app"><CredentialsPanel groups={tiktokKeyGroups} /></SectionErrorBoundary>
+            </SettingsSection>
+            <SettingsSection id="meta" title="Instagram and Facebook"
+              description="Post approved clips as Reels to your Facebook Pages and the Instagram professional accounts linked to them, through your own Meta app.">
+              <SectionErrorBoundary what="Instagram and Facebook channels"><PublishingSettings provider="meta" /></SectionErrorBoundary>
+              <SetupGuide provider="meta" />
+              <SectionErrorBoundary what="your Meta app"><CredentialsPanel groups={metaKeyGroups} /></SectionErrorBoundary>
             </SettingsSection>
           </>}
           {path === 'system' && <>

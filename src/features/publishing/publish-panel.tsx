@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { ArrowUpRight, Plus } from 'lucide-react'
@@ -10,11 +10,11 @@ import { useToast } from '../../shared/use-toast'
 import {
   cancelPublication, confirmPublication, publicationsQuery, publishDraftQuery, publishingQuery, queuePublications, retryPublication,
   schedulePublication,
-  activePublicationStates, type Channel, type Publication, type PublishDraft, type Visibility,
+  activePublicationStates, type Channel, type Provider, type Publication, type PublishDraft, type Visibility,
 } from './api'
 import { ChannelPicker } from './channel-picker'
 import { TagEditor } from './tag-editor'
-import { isScheduled, liveChannels, localInputValue, publicationStatus, shortUrl, suggestedPublishTime, visibilityOptions } from './presentation'
+import { isScheduled, liveChannels, localInputValue, postUrl, providerLabels, publicationStatus, suggestedPublishTime, visibilityChoices } from './presentation'
 import { ScheduleField } from './schedule-field'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -25,10 +25,13 @@ import { Textarea } from '@/components/ui/textarea'
 const titleMaximum = 100
 // The credit line and its separating blank line take room from YouTube's 5000-character description.
 const descriptionMaximum = 4500
+// TikTok, Instagram and Facebook take the caption, credit line included, up to this length.
+const captionMaximum = 2200
 
 // Publishing on the clip page: what was sent where, and a form for the approved revision.
 export function PublishPanel({ runId, approved }: { runId: string; approved: boolean }) {
   const [open, setOpen] = useState(false)
+  const [dialogTitle, setDialogTitle] = useState('Publish')
   const publications = useQuery(publicationsQuery(runId))
   const channels = useQuery(publishingQuery)
   const live = liveChannels(channels.data)
@@ -43,39 +46,55 @@ export function PublishPanel({ runId, approved }: { runId: string; approved: boo
       {shown.map((publication) => <PublicationRow key={publication.id} publication={publication} />)}
     </ol>}
     {approved && channels.data && !live.length && <p className="text-sm text-muted-foreground">
-      <Link className="text-ink hover:underline" to="/settings/publishing">Connect a YouTube channel</Link> to publish this clip.
+      <Link className="text-ink hover:underline" to="/settings/publishing">Connect a channel</Link> to publish this clip.
     </p>}
     {approved && unusedChannel && (shown.length
       ? <Button type="button" size="sm" variant="ghost" className="justify-self-start px-2 text-muted-foreground hover:text-ink"
         onClick={() => setOpen(true)}><Plus aria-hidden="true" />Publish to another channel</Button>
       : <Button type="button" size="sm" className="justify-self-start" onClick={() => setOpen(true)}>
-        <PlatformMark platform="youtube" size={16} />Publish to YouTube</Button>)}
+        {platformsOf(live).map((platform) => <PlatformMark key={platform} platform={platform} size={16} />)}
+        {platformsOf(live).length === 1 ? `Publish to ${providerLabels[platformsOf(live)[0]]}` : 'Publish'}</Button>)}
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="publish-dialog max-h-[90dvh] overflow-y-auto border-line-hover bg-popover sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="font-medium">Publish to YouTube</DialogTitle>
+          <DialogTitle className="font-medium">{dialogTitle}</DialogTitle>
           <DialogDescription>Uploads the approved version exactly as it is. Later edits don’t change it.</DialogDescription>
         </DialogHeader>
-        {open && <DraftLoader runId={runId} done={() => setOpen(false)} />}
+        {open && <DraftLoader runId={runId} done={() => setOpen(false)} onPlatform={(provider) => setDialogTitle(`Publish to ${providerLabels[provider]}`)} />}
       </DialogContent>
     </Dialog>
   </div>
 }
 
-function DraftLoader({ runId, done }: { runId: string; done: () => void }) {
+// The platforms of the connected channels, each once, in a stable order.
+function platformsOf(channels: Channel[]) {
+  return [...new Set(channels.map((channel) => channel.provider))]
+}
+
+function DraftLoader({ runId, done, onPlatform }: { runId: string; done: () => void; onPlatform: (provider: Provider) => void }) {
   const draft = useQuery({ ...publishDraftQuery(runId), staleTime: 0 })
   const channels = useQuery(publishingQuery)
   return <>
     {draft.isPending && <p role="status" className="text-sm text-muted-foreground">Preparing the upload…</p>}
     <QueryError query={draft} what="the upload details" />
-    {draft.data && channels.data && <PublishForm draft={draft.data} channels={liveChannels(channels.data)} done={done} />}
+    {draft.data && channels.data && <PublishForm draft={draft.data} channels={liveChannels(channels.data)} done={done} onPlatform={onPlatform} />}
   </>
 }
 
-function PublishForm({ draft, channels, done }: { draft: PublishDraft; channels: Channel[]; done: () => void }) {
+function PublishForm({ draft, channels, done, onPlatform }: {
+  draft: PublishDraft; channels: Channel[]; done: () => void; onPlatform: (provider: Provider) => void
+}) {
   const firstChannel = draft.suggested_channel_id ?? draft.drafts.find((item) => !draft.channel_ids_used.includes(item.channel_id))?.channel_id ?? draft.drafts[0]?.channel_id
   const [channelId, setChannelId] = useState(firstChannel)
-  const proposed = draft.drafts.find((item) => item.channel_id === channelId)?.metadata
+  const channelDraft = draft.drafts.find((item) => item.channel_id === channelId)
+  const proposed = channelDraft?.metadata
+  const provider: Provider = channels.find((channel) => channel.id === channelId)?.provider ?? channelDraft?.provider ?? 'youtube'
+  const label = providerLabels[provider]
+  const youtube = provider === 'youtube'
+  // TikTok and Instagram show no title; Facebook keeps it next to the caption.
+  const titled = youtube || provider === 'facebook'
+  const choices = visibilityChoices(provider, channelDraft?.visibility_options)
+  useEffect(() => onPlatform(provider), [onPlatform, provider])
   const [visibility, setVisibility] = useState<Visibility | undefined>(undefined)
   const [tags, setTags] = useState<string[]>(proposed?.tags ?? [])
   const [alsoHere, setAlsoHere] = useState(false)
@@ -87,11 +106,13 @@ function PublishForm({ draft, channels, done }: { draft: PublishDraft; channels:
   const cache = useQueryClient()
   const notify = useToast()
   const alreadyThere = channelId !== undefined && draft.channel_ids_used.includes(channelId)
-  const elsewhere = draft.channel_ids_used.some((id) => id !== channelId)
+  // A second channel on the same platform is what reused-content rules are about; other platforms are ordinary.
+  const sameProvider = (id: number) => channels.find((channel) => channel.id === id)?.provider === provider
+  const elsewhere = draft.channel_ids_used.some((id) => id !== channelId && sameProvider(id))
   const publish = useMutation({
     mutationFn: (request: Parameters<typeof queuePublications>) => queuePublications(...request),
     onSuccess: () => {
-      const channel = channels.find((item) => item.id === channelId)?.title ?? 'YouTube'
+      const channel = channels.find((item) => item.id === channelId)?.title ?? label
       notify({ text: scheduling ? `Scheduled for ${channel}` : `Queued for ${channel}` })
       done()
     },
@@ -103,9 +124,9 @@ function PublishForm({ draft, channels, done }: { draft: PublishDraft; channels:
     event.preventDefault()
     if (channelId === undefined) return
     const fields = new FormData(event.currentTarget)
-    const title = String(fields.get('title') ?? '').trim()
+    const title = String(fields.get('title') ?? proposed?.title ?? '').trim()
     if (!title) return setValidation('Add a title.')
-    if (/[<>]/.test(title + String(fields.get('description') ?? ''))) return setValidation('YouTube doesn’t allow < or > in the title or description.')
+    if (/[<>]/.test(title + String(fields.get('description') ?? ''))) return setValidation(youtube ? 'YouTube doesn’t allow < or > in the title or description.' : 'Remove < and > from the caption.')
     if (elsewhere && !alsoHere) return setValidation('Confirm that this clip should go to a second channel.')
     const scheduledAt = scheduling ? new Date(publishAt) : undefined
     if (scheduledAt && (Number.isNaN(scheduledAt.getTime()) || scheduledAt.getTime() <= Date.now())) return setValidation('Choose a time in the future.')
@@ -117,15 +138,15 @@ function PublishForm({ draft, channels, done }: { draft: PublishDraft; channels:
       metadata: {
         title,
         description: String(fields.get('description') ?? '').trim(),
-        tags,
-        visibility: visibility ?? proposed?.visibility ?? 'private',
+        tags: youtube ? tags : [],
+        visibility: visibility ?? proposed?.visibility ?? choices[0].value,
       },
       ...(scheduledAt ? { publish_at: scheduledAt.toISOString() } : {}),
     }], `${requestKey}-${channelId}`, elsewhere])
   }
 
-  if (!proposed) return <p className="text-sm text-muted-foreground">Connect a YouTube channel first.</p>
-  return <form className="grid gap-4" onSubmit={submit} aria-label="Publish to YouTube" key={channelId}>
+  if (!proposed) return <p className="text-sm text-muted-foreground">Connect a channel first.</p>
+  return <form className="grid gap-4" onSubmit={submit} aria-label={`Publish to ${label}`} key={channelId}>
     <div className="grid gap-1 text-sm">
       <span>Channel</span>
       <ChannelPicker channels={channels.filter((channel) => draft.drafts.some((item) => item.channel_id === channel.id))}
@@ -138,20 +159,21 @@ function PublishForm({ draft, channels, done }: { draft: PublishDraft; channels:
         }} />
     </div>
     {alreadyThere && <p className="text-sm text-muted-foreground">This clip is already on this channel or on its way there.</p>}
-    <label className="grid gap-1 text-sm">Title<Input name="title" maxLength={titleMaximum} required defaultValue={proposed.title} /></label>
-    <label className="grid gap-1 text-sm">Description<Textarea name="description" maxLength={descriptionMaximum} defaultValue={proposed.description} rows={6} />
+    {titled && <label className="grid gap-1 text-sm">Title<Input name="title" maxLength={titleMaximum} required defaultValue={proposed.title} /></label>}
+    <label className="grid gap-1 text-sm">{youtube ? 'Description' : 'Caption'}<Textarea name="description" maxLength={youtube ? descriptionMaximum : captionMaximum} defaultValue={proposed.description} rows={6} />
       <span className="text-xs text-muted-foreground">Written from the AI editor’s notes. The last line credits the streamer and links the stream; keep it when you edit.</span>
     </label>
-    <TagEditor tags={tags} suggested={proposed.tags} onChange={setTags} />
+    {youtube && <TagEditor tags={tags} suggested={proposed.tags} onChange={setTags} />}
     {elsewhere && !alreadyThere && <label className="flex items-start gap-2 text-sm">
       <Checkbox checked={alsoHere} onCheckedChange={(checked) => setAlsoHere(checked === true)} className="mt-0.5" />
-      <span>Also post it here. YouTube may treat the same clip on several channels as reused content.</span>
+      <span>Also post it here. {label} may treat the same clip on several channels as reused content.</span>
     </label>}
     {/* Who sees it and when, kept together as the release decision. */}
     <section className="publish-release" aria-label="Release">
-      <label className="grid gap-2 text-sm">Visibility
-        <Select value={visibility ?? proposed.visibility} onChange={(value) => setVisibility(value as Visibility)} options={visibilityOptions} className="mt-0" />
-      </label>
+      {choices.length > 1 ? <label className="grid gap-2 text-sm">Visibility
+        <Select value={visibility ?? proposed.visibility} onChange={(value) => setVisibility(value as Visibility)} options={choices} className="mt-0" />
+      </label> : <p className="text-sm text-muted-foreground">{label} posts are always public.</p>}
+      {provider === 'tiktok' && <p className="text-xs text-muted-foreground">Until TikTok audits your app, only Only me works, and your account must be private.</p>}
       <ScheduleField scheduling={scheduling} onSchedulingChange={setScheduling} publishAt={publishAt}
         onPublishAtChange={setPublishAt} earliestDate={earliest.slice(0, 10)} />
     </section>
@@ -186,20 +208,24 @@ function PublicationRow({ publication }: { publication: Publication }) {
     onSettled: () => cache.invalidateQueries({ queryKey: ['publishing'] }),
   })
   const problem = publication.state === 'failed' || publication.state === 'unconfirmed'
+  const provider = publication.channel_provider ?? 'youtube'
+  const label = providerLabels[provider]
+  const link = publication.state === 'published' ? postUrl(publication) : undefined
   return <li className="publish-row">
-    <PlatformMark platform="youtube" size={18} />
+    <PlatformMark platform={provider} size={18} />
     <div className="grid min-w-0 gap-1.5">
       <div className="flex items-center justify-between gap-3">
-        <span className="truncate text-sm font-medium">{publication.channel_title ?? 'YouTube'}</span>
-        {publication.state === 'published' && publication.video_id && <a className="publish-open" href={shortUrl(publication.video_id)}
-          target="_blank" rel="noreferrer" aria-label="Open on YouTube" title="Open on YouTube"><ArrowUpRight aria-hidden="true" /></a>}
+        <span className="truncate text-sm font-medium">{publication.channel_title ?? label}</span>
+        {link && <a className="publish-open" href={link}
+          target="_blank" rel="noreferrer" aria-label={`Open on ${label}`} title={`Open on ${label}`}><ArrowUpRight aria-hidden="true" /></a>}
       </div>
       <p role="status" className={problem ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
         {publicationStatus(publication)}<span className="text-muted-foreground"> · {dateLabel(publication.published_at ?? publication.created_at)}</span>
       </p>
       {activePublicationStates.has(publication.state) && !isScheduled(publication) && <UploadProgress publication={publication} />}
       {publication.state === 'unconfirmed' && <div className="grid gap-2 pt-1">
-        <Input aria-label="Link to the Short, if it is on your channel" placeholder="Link to the Short, if it’s there" value={videoUrl}
+        <Input aria-label={provider === 'youtube' ? 'Link to the Short, if it is on your channel' : `Link to the post on ${label}, if it is there`}
+          placeholder={provider === 'youtube' ? 'Link to the Short, if it’s there' : 'Link to the post, if it’s there'} value={videoUrl}
           onChange={(event) => setVideoUrl(event.target.value)} className="h-8" />
         <div className="flex flex-wrap gap-2">
           <Button size="sm" type="button" disabled={action.isPending}
