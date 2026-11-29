@@ -1726,3 +1726,34 @@ test('owner automates a streamer and orders the rules that decide what records',
     await context.close()
   }
 })
+
+test('owner adds a streamer from a channel link', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 1440, height: 1000 } })
+  try {
+    const page = await context.newPage()
+    if (!ownerSession) {
+      await page.goto('/')
+      await page.getByLabel('Sign-in code').fill('clipfarmTestCode0123456789abcdef')
+      await page.getByRole('button', { name: 'Sign in' }).click()
+      await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible()
+    }
+    await page.goto('/streamers')
+    await page.getByRole('button', { name: 'Add streamer' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Add streamer' })
+    await dialog.getByRole('button', { name: 'Add streamer' }).click()
+    await expect(dialog.getByText('Paste a channel link.')).toBeVisible()
+    // A channel that already has a streamer says whose it is.
+    await dialog.getByLabel('Channel link').fill('https://www.twitch.tv/fixture')
+    await dialog.getByRole('button', { name: 'Add streamer' }).click()
+    await expect(dialog.getByText(/already belongs to Fixture creator/)).toBeVisible()
+    await dialog.getByLabel('Channel link').fill('https://www.twitch.tv/newcreator')
+    await dialog.getByLabel('Name').fill('New Creator')
+    await dialog.getByRole('button', { name: 'Add streamer' }).click()
+    await expect(page).toHaveURL(/\/streamers\/streamer-added$/)
+    await expect(page.getByRole('heading', { name: 'New Creator' })).toBeVisible()
+    await page.goto('/streamers')
+    await expect(page.getByRole('link', { name: /New Creator/ })).toBeVisible()
+  } finally {
+    await context.close()
+  }
+})

@@ -33,7 +33,7 @@ const commands = [
   route(`${editorialProvidersPath}/(?:codex|claude)/(?:check|profile)`),
   route('/v1/(?:imports|scans|watches|settings|layouts|layouts/preview|operations/resume-account|operations/move-waiting-runs)'),
   route(`/v1/layouts/${identifier}`),
-  route('/v1/streamers/merge'),
+  route('/v1/streamers(?:/merge)?'),
   route(`/v1/secrets/${identifier}`),
   route(`/v1/secrets/${identifier}/check`),
   route(`/v1/editorial/api-usage/${identifier}/limit`),
@@ -68,7 +68,7 @@ const channelLookupTimeoutMs = 105_000
 const providerLookupTimeoutMs = 40_000
 // The paid model test waits for one full editorial call, which the backend allows three minutes.
 const modelProbeTimeoutMs = 200_000
-const channelLookupPath = route(`/v1/streamers/${identifier}/channels`)
+const channelLookupPath = route(`/v1/streamers(?:/${identifier}/channels)?`)
 const noted = new Map<string, number>()
 const noteAfterMs = 60_000
 

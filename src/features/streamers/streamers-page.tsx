@@ -17,6 +17,7 @@ import {
   maximumNameLength, maximumNotesLength, mergeStreamers, profileQueryParam, streamerQuery, streamersQuery,
   updateStreamer, type StreamerDetail, type StreamerSummary,
 } from './api'
+import { AddStreamerDialog } from './add-streamer-dialog'
 import { LinkedChannels } from './linked-channels'
 import { AvatarEditor, ProfileAvatar } from './profile-avatar'
 import {
@@ -61,9 +62,12 @@ export function StreamersPage() {
   }
   return (
     <section className="grid gap-5">
-      <div>
-        <h1 className="text-3xl font-medium tracking-tight">Streamers</h1>
-        <p className="mt-1 text-muted-foreground">Profiles are created from watches and recordings. Filter recordings, clips and clip jobs by the one you are working on.</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-medium tracking-tight">Streamers</h1>
+          <p className="mt-1 text-muted-foreground">Add a streamer from their channel link; scanning one of their recordings adds them too. Filter recordings, clips and clip jobs by the one you are working on.</p>
+        </div>
+        <AddStreamerDialog />
       </div>
       {all.length > 0 && <div className="flex flex-wrap items-center gap-2" role="search" aria-label="Streamer filters">
         <label className="relative min-w-56 flex-1">
@@ -85,7 +89,7 @@ export function StreamersPage() {
       </p>}
       {query.isPending && <Loading label="Loading streamers…"><SkeletonRows count={4} className="rounded-lg border border-line bg-panel" /></Loading>}
       <QueryError query={query} what="streamers" />
-      {query.isSuccess && all.length === 0 && <p className="text-muted-foreground">No streamers yet. Watch a channel or scan a recording to create one.</p>}
+      {query.isSuccess && all.length === 0 && <p className="text-muted-foreground">No streamers yet. Add one from their channel link, or scan one of their recordings.</p>}
       {all.length > 0 && streamers.length === 0 && <p className="rounded-lg border border-dashed border-line p-5 text-muted-foreground">No streamers match these filters.</p>}
       {streamers.length > 0 && <ul className="divide-y divide-line rounded-lg border border-line bg-panel" aria-label="Streamers">
         {streamers.map((streamer) => <li key={streamer.id}>

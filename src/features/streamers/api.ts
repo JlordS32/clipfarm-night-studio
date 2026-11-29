@@ -83,6 +83,10 @@ export function updateStreamer(id: string, changes: { name?: string; notes?: str
   return postJson(profileUrl(id), profile, changes)
 }
 
+export function createStreamer(url: string, name?: string) {
+  return postJson(streamersPath, profileSummary, { url, name })
+}
+
 export function mergeStreamers(sourceId: string, targetId: string) {
   return postJson(`${streamersPath}/merge`, profile, { source_id: sourceId, target_id: targetId })
 }

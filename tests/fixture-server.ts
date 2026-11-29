@@ -70,6 +70,8 @@ const streamerChannels = [{
   url: 'https://www.youtube.com/@fixture',
 }]
 let extraWatch: typeof watch | undefined
+// A streamer the owner adds from a channel link.
+let addedStreamer: (typeof streamer & { channel_count: number }) | undefined
 // Automation rules as the backend keeps them: validated, versioned and ordered.
 type FixtureRule = { id: string; name: string; profile_id: string | null; position: number; enabled: boolean; version: number
   conditions: Record<string, unknown>; actions: Record<string, unknown>; updated_at: string }
@@ -495,7 +497,10 @@ async function reads(path: string, request: IncomingMessage, response: ServerRes
       ] })
     }
     case '/v1/watches': return json(response, extraWatch ? [watch, extraWatch] : [watch])
-    case '/v1/streamers': return json(response, [{ ...streamer, channel_count: streamerChannels.length }])
+    case '/v1/streamers': return json(response, [{ ...streamer, channel_count: streamerChannels.length }, ...(addedStreamer ? [addedStreamer] : [])])
+    case '/v1/streamers/streamer-added': return addedStreamer
+      ? json(response, { ...addedStreamer, channels: [{ id: 'channel-added', provider: 'twitch', channel_id: addedStreamer.channel_id, url: `https://www.twitch.tv/${addedStreamer.channel_id}` }], watches: [], recordings: [] })
+      : json(response, {}, 404)
     case '/v1/streamers/streamer-one': return json(response, {
       ...streamer,
       channel_count: streamerChannels.length,
@@ -719,6 +724,16 @@ async function writes(path: string, request: IncomingMessage, response: ServerRe
       else if (input.scope === 'candidates') watch = { ...watch, candidate_enabled: input.enabled, config: { ...watch.config, candidate_enabled: input.enabled } }
       else return json(response, {}, 422)
       return json(response, watch)
+    case '/v1/streamers': {
+      if (typeof input.url !== 'string') return json(response, {}, 422)
+      const login = new URL(input.url).pathname.slice(1)
+      if (login === 'fixture' || addedStreamer?.channel_id === login) return json(response, { detail: 'This channel already belongs to Fixture creator' }, 409)
+      addedStreamer = {
+        ...streamer, id: 'streamer-added', name: typeof input.name === 'string' && input.name ? input.name : login,
+        provider: 'twitch', channel_id: login, notes: null, avatar_url: null, recording_count: 0, clip_count: 0, watch_count: 0, channel_count: 1,
+      }
+      return json(response, addedStreamer, 201)
+    }
     case '/v1/streamers/streamer-one':
       if (typeof input.name === 'string') streamer.name = input.name
       if ('notes' in input) streamer.notes = input.notes ? String(input.notes) : null

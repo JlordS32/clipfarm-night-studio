@@ -17,6 +17,9 @@ const sameAs = {
 } as const
 
 const reasons: Record<string, string> = {
+  'Paste a public YouTube channel, video or Twitch link': 'Paste a public YouTube channel, video or Twitch link.',
+  'Could not find the channel. Check the link or try its channel page': 'ClipFarm couldn’t find that channel. Check the link, or paste the channel page itself.',
+  'This channel belongs to another profile. Merge the profiles or unlink it there first': 'This channel belongs to another streamer. Merge the two, or unlink it there first.',
   'Clip already has pending work': sameAs.busyClip,
   'Clip revision is no longer current': sameAs.changed,
   'Review revision is no longer current': sameAs.changed,
@@ -111,6 +114,8 @@ const publishingReasons = new Set([
 // YouTube's and Google's own refusals (a missing channel, a permission left unticked) name what to fix.
 const googleAnswer = /^(YouTube|Google|This Google account|Allow ClipFarm)\b/
 const credentialsMissing = /^(.+) credentials are not saved$/
+// Adding a streamer whose channel is already someone's names that streamer.
+const channelOwner = /^This channel already belongs to .{1,200}$/
 // A provider's own answer to a key check or a paid call (Twitch refused this client ID, Anthropic credit is low)
 // tells the person exactly what to fix, so those sentences pass through as they are.
 const providerAnswer = /\b(refused (this|the)|is rate limiting requests|credit balance is too low|not allowed to list models)\b/
@@ -128,5 +133,5 @@ export function friendlyReason(detail: string | undefined): string | undefined {
   if (publishingReasons.has(detail.replace(/\.$/, '')) || googleAnswer.test(detail)) return asSentence(detail)
   const missing = credentialsMissing.exec(detail)
   if (missing) return `No ${missing[1]} keys are saved yet.`
-  return providerAnswer.test(detail) ? asSentence(detail) : undefined
+  return providerAnswer.test(detail) || channelOwner.test(detail) ? asSentence(detail) : undefined
 }
