@@ -6,6 +6,7 @@ import {
   TriangleAlertIcon,
 } from "lucide-react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
+import "sonner/dist/styles.css"
 
 // The workspace is always dark, so the theme is fixed instead of read from next-themes.
 // Tone shows only in the icon colour; the note itself stays a graphite panel.

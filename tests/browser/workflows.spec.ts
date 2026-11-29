@@ -1680,6 +1680,7 @@ test('owner automates a streamer and orders the rules that decide what records',
       await page.getByLabel('Sign-in code').fill('clipfarmTestCode0123456789abcdef')
       await page.getByRole('button', { name: 'Sign in' }).click()
       await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible()
+      ownerSession = await context.storageState()
     }
     await page.goto('/automations')
     await expect(page.getByRole('heading', { name: 'Automations', level: 1 })).toBeVisible()
@@ -1688,7 +1689,8 @@ test('owner automates a streamer and orders the rules that decide what records',
 
     // Watching a streamer is a pick from the streamers not yet watched.
     await page.getByRole('combobox', { name: 'Streamer to watch' }).click()
-    await page.getByRole('option', { name: 'Fixture creator' }).click()
+    await page.getByRole('combobox', { name: 'Find a streamer for streamer to watch' }).fill('fixt')
+    await page.getByRole('option', { name: /Fixture creator/ }).click()
     await page.getByRole('button', { name: 'Watch', exact: true }).click()
     const channels = page.getByRole('list', { name: 'Watched streamers' }).getByRole('listitem').filter({ hasText: 'Fixture creator' })
     await expect(channels.getByText('Recording', { exact: true })).toBeVisible()
@@ -1700,6 +1702,9 @@ test('owner automates a streamer and orders the rules that decide what records',
       await master.click()
     }
     await expect(page.getByText(/Recording 1 stream · watching 1 streamer/)).toBeVisible()
+    await channels.getByRole('button', { name: 'Pause clipping' }).click()
+    await channels.getByRole('button', { name: 'Resume clipping' }).click()
+    await expect(channels.getByRole('button', { name: 'Pause clipping' })).toBeVisible()
     // With no rule, the row says nothing records them and offers one.
     await expect(channels.getByText('No rule records them')).toBeVisible()
 
@@ -1718,7 +1723,8 @@ test('owner automates a streamer and orders the rules that decide what records',
     await expect(dialog.getByText('Name the rule.')).toBeVisible()
     await dialog.getByLabel('Name').fill('GTA weekends')
     await dialog.getByRole('combobox', { name: 'Applies to' }).click()
-    await page.getByRole('option', { name: 'Fixture creator' }).click()
+    await page.getByRole('combobox', { name: 'Find a streamer for applies to' }).fill('fixt')
+    await page.getByRole('option', { name: /Fixture creator/ }).click()
     await dialog.getByLabel('Playing', { exact: true }).fill('Grand Theft Auto VI')
     await dialog.getByRole('button', { name: 'Fri' }).click()
     await dialog.getByRole('button', { name: 'Sat' }).click()
@@ -1742,7 +1748,114 @@ test('owner automates a streamer and orders the rules that decide what records',
     await expect(own).toHaveCount(0)
 
     await page.setViewportSize({ width: 390, height: 844 })
+    await channels.getByRole('button', { name: 'Stop recording' }).click()
+    await channels.getByRole('button', { name: 'Watch again' }).click()
+    await expect(channels.getByText('Recording', { exact: true })).toBeVisible()
     await page.screenshot({ path: test.info().outputPath('automations-390.png'), fullPage: true })
+  } finally {
+    await context.close()
+  }
+})
+
+test('automations keeps channel controls reachable at desktop and narrow widths', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ storageState: ownerSession, baseURL, viewport: { width: 1440, height: 1000 } })
+  try {
+    const page = await context.newPage()
+    if (!ownerSession) {
+      await page.goto('/')
+      await page.getByLabel('Sign-in code').fill('clipfarmTestCode0123456789abcdef')
+      await page.getByRole('button', { name: 'Sign in' }).click()
+      await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible()
+      ownerSession = await context.storageState()
+    }
+
+    const longName = 'AleksandraWiśniewskaKowalczyk'.repeat(7).slice(0, 200)
+    const profiles = [
+      { id: 'multi', name: 'Multi-platform creator', channel_count: 2 },
+      { id: 'waiting', name: 'Waiting creator', channel_count: 1 },
+      { id: 'offline', name: longName, channel_count: 1 },
+      { id: 'short', name: 'J', channel_count: 1 },
+    ]
+    const eligible = Array.from({ length: 40 }, (_, index) => ({
+      id: `available-${index + 1}`, name: `Available creator ${index + 1}`, channel_count: 1,
+    }))
+    await page.route('**/v1/streamers', async (route) => {
+      const response = await route.fetch()
+      const [profile] = await response.json()
+      await route.fulfill({ json: [...profiles, ...eligible].map((item) => ({ ...profile, avatar_url: null, ...item })) })
+    })
+    await page.route('**/v1/automations', (route) => route.fulfill({
+      json: {
+        profiles: Object.fromEntries(profiles.map(({ id }) => [id, true])),
+        rules: [{ id: 'rule-all', name: 'Record every live stream', profile_id: null, position: 1, enabled: true,
+          version: 1, updated_at: '2026-11-29T00:00:00Z', conditions: {}, actions: {} }],
+      },
+    }))
+    await page.route('**/v1/watches', async (route) => {
+      const response = await route.fetch()
+      const [watch] = await response.json()
+      const channel = (id: string, profile_id: string, provider: string, observed_state: string, enabled = true) => ({
+        ...watch, id, profile_id, provider, observed_state, enabled, channel_id: '@fixture', stale: false,
+      })
+      await route.fulfill({ json: [
+        channel('watch-one', 'multi', 'youtube', 'live'),
+        channel('watch-two', 'multi', 'twitch', 'live', false),
+        channel('watch-waiting', 'waiting', 'twitch', 'live'),
+        channel('watch-offline', 'offline', 'youtube', 'offline'),
+        channel('watch-short', 'short', 'youtube', 'unknown'),
+      ] })
+    })
+    await page.route('**/v1/live/status', async (route) => {
+      const response = await route.fetch()
+      const status = await response.json()
+      const [session] = status.sessions
+      const recording = { ...session, state: 'recording', automation: { rule_id: 'rule-all', version: 1, name: 'Record every live stream' } }
+      await route.fulfill({ json: { ...status, sessions: [
+        recording,
+        { ...recording, id: 'session-waiting', watch_id: 'watch-waiting', state: 'pending' },
+      ] } })
+    })
+
+    await page.goto('/automations')
+    const rows = page.getByRole('list', { name: 'Watched streamers' }).locator(':scope > li')
+    await expect(rows).toHaveCount(profiles.length)
+    const row = rows.first()
+    const profile = row.getByRole('link', { name: 'Multi-platform creator' })
+    const recording = row.getByText('Recording', { exact: true }).filter({ visible: true })
+    await expect(recording).toBeVisible()
+    const identityBox = await profile.boundingBox()
+    const statusBox = await recording.boundingBox()
+    expect(statusBox!.x).toBeGreaterThan(identityBox!.x + identityBox!.width)
+    expect(Math.abs(statusBox!.y - identityBox!.y)).toBeLessThan(24)
+    await page.screenshot({ path: test.info().outputPath('automations-desktop.png'), fullPage: true })
+
+    const picker = page.getByRole('combobox', { name: 'Streamer to watch' })
+    await picker.click()
+    const search = page.getByRole('combobox', { name: 'Find a streamer for streamer to watch' })
+    await expect(page.getByRole('option')).toHaveCount(eligible.length)
+    await search.fill('Multi-platform')
+    await expect(page.getByText('No streamer matches')).toBeVisible()
+    await search.fill('creator 40')
+    await expect(page.getByRole('option')).toHaveCount(1)
+    await search.press('Enter')
+    await expect(picker).toContainText('Available creator 40')
+
+    await page.setViewportSize({ width: 320, height: 740 })
+    const channels = row.getByRole('list', { name: 'Multi-platform creator’s channels' })
+    await expect(channels).toBeHidden()
+    await row.getByRole('button', { name: '2 channels' }).click()
+    await expect(channels.getByRole('button', { name: 'Pause clipping' })).toBeVisible()
+    await expect(channels.getByRole('button', { name: 'Watch again' })).toBeVisible()
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+    await page.screenshot({ path: test.info().outputPath('automations-mobile.png'), fullPage: true })
+
+    await page.getByRole('button', { name: 'New rule' }).click()
+    const dialog = page.getByRole('dialog', { name: 'New rule' })
+    await expect(dialog.getByRole('button', { name: 'Add rule' })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Add rule' }).scrollIntoViewIfNeeded()
+    await expect(dialog.getByRole('button', { name: 'Add rule' })).toBeInViewport()
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(dialog).toHaveCount(0)
   } finally {
     await context.close()
   }

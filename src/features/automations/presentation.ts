@@ -69,11 +69,13 @@ export function channelLabel(watch: AutomatedWatch) {
 }
 
 // What one channel is doing right now, and why when it is live but not recorded.
-export function channelState(watch: AutomatedWatch, session?: LiveSession): { tone: ChannelTone; label: string; detail?: string } {
+export type ChannelStatus = { tone: ChannelTone; label: string; detail?: string }
+
+export function channelState(watch: AutomatedWatch, session?: LiveSession): ChannelStatus {
   if (!watch.enabled) return { tone: 'stopped', label: 'Stopped', detail: 'Not checked or recorded' }
   const rule = session?.automation?.name ? `by “${session.automation.name}”` : undefined
   if (session?.state === 'pending') {
-    return { tone: 'waiting', label: 'Waiting to record', detail: ['Every recorder is busy', rule].filter(Boolean).join(' · ') }
+    return { tone: 'waiting', label: 'Waiting to record', detail: rule }
   }
   if (session?.state === 'recording') {
     return { tone: 'recording', label: 'Recording', detail: [capturedLabel(session.capture.segments.latest_ms), rule].filter(Boolean).join(' · ') }
@@ -92,16 +94,22 @@ function plural(count: number, noun: string) {
   return `${count} ${noun}${count === 1 ? '' : 's'}`
 }
 
+function activeChannelSession(sessions: LiveSession[], watchId: string) {
+  return sessions.find((session) => session.watch_id === watchId && (session.state === 'recording' || session.state === 'pending'))
+}
+
 // The screen's first answer: what is being recorded now, what is live but not recorded, and how many are watched.
 export function watchSummary(watches: AutomatedWatch[], sessions: LiveSession[], watchedCount: number, watching = true) {
   if (!watchedCount) return 'Watch streamers around the clock and record the live streams your rules pick'
   if (!watching) return `Live watching is off · ${plural(watchedCount, 'streamer')} waiting to be watched`
-  const states = watches.map((watch) => channelState(watch, sessions.find((item) => item.watch_id === watch.id && item.state !== 'ended')))
+  const states = watches.map((watch) => channelState(watch, activeChannelSession(sessions, watch.id)))
   const recording = states.filter((state) => state.tone === 'recording').length
   const live = states.filter((state) => state.tone === 'live').length
   const waiting = states.filter((state) => state.tone === 'waiting').length
+  const unknown = states.filter((state) => state.tone === 'unknown').length
+  const idle = unknown || !watches.length ? 'Waiting for channel checks' : 'Nobody is live right now'
   const parts = [
-    recording ? `Recording ${plural(recording, 'stream')}` : live || waiting ? undefined : 'Nobody is live right now',
+    recording ? `Recording ${plural(recording, 'stream')}` : live || waiting ? undefined : idle,
     waiting ? `${plural(waiting, 'stream')} waiting for a recorder` : undefined,
     live ? `${plural(live, 'stream')} live but not recorded` : undefined,
     `watching ${plural(watchedCount, 'streamer')}`,
@@ -118,11 +126,11 @@ export function evaluationOrder(rules: Rule[]) {
 
 // Most pressing first: what records, then what waits, then what is live, then the rest.
 const toneRank: Record<ChannelTone, number> = { recording: 0, waiting: 1, live: 2, unknown: 3, stopped: 4, offline: 5 }
-type StreamerProfile = { id: string; name: string; avatar_url?: string | null }
+type StreamerProfile = { id: string; name: string; avatar_url?: string | null; provider?: string | null }
 export type WatchedStreamer = {
   profile: StreamerProfile
-  watches: AutomatedWatch[]
-  focus?: { watch: AutomatedWatch; state: ReturnType<typeof channelState> }
+  channels: { watch: AutomatedWatch; state: ChannelStatus }[]
+  focus?: { watch: AutomatedWatch; state: ChannelStatus }
 }
 
 // One row per watched streamer, showing the channel that matters most right now, busiest streamers first.
@@ -130,10 +138,10 @@ export function watchedStreamers(profiles: StreamerProfile[], watches: Automated
   return profiles.map((profile) => {
     const own = watches.filter((watch) => watch.profile_id === profile.id)
     const states = own.map((watch) => ({
-      watch, state: channelState(watch, sessions.find((item) => item.watch_id === watch.id && item.state !== 'ended')),
+      watch, state: channelState(watch, activeChannelSession(sessions, watch.id)),
     }))
-    const focus = states.sort((a, b) => toneRank[a.state.tone] - toneRank[b.state.tone])[0]
-    return { profile, watches: own, focus }
+    const channels = states.sort((a, b) => toneRank[a.state.tone] - toneRank[b.state.tone])
+    return { profile, channels, focus: channels[0] }
   }).sort((a, b) => (a.focus ? toneRank[a.focus.state.tone] : 9) - (b.focus ? toneRank[b.focus.state.tone] : 9)
     || a.profile.name.localeCompare(b.profile.name))
 }

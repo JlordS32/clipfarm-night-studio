@@ -5,6 +5,7 @@ export type SelectOption = { value: string; label: string; hint?: string }
 
 type SelectProps = {
   options: SelectOption[]
+  id?: string
   name?: string
   placeholder?: string
   value?: string
@@ -14,6 +15,7 @@ type SelectProps = {
   compact?: boolean
   className?: string
   'aria-label'?: string
+  'aria-describedby'?: string
 }
 
 // Radix reserves the empty string for "no selection", so an option whose value is '' travels under this key.
@@ -23,7 +25,7 @@ const decode = (value: string) => value === emptyValue ? '' : value
 
 // The app's dropdown: a shadcn Select fed from an options list. With `name` it submits through FormData like a
 // native select; wrap it in a <label> or pass aria-label to name it.
-export function Select({ options, name, placeholder, value: requested, defaultValue, onChange, disabled, compact, className, ...aria }: SelectProps) {
+export function Select({ options, id, name, placeholder, value: requested, defaultValue, onChange, disabled, compact, className, ...aria }: SelectProps) {
   const value = requested === undefined || options.some(option => option.value === requested)
     ? requested : placeholder ? '' : options[0]?.value
   const toSelectValue = placeholder && !options.some(option => option.value === '')
@@ -34,7 +36,7 @@ export function Select({ options, name, placeholder, value: requested, defaultVa
       value={value === undefined ? undefined : toSelectValue(value)}
       defaultValue={value === undefined ? toSelectValue(defaultValue ?? options[0]?.value ?? '') : undefined}
       onValueChange={(next) => onChange?.(decode(next))}>
-      <SelectTrigger aria-label={aria['aria-label']} size={compact ? 'sm' : 'default'}
+      <SelectTrigger id={id} {...aria} size={compact ? 'sm' : 'default'}
         className={cn(compact ? 'max-w-40 bg-[var(--workspace-bar)]' : 'mt-1 w-full', className)}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>

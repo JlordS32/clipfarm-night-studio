@@ -12,16 +12,21 @@ export type PickerChoice = { value: string; label: string }
 
 // Choose one streamer by typing, for workspaces with many. The list shows each streamer's avatar and how many
 // recordings they have, so two similar names stay apart.
-export function StreamerPicker({ label, value, choices, onChange, fallbackLabel = 'Selected streamer', compact = false, disabled = false, className }: {
+export function StreamerPicker({
+  id, label, value, choices, onChange, profileIds, placeholder, fallbackLabel = 'Selected streamer',
+  compact = false, disabled = false, className, 'aria-describedby': describedBy,
+}: {
+  id?: string; 'aria-describedby'?: string
   label: string; value: string; choices: PickerChoice[]; onChange: (value: string) => void
+  profileIds?: ReadonlySet<string>; placeholder?: string
   fallbackLabel?: string; compact?: boolean; disabled?: boolean; className?: string
 }) {
   const [open, setOpen] = useState(false)
   const streamers = useQuery(streamersQuery)
-  const profiles = streamers.data ?? []
+  const profiles = (streamers.data ?? []).filter((profile) => !profileIds || profileIds.has(profile.id))
   const chosen = profiles.find(profile => profile.id === value)
   const choice = choices.find(item => item.value === value)
-  const shown = chosen?.name ?? choice?.label ?? (value ? fallbackLabel : choices[0]?.label ?? '')
+  const shown = chosen?.name ?? choice?.label ?? (value ? fallbackLabel : placeholder ?? choices[0]?.label ?? '')
 
   function pick(next: string) {
     setOpen(false)
@@ -31,7 +36,7 @@ export function StreamerPicker({ label, value, choices, onChange, fallbackLabel 
   return (
     <Popover.Root open={open} onOpenChange={(next) => { setOpen(next); if (next && streamers.isError) void streamers.refetch() }}>
       <Popover.Trigger asChild>
-        <button type="button" role="combobox" aria-label={label} aria-expanded={open} disabled={disabled}
+        <button id={id} type="button" role="combobox" aria-label={label} aria-describedby={describedBy} aria-expanded={open} disabled={disabled}
           className={cn('streamer-picker-trigger', compact && 'streamer-picker-compact', className)}>
           {chosen && <ProfileAvatar name={chosen.name} url={chosen.avatar_url} tiny />}
           <span className="truncate">{shown}</span>
@@ -44,12 +49,12 @@ export function StreamerPicker({ label, value, choices, onChange, fallbackLabel 
             <CommandInput placeholder="Find a streamer" aria-label={`Find a streamer for ${label.toLowerCase()}`} />
             <CommandList>
               <CommandEmpty>No streamer matches</CommandEmpty>
-              <CommandGroup>
+              {choices.length > 0 && <CommandGroup>
                 {choices.map(item => <CommandItem key={item.value || 'none'} value={`choice ${item.label}`} onSelect={() => pick(item.value)}>
                   <span className="flex-1">{item.label}</span>
                   {item.value === value && <Check aria-hidden="true" className="text-primary" />}
                 </CommandItem>)}
-              </CommandGroup>
+              </CommandGroup>}
               {profiles.length > 0 && <CommandGroup heading={`${profiles.length} ${profiles.length === 1 ? 'streamer' : 'streamers'}`}>
                 {profiles.map(profile => <CommandItem key={profile.id} value={`${profile.name} ${profile.id}`} keywords={[profile.name]}
                   onSelect={() => pick(profile.id)}>

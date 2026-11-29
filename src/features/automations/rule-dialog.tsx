@@ -1,6 +1,7 @@
 import { cloneElement, useId, useState, type FormEvent, type ReactElement } from 'react'
 import { CommandError, FieldError } from '../../shared/feedback'
 import { Select } from '../../shared/select'
+import { StreamerPicker } from '../streamers'
 import { blankActions, blankConditions, clipModes, reviewModes, ruleLimits, type Rule, type RuleInput } from './api'
 import { clipModeLabels, dayNames, hourLabel, platformNames, reviewLabels } from './presentation'
 import { useAutomationCommands } from './use-automation-commands'
@@ -9,8 +10,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 
-type Streamer = { id: string; name: string }
 type ControlProps = { id?: string; 'aria-describedby'?: string }
+const ruleScopeChoices = [{ value: '', label: 'Every watched streamer' }]
 // Word lists are typed as one comma-separated line.
 type Draft = Omit<RuleInput, 'conditions'> & {
   conditions: Omit<RuleInput['conditions'], 'categories_include' | 'categories_exclude' | 'title_includes' | 'title_excludes' | 'min_viewers' | 'min_minutes_live'> & {
@@ -91,21 +92,21 @@ function Field({ label, hint, error, children }: { label: string; hint?: string;
   </div>
 }
 
-export function RuleDialog({ rule, profileId, streamers, open, onOpenChange }: {
-  rule?: Rule; profileId?: string; streamers: Streamer[]; open: boolean; onOpenChange: (open: boolean) => void
+export function RuleDialog({ rule, profileId, open, onOpenChange }: {
+  rule?: Rule; profileId?: string; open: boolean; onOpenChange: (open: boolean) => void
 }) {
   return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="border-line-hover bg-popover sm:max-w-2xl">
+    <DialogContent className="rule-dialog border-line-hover bg-popover sm:max-w-2xl">
       <DialogHeader>
         <DialogTitle className="font-medium">{rule ? 'Edit rule' : 'New rule'}</DialogTitle>
         <DialogDescription>When every condition you set holds for a live stream, the rule decides what happens to it. Leave a condition empty to match anything.</DialogDescription>
       </DialogHeader>
-      {open && <RuleForm key={rule?.id ?? `new-${profileId ?? 'all'}`} rule={rule} profileId={profileId} streamers={streamers} done={() => onOpenChange(false)} />}
+      {open && <RuleForm key={rule?.id ?? `new-${profileId ?? 'all'}`} rule={rule} profileId={profileId} done={() => onOpenChange(false)} />}
     </DialogContent>
   </Dialog>
 }
 
-function RuleForm({ rule, profileId, streamers, done }: { rule?: Rule; profileId?: string; streamers: Streamer[]; done: () => void }) {
+function RuleForm({ rule, profileId, done }: { rule?: Rule; profileId?: string; done: () => void }) {
   const [draft, setDraft] = useState(() => toDraft(rule, profileId))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const { save } = useAutomationCommands()
@@ -113,7 +114,6 @@ function RuleForm({ rule, profileId, streamers, done }: { rule?: Rule; profileId
   const setConditions = (changes: Partial<Draft['conditions']>) => setDraft((current) => ({ ...current, conditions: { ...current.conditions, ...changes } }))
   const setActions = (changes: Partial<RuleInput['actions']>) => setDraft((current) => ({ ...current, actions: { ...current.actions, ...changes } }))
   const toggle = <T,>(list: T[], value: T) => list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
-  const scopeOptions = [{ value: '', label: 'Every watched streamer' }, ...streamers.map((streamer) => ({ value: streamer.id, label: streamer.name }))]
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -129,7 +129,7 @@ function RuleForm({ rule, profileId, streamers, done }: { rule?: Rule; profileId
           onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
       </Field>
       <Field label="Applies to">
-        <Select aria-label="Applies to" options={scopeOptions} value={draft.profile_id ?? ''}
+          <StreamerPicker label="Applies to" choices={ruleScopeChoices} value={draft.profile_id ?? ''}
           onChange={(value) => setDraft({ ...draft, profile_id: value || null })} />
       </Field>
     </div>
@@ -215,7 +215,7 @@ function RuleForm({ rule, profileId, streamers, done }: { rule?: Rule; profileId
             value={draft.actions.review} onChange={(value) => setActions({ review: value as RuleInput['actions']['review'] })} />
         </Field>
       </div>}
-      {draft.actions.record && <p className="rule-field-hint">Each recording keeps these with the rule. For now, its moments still follow your editor and review settings.</p>}
+      {draft.actions.record && <p className="rule-field-hint">The hourly limit applies to live moments. Clip method and review follow your workspace settings for now.</p>}
     </fieldset>
 
     <CommandError error={save.error} />
