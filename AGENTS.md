@@ -2,7 +2,7 @@
 
 ## Current phase
 
-Saved-source engineering through P4 is implemented. P5 local live observation/capture is implemented with bounded native evidence; P6 Discord and P7 operational pilots are deferred. Frontend implementation belongs to a separate agent after P5. Read [current status](docs/project-status.md), [the PRD](docs/PRD.md), [architecture](docs/architecture.md) and the relevant active setup/API guide before changing the project. Historical plans under docs/archive are context, not current operating instructions.
+Saved-source engineering through P4 is implemented. P5 local live observation/capture is implemented with bounded native evidence; P6 Discord and P7 operational pilots are deferred. Frontend implementation belongs to a separate agent after P5. Read [current status](https://github.com/JlordS32/clipfarm-backend/blob/main/docs/project-status.md), [the PRD](https://github.com/JlordS32/clipfarm-backend/blob/main/docs/PRD.md), [architecture](https://github.com/JlordS32/clipfarm-backend/blob/main/docs/architecture.md) and the relevant active setup/API guide before changing the project. Historical plans under docs/archive are context, not current operating instructions.
 
 Backend development through P5 is implemented. Deployment remains deferred; do not expand application scope merely because a future requirement appears in the PRD. The owner will delegate the frontend separately; do not implement it here. P6 Discord and P7 operational pilots are deferred by the owner.
 

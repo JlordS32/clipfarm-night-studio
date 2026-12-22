@@ -2,6 +2,15 @@
   "name": "clipfarm-frontend",
   "private": true,
   "version": "0.0.0",
+  "description": "Night Studio, the local web app for ClipFarm",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JlordS32/clipfarm-night-studio.git"
+  },
+  "engines": {
+    "node": ">=24"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

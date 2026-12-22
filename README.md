@@ -1,8 +1,16 @@
 # ClipFarm Night Studio
 
-A local owner app for finding moments in recordings and reviewing the clips made from them.
+Night Studio is the web app for [ClipFarm](https://github.com/JlordS32/clipfarm-backend), which turns long streams into short vertical clips. Paste a recording link, pick the moments worth keeping, then review, edit and publish the clips. It runs on your own computer.
 
-## Run on Windows
+![Reviewing a finished clip in Night Studio](docs/images/clip-review.png)
+
+![Designing a clip layout in Night Studio](docs/images/layout-editor.png)
+
+The screenshots use demo data.
+
+## Set up
+
+Night Studio needs the [ClipFarm backend](https://github.com/JlordS32/clipfarm-backend) running on the same computer, so set that up first.
 
 Use Node.js 24 or newer. Start the ClipFarm backend at `http://127.0.0.1:8000` and check `/health/ready`. Set `CLIPFARM_API_TOKEN` in the terminal environment or this repo's ignored `.env.local`, using the owner token configured on the backend.
 
@@ -55,3 +63,11 @@ If Edge is already installed, set `$env:CLIPFARM_TEST_BROWSER = 'msedge'` and ru
 
 See the [verification and follow-up queue](docs/release-queue.md) for live acceptance checks and backend gaps.
 See [the frontend design](docs/DESIGN.md) for the design direction, palette, shadcn/ui components, notifications and screen rules.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE). Fonts, components and marks from others are listed in [third-party notices](THIRD_PARTY_NOTICES.md).
