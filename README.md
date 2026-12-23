@@ -1,5 +1,8 @@
 # ClipFarm Night Studio
 
+> [!NOTE]
+> **Night Studio may be buggy, and I'm not actively working on it anymore.** I've lost interest in taking it further for now, but I may pick it up again if it gains traction. Pull requests and fixes are welcome. See [how to contribute](CONTRIBUTING.md), and star the repo if you'd like to see it continue.
+
 Night Studio is the web app for [ClipFarm](https://github.com/JlordS32/clipfarm-backend), which turns long streams into short vertical clips. Paste a recording link, pick the moments worth keeping, then review, edit and publish the clips. It runs on your own computer.
 
 ![Reviewing a finished clip in Night Studio](docs/images/clip-review.png)
